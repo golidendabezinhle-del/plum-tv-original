@@ -404,7 +404,7 @@ export const BUILTIN_CHANNELS: { channel: Channel; streamUrl: string }[] = [
       schedule_started_at: "2024-01-01T00:00:00Z",
       created_at: "2024-01-01T00:00:00Z",
     },
-    streamUrl: "https://plum-rtmp-hls-ingest-production.up.railway.app/live/plumtv/index.m3u8",
+    streamUrl: "https://plum-rtmp-hls-ingest-production.up.railway.app/hls/live/plumtv/index.m3u8",
   },
   {
     channel: {
@@ -615,7 +615,7 @@ export const getChannel = createServerFn({ method: "GET" })
         id: `item-${builtin.channel.id}`,
         channel_id: builtin.channel.id,
         title: "Siya Studios LIVE",
-        video_url: "https://plum-rtmp-hls-ingest-production.up.railway.app/live/plumtv/index.m3u8",
+        video_url: "https://plum-rtmp-hls-ingest-production.up.railway.app/hls/live/plumtv/index.m3u8",
         duration_seconds: null,
         position: 0,
         source_type: "hls",
