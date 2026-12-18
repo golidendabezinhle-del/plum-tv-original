@@ -642,18 +642,31 @@ export const getChannel = createServerFn({ method: "GET" })
       // Supabase row exists without channel_items. The live HLS URL is resolved
       // client-side from Edge Config because the phone's Quick Tunnel hostname rotates.
       const builtin = BUILTIN_CHANNELS.find((b) => b.channel.slug.toLowerCase() === slug);
-      const recoveredItems = !channelItems.length && builtin?.channel.slug === "prumsport-exclusive"
-        ? [{
-            id: `item-${builtin.channel.id}`,
-            channel_id: channel.id,
-            title: "prumSport Exclusive (Live Broadcast)",
-            video_url: "",
-            duration_seconds: null,
-            position: 0,
-            source_type: "hls" as const,
-            created_at: channel.created_at,
-          } satisfies ChannelItem]
-        : channelItems;
+      const recoveredItems: ChannelItem[] = channelItems.length
+        ? channelItems
+        : builtin?.streamUrl
+          ? [{
+              id: `item-${builtin.channel.id}`,
+              channel_id: channel.id,
+              title: `${builtin.channel.name} (Built-in Live Fallback)`,
+              video_url: builtin.streamUrl,
+              duration_seconds: null,
+              position: 0,
+              source_type: "hls",
+              created_at: channel.created_at,
+            }]
+          : builtin?.channel.slug === "prumsport-exclusive"
+            ? [{
+                id: `item-${builtin.channel.id}`,
+                channel_id: channel.id,
+                title: "prumSport Exclusive (Live Broadcast)",
+                video_url: "",
+                duration_seconds: null,
+                position: 0,
+                source_type: "hls",
+                created_at: channel.created_at,
+              }]
+            : [];
       return { channel, items: recoveredItems, others: mergeChannels(others ?? []).filter((c) => c.id !== channel.id) };
     }
 
