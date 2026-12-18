@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowLeft, CheckCircle2, Facebook, Mail, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Mail, ShieldCheck, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Logo } from "@/components/plum/Logo";
@@ -49,22 +49,22 @@ function JoinPage() {
     return () => { active = false; data.subscription.unsubscribe(); };
   }, [navigate]);
 
-  const runOAuth = async (provider: "google" | "facebook") => {
+  const runOAuth = async () => {
     setBusy(true);
     try {
       if (ref) sessionStorage.setItem("plum-referral-pending", ref);
       const { data, error } = await supabase.auth.signInWithOAuth({
-        provider,
+        provider: "google",
         options: {
           redirectTo: `${window.location.origin}/join`,
-          queryParams: provider === "google" ? { prompt: "select_account" } : undefined,
+          queryParams: { prompt: "select_account" },
         },
       });
       if (error) throw error;
-      if (!data.url) throw new Error(`${provider} sign-in could not be started. Please try again.`);
+      if (!data.url) throw new Error("Google sign-in could not be started. Please try again.");
       // Supabase handles the provider redirect; the /join page restores the session on return.
     } catch (error) {
-      toast.error((error as Error).message || "This sign-in option is not enabled yet.");
+      toast.error((error as Error).message || "Google sign-in is not configured yet.");
       setBusy(false);
     }
   };
@@ -161,8 +161,7 @@ function JoinPage() {
             </div>
 
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              <GoogleSignInButton disabled={busy} onClick={() => void runOAuth("google")} />
-              <Button type="button" variant="outline" className="h-11 rounded-xl" disabled={busy} onClick={() => void runOAuth("facebook")}><Facebook className="mr-2 h-4 w-4"/> Facebook</Button>
+              <GoogleSignInButton disabled={busy} onClick={() => void runOAuth()} />
             </div>
             <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border"/><span>OR CONTINUE WITH</span><span className="h-px flex-1 bg-border"/></div>
 
