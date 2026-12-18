@@ -7,7 +7,6 @@ import { Logo } from "@/components/plum/Logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { lovable } from "@/integrations/lovable";
 import { GoogleSignInButton } from "@/components/plum/GoogleSignInButton";
 import { ViewerPhoneAccess } from "@/components/plum/ViewerPhoneAccess";
 
@@ -54,21 +53,16 @@ function JoinPage() {
     setBusy(true);
     try {
       if (ref) sessionStorage.setItem("plum-referral-pending", ref);
-      if (provider === "google") {
-        const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: `${window.location.origin}/join` });
-        if (result.error) throw result.error;
-        if (result.redirected) return;
-        const { data, error } = await supabase.auth.getUser();
-        if (error || !data.user) throw error ?? new Error("Google sign-in did not complete. Please try again.");
-        await navigate({ to: "/", replace: true });
-        setBusy(false);
-        return;
-      }
-      const { error } = await supabase.auth.signInWithOAuth({
+      const { data, error } = await supabase.auth.signInWithOAuth({
         provider,
-        options: { redirectTo: window.location.origin },
+        options: {
+          redirectTo: `${window.location.origin}/join`,
+          queryParams: provider === "google" ? { prompt: "select_account" } : undefined,
+        },
       });
       if (error) throw error;
+      if (!data.url) throw new Error(`${provider} sign-in could not be started. Please try again.`);
+      // Supabase handles the provider redirect; the /join page restores the session on return.
     } catch (error) {
       toast.error((error as Error).message || "This sign-in option is not enabled yet.");
       setBusy(false);
