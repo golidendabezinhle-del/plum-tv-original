@@ -543,3 +543,132 @@ main > section.relative.mt-8 h2,
     animation: none;
   }
 }
+
+
+/* PLUM TV PLUS — complete black, graphite and silver application theme */
+:root, .dark {
+  --background: #050505;
+  --foreground: #f5f6f7;
+  --card: #111315;
+  --card-foreground: #f5f6f7;
+  --popover: #101214;
+  --popover-foreground: #f5f6f7;
+  --primary: #c8cdd3;
+  --primary-foreground: #090a0b;
+  --secondary: #24282d;
+  --secondary-foreground: #f4f5f6;
+  --muted: #1a1d20;
+  --muted-foreground: #a1a7af;
+  --accent: #30353b;
+  --accent-foreground: #f7f8fa;
+  --border: rgb(190 198 207 / 22%);
+  --input: rgb(190 198 207 / 24%);
+  --ring: #c5cbd2;
+  --charcoal: #050505;
+  --sidebar: #090a0b;
+  --sidebar-foreground: #f5f6f7;
+  --sidebar-primary: #c8cdd3;
+  --sidebar-primary-foreground: #090a0b;
+  --sidebar-accent: #252a30;
+  --sidebar-accent-foreground: #f5f6f7;
+  --sidebar-border: rgb(190 198 207 / 20%);
+  --sidebar-ring: #c5cbd2;
+  --live: #e5e7eb;
+  --live-foreground: #090a0b;
+  --gradient-hero: linear-gradient(90deg, rgb(0 0 0 / 96%) 0%, rgb(0 0 0 / 62%) 48%, transparent 78%);
+  --gradient-fade-bottom: linear-gradient(0deg, #050505 0%, rgb(5 5 5 / 82%) 38%, transparent 82%);
+  --gradient-player-top: linear-gradient(180deg, rgb(5 5 5 / 90%), transparent);
+  --gradient-player-bottom: linear-gradient(0deg, rgb(5 5 5 / 95%), transparent);
+  --shadow-card: 0 14px 34px -12px rgb(0 0 0 / 88%);
+  --shadow-floating: 0 10px 28px -5px rgb(0 0 0 / 75%), inset 0 1px 0 rgb(255 255 255 / 9%);
+  --shadow-header: 0 8px 28px rgb(0 0 0 / 62%);
+}
+.plum-plus-theme {
+  background: #050505;
+  color: #f5f6f7;
+}
+.plum-plus-theme body {
+  background: radial-gradient(ellipse at 50% -24rem, rgb(190 198 207 / 10%), transparent 42rem), #050505 !important;
+  color: #f5f6f7;
+}
+.plum-plus-theme .plum-classic-header {
+  border-bottom: 1px solid rgb(190 198 207 / 30%) !important;
+  background: linear-gradient(90deg, rgb(15 16 18 / 98%), rgb(5 5 5 / 98%)) !important;
+  box-shadow: 0 8px 30px rgb(0 0 0 / 65%) !important;
+}
+.plum-plus-theme .plum-classic-header nav {
+  border-color: rgb(190 198 207 / 24%) !important;
+}
+.plum-plus-theme .plum-classic-header nav a[data-status="active"] {
+  color: #fff !important;
+  background: rgb(190 198 207 / 12%) !important;
+}
+.plum-plus-theme [class*="text-purple-"] {
+  color: #cbd1d8 !important;
+}
+.plum-plus-theme [class*="border-purple-"] {
+  border-color: rgb(190 198 207 / 36%) !important;
+}
+.plum-plus-theme [class*="bg-purple-"] {
+  background-color: #343a41 !important;
+  color: #f7f8fa !important;
+}
+.plum-plus-theme [class*="from-purple-"] {
+  --tw-gradient-from: #20252a var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgb(32 37 42 / 0) var(--tw-gradient-to-position) !important;
+}
+.plum-plus-theme [class*="via-purple-"] {
+  --tw-gradient-stops: var(--tw-gradient-from), #111315 var(--tw-gradient-via-position), var(--tw-gradient-to) !important;
+}
+.plum-plus-theme [class*="to-purple-"] {
+  --tw-gradient-to: #050505 var(--tw-gradient-to-position) !important;
+}
+.plum-plus-theme [class*="shadow-[0_"] {
+  --tw-shadow-color: rgb(190 198 207 / 10%) !important;
+}
+.plum-plus-theme .plum-live-poster,
+.plum-plus-theme .plum-live-feature,
+.plum-plus-theme [class*="group"][class*="relative"][class*="block"] {
+  border-color: rgb(190 198 207 / 24%) !important;
+  box-shadow: 0 12px 34px rgb(0 0 0 / 50%) !important;
+}
+.plum-plus-theme .plum-live-poster:hover,
+.plum-plus-theme .plum-live-feature:hover {
+  border-color: #dce1e7 !important;
+  box-shadow: 0 14px 36px rgb(190 198 207 / 12%) !important;
+}
+.plum-plus-theme main > section.relative.mt-8 {
+  border: 1px solid rgb(190 198 207 / 28%) !important;
+  background: linear-gradient(135deg, #181b1f, #08090a 78%) !important;
+  box-shadow: 0 18px 55px rgb(0 0 0 / 55%) !important;
+}
+.plum-plus-theme main > section.relative.mt-8 h2,
+.plum-plus-theme .group\\/row h2 {
+  color: #f5f6f7 !important;
+}
+.plum-plus-theme .plum-hero {
+  border-bottom-color: rgb(190 198 207 / 34%) !important;
+  background: #050505 !important;
+}
+.plum-plus-theme .plum-hero .text-purple-200,
+.plum-plus-theme .plum-hero .text-purple-300 {
+  color: #d2d7de !important;
+}
+.plum-plus-theme .plum-hero .bg-primary {
+  background: linear-gradient(135deg, #f1f3f5, #9ca4ad) !important;
+  color: #08090a !important;
+}
+.plum-plus-theme .plum-plus-splash {
+  background: #050505;
+}
+.plum-plus-theme button:focus-visible,
+.plum-plus-theme a:focus-visible {
+  outline-color: #d6dbe1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .plum-plus-theme *, .plum-plus-theme *::before, .plum-plus-theme *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
