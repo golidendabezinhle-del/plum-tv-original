@@ -8,7 +8,7 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Download, X } from "lucide-react";
 
 import appCss from "../styles.css?url";
@@ -127,6 +127,40 @@ function RootShell({ children }: { children: ReactNode }) {
         <Scripts />
       </body>
     </html>
+  );
+}
+
+function SplashScreen({ onDone }: { onDone: () => void }) {
+  const [fade, setFade] = useState(false);
+
+  useEffect(() => {
+    const fadeTimer = window.setTimeout(() => setFade(true), 1700);
+    const doneTimer = window.setTimeout(onDone, 2300);
+    return () => {
+      window.clearTimeout(fadeTimer);
+      window.clearTimeout(doneTimer);
+    };
+  }, [onDone]);
+
+  return (
+    <div
+      className={`plum-plus-splash ${fade ? "plum-plus-splash-exit" : ""}`}
+      role="status"
+      aria-label="PLUM TV Plus loading"
+    >
+      <div className="plum-plus-orbit plum-plus-orbit-one" />
+      <div className="plum-plus-orbit plum-plus-orbit-two" />
+      <div className="plum-plus-mark">
+        <span className="plum-plus-letter">P</span>
+        <span className="plum-plus-symbol">+</span>
+      </div>
+      <div className="plum-plus-title">PLUM TV <span>PLUS</span></div>
+      <p className="plum-plus-tagline">MOVIES · SERIES · LIVE TV</p>
+      <div className="plum-plus-loader">
+        <div className="plum-plus-loader-bar" />
+      </div>
+      <p className="plum-plus-credit">BROUGHT TO YOU BY SIYA STUDIOS</p>
+    </div>
   );
 }
 
