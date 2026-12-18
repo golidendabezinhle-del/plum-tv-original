@@ -92,7 +92,7 @@ export const Route = createRootRouteWithContext<{
         content:
           "Stream continuous movies, African drama, series and live 24/7 channels free on PLUM TV.",
       },
-      { name: "theme-color", content: "#0a050d" },
+      { name: "theme-color", content: "#050505" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "mobile-web-app-capable", content: "yes" },
       {
@@ -122,7 +122,7 @@ function RootShell({ children }: { children: ReactNode }) {
       <head>
         <HeadContent />
       </head>
-      <body className="bg-background text-foreground antialiased selection:bg-purple-900 selection:text-white">
+      <body className="plum-plus-theme bg-background text-foreground antialiased selection:bg-white/20 selection:text-white">
         {children}
         <Scripts />
       </body>
@@ -210,6 +210,8 @@ function InstallBanner() {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  const [showSplash, setShowSplash] = useState(true);
+  const finishSplash = useCallback(() => setShowSplash(false), []);
 
   useEffect(() => installSpatialNav(), []);
 
@@ -244,11 +246,14 @@ function RootComponent() {
   }, [router, queryClient]);
 
   return (
+    <>
+    {showSplash && <SplashScreen onDone={finishSplash} />}
     <QueryClientProvider client={queryClient}>
       <InstallBanner />
       <SignInTracker />
       <Outlet />
       <Toaster theme="dark" position="top-center" />
     </QueryClientProvider>
+    </>
   );
 }
