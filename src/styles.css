@@ -584,10 +584,6 @@ main > section.relative.mt-8 h2,
   --shadow-header: 0 8px 28px rgb(0 0 0 / 62%);
 }
 .plum-plus-theme {
-  background: #050505;
-  color: #f5f6f7;
-}
-.plum-plus-theme body {
   background: radial-gradient(ellipse at 50% -24rem, rgb(190 198 207 / 10%), transparent 42rem), #050505 !important;
   color: #f5f6f7;
 }
