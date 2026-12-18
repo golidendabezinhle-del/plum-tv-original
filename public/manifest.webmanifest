@@ -1,0 +1,23 @@
+{
+  "name": "PLUM TV",
+  "short_name": "PLUM TV",
+  "description": "Premium movies, series, African stories, sports and live TV.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#08050D",
+  "theme_color": "#1B0B29",
+  "categories": [
+    "entertainment"
+  ],
+  "icons": [
+    {
+      "src": "/icons/plumtv-siya-logo.webp",
+      "sizes": "384x384",
+      "type": "image/webp",
+      "purpose": "any"
+    }
+  ]
+}
