@@ -1,0 +1,13 @@
+logLevel: info
+logDestinations: [stdout]
+rtmp: true
+rtmpAddress: :1935
+hls: true
+hlsAddress: 127.0.0.1:8888
+hlsVariant: fmp4
+hlsSegmentCount: 8
+hlsSegmentDuration: 2s
+hlsPartDuration: 200ms
+hlsSegmentMaxSize: 50M
+paths:
+  all_others:
