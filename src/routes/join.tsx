@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowLeft, CheckCircle2, Facebook, Mail, Phone, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Facebook, Mail, ShieldCheck, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Logo } from "@/components/plum/Logo";
@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { GoogleSignInButton } from "@/components/plum/GoogleSignInButton";
-import { ViewerPhoneAccess } from "@/components/plum/ViewerPhoneAccess";
 
 export const Route = createFileRoute("/join")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -17,7 +16,7 @@ export const Route = createFileRoute("/join")({
   head: () => ({
     meta: [
       { title: "Join PLUM TV — Watch Movies & Live TV" },
-      { name: "description", content: "Sign up or sign in to PLUM TV with your phone number and secret password." },
+      { name: "description", content: "Sign up or sign in to PLUM TV securely with your email and password." },
       { property: "og:title", content: "Join PLUM TV" },
       { property: "og:description", content: "PLUM TV account access." },
       { property: "og:type", content: "website" },
@@ -31,7 +30,6 @@ function JoinPage() {
   const { ref } = Route.useSearch();
   const navigate = useNavigate();
   const [mode, setMode] = useState<"signup" | "signin">("signup");
-  const [method, setMethod] = useState<"email" | "phone">("phone");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -159,19 +157,13 @@ function JoinPage() {
             </div>
             <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border"/><span>OR CONTINUE WITH</span><span className="h-px flex-1 bg-border"/></div>
 
-            <div className="mb-4 grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => {setMethod("email");}} className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold ${method === "email" ? "border-primary bg-primary/10 text-foreground" : "border-border text-muted-foreground"}`}><Mail className="h-4 w-4"/> Email</button>
-              <button type="button" onClick={() => {setMethod("phone");}} className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold ${method === "phone" ? "border-primary bg-primary/10 text-foreground" : "border-border text-muted-foreground"}`}><Phone className="h-4 w-4"/> Phone</button>
-            </div>
-
-            {method === "email" ? (
-              <form onSubmit={submitEmail} className="space-y-4">
-                <div className="space-y-1.5"><Label htmlFor="member-email">Email address</Label><Input id="member-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="h-11 rounded-xl"/></div>
-                <div className="space-y-1.5"><Label htmlFor="member-password">Password</Label><Input id="member-password" type="password" minLength={8} autoComplete={mode === "signup" ? "new-password" : "current-password"} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" className="h-11 rounded-xl"/></div>
-                <Button type="submit" className="h-11 w-full rounded-xl font-bold" disabled={busy}>{busy ? "Please wait…" : mode === "signup" ? "Create free account" : "Sign in"}</Button>
-              </form>
-            ) : <ViewerPhoneAccess signup={mode === "signup"} />}
-            <p className="mt-5 text-center text-xs leading-5 text-muted-foreground">Phone accounts use your own secret password, without SMS or a Google popup. Administrator access stays separate.</p>
+            <form onSubmit={submitEmail} className="space-y-4">
+              <div className="space-y-1.5"><Label htmlFor="member-email">Email address</Label><Input id="member-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="h-11 rounded-xl"/></div>
+              <div className="space-y-1.5"><Label htmlFor="member-password">Password</Label><Input id="member-password" type="password" minLength={8} autoComplete={mode === "signup" ? "new-password" : "current-password"} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" className="h-11 rounded-xl"/></div>
+              <Button type="submit" className="h-11 w-full rounded-xl font-bold" disabled={busy}>{busy ? "Please wait…" : mode === "signup" ? "Create free account" : "Sign in"}</Button>
+            </form>
+            {mode === "signin" && <button type="button" className="mt-3 w-full text-center text-sm text-primary underline-offset-4 hover:underline" disabled={busy || !email.trim()} onClick={async () => { setBusy(true); try { const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin + "/join" }); if (error) throw error; toast.success("Password reset instructions sent. Check your email."); } catch (error) { toast.error((error as Error).message || "Could not send reset email."); } finally { setBusy(false); } }}>Forgot password?</button>}
+            <p className="mt-5 text-center text-xs leading-5 text-muted-foreground">Use your email and password to access your PLUM TV account. Administrator access stays protected.</p>
             <div className="mt-6 flex items-center justify-center gap-2 border-t border-border/60 pt-5 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4"/> Secure account sign-in</div>
           </section>
         </div>
