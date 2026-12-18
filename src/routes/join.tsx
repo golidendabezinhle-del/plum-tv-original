@@ -154,6 +154,7 @@ function JoinPage() {
               <h2 className="mt-2 font-display text-3xl">{isPasswordRecovery ? "Choose a new password" : mode === "signup" ? "Create your account" : "Welcome back"}</h2>
               <p className="mt-1 text-sm text-muted-foreground">{isPasswordRecovery ? "Set a new password for your PLUM TV account." : mode === "signup" ? "Join PLUM TV in a few steps." : "Sign in to continue watching."}</p>
             </div>
+            {!isPasswordRecovery && <>
             <div className="grid grid-cols-2 gap-2 rounded-xl bg-secondary/50 p-1">
               <button type="button" onClick={() => {setMode("signup");}} className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${mode === "signup" ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground"}`}>Sign up</button>
               <button type="button" onClick={() => {setMode("signin");}} className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${mode === "signin" ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground"}`}>Sign in</button>
@@ -165,10 +166,12 @@ function JoinPage() {
             </div>
             <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border"/><span>OR CONTINUE WITH</span><span className="h-px flex-1 bg-border"/></div>
 
+            </>}
+
             <form onSubmit={submitEmail} className="space-y-4">
               <div className="space-y-1.5"><Label htmlFor="member-email">Email address</Label><Input id="member-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="h-11 rounded-xl"/></div>
-              <div className="space-y-1.5"><Label htmlFor="member-password">Password</Label><Input id="member-password" type="password" minLength={8} autoComplete={mode === "signup" ? "new-password" : "current-password"} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" className="h-11 rounded-xl"/></div>
-              <Button type="submit" className="h-11 w-full rounded-xl font-bold" disabled={busy}>{busy ? "Please wait…" : mode === "signup" ? "Create free account" : "Sign in"}</Button>
+              <div className="space-y-1.5"><Label htmlFor="member-password">Password</Label><Input id="member-password" type="password" minLength={8} autoComplete={mode === "signup" || isPasswordRecovery ? "new-password" : "current-password"} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" className="h-11 rounded-xl"/></div>
+              <Button type="submit" className="h-11 w-full rounded-xl font-bold" disabled={busy}>{busy ? "Please wait…" : isPasswordRecovery ? "Save new password" : mode === "signup" ? "Create free account" : "Sign in"}</Button>
             </form>
             {!isPasswordRecovery && mode === "signin" && <button type="button" className="mt-3 w-full text-center text-sm text-primary underline-offset-4 hover:underline" disabled={busy || !email.trim()} onClick={async () => { setBusy(true); try { const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin + "/join" }); if (error) throw error; toast.success("Password reset instructions sent. Check your email."); } catch (error) { toast.error((error as Error).message || "Could not send reset email."); } finally { setBusy(false); } }}>Forgot password?</button>}
             <p className="mt-5 text-center text-xs leading-5 text-muted-foreground">Use your email and password to access your PLUM TV account. Administrator access stays protected.</p>
