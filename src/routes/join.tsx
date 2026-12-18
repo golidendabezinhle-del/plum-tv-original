@@ -30,6 +30,7 @@ function JoinPage() {
   const { ref } = Route.useSearch();
   const navigate = useNavigate();
   const [mode, setMode] = useState<"signup" | "signin">("signup");
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -38,11 +39,12 @@ function JoinPage() {
     let active = true;
     const restore = async () => {
       const { data } = await supabase.auth.getUser();
-      if (active && data.user) void navigate({ to: "/", replace: true });
+      if (active && data.user && !new URLSearchParams(window.location.search).has("code")) void navigate({ to: "/", replace: true });
     };
     void restore();
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN" && session) window.setTimeout(() => { if (active) void restore(); }, 0);
+      if (event === "PASSWORD_RECOVERY") { setIsPasswordRecovery(true); return; }
+      if (event === "SIGNED_IN" && session) window.setTimeout(() => { if (active && !new URLSearchParams(window.location.search).has("code")) void restore(); }, 0);
     });
     return () => { active = false; data.subscription.unsubscribe(); };
   }, [navigate]);
@@ -71,7 +73,13 @@ function JoinPage() {
     event.preventDefault();
     setBusy(true);
     try {
-      if (mode === "signup") {
+      if (isPasswordRecovery) {
+        const { error } = await supabase.auth.updateUser({ password });
+        if (error) throw error;
+        toast.success("Your password has been updated.");
+        setIsPasswordRecovery(false);
+        navigate({ to: "/", replace: true });
+      } else if (mode === "signup") {
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
@@ -143,8 +151,8 @@ function JoinPage() {
           <section className="rounded-3xl border border-white/10 bg-card p-6 shadow-2xl md:p-8">
             <div className="mb-6">
               <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">Member access</p>
-              <h2 className="mt-2 font-display text-3xl">{mode === "signup" ? "Create your account" : "Welcome back"}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">{mode === "signup" ? "Join PLUM TV in a few steps." : "Sign in to continue watching."}</p>
+              <h2 className="mt-2 font-display text-3xl">{isPasswordRecovery ? "Choose a new password" : mode === "signup" ? "Create your account" : "Welcome back"}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">{isPasswordRecovery ? "Set a new password for your PLUM TV account." : mode === "signup" ? "Join PLUM TV in a few steps." : "Sign in to continue watching."}</p>
             </div>
             <div className="grid grid-cols-2 gap-2 rounded-xl bg-secondary/50 p-1">
               <button type="button" onClick={() => {setMode("signup");}} className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${mode === "signup" ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground"}`}>Sign up</button>
@@ -162,7 +170,7 @@ function JoinPage() {
               <div className="space-y-1.5"><Label htmlFor="member-password">Password</Label><Input id="member-password" type="password" minLength={8} autoComplete={mode === "signup" ? "new-password" : "current-password"} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" className="h-11 rounded-xl"/></div>
               <Button type="submit" className="h-11 w-full rounded-xl font-bold" disabled={busy}>{busy ? "Please wait…" : mode === "signup" ? "Create free account" : "Sign in"}</Button>
             </form>
-            {mode === "signin" && <button type="button" className="mt-3 w-full text-center text-sm text-primary underline-offset-4 hover:underline" disabled={busy || !email.trim()} onClick={async () => { setBusy(true); try { const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin + "/join" }); if (error) throw error; toast.success("Password reset instructions sent. Check your email."); } catch (error) { toast.error((error as Error).message || "Could not send reset email."); } finally { setBusy(false); } }}>Forgot password?</button>}
+            {!isPasswordRecovery && mode === "signin" && <button type="button" className="mt-3 w-full text-center text-sm text-primary underline-offset-4 hover:underline" disabled={busy || !email.trim()} onClick={async () => { setBusy(true); try { const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin + "/join" }); if (error) throw error; toast.success("Password reset instructions sent. Check your email."); } catch (error) { toast.error((error as Error).message || "Could not send reset email."); } finally { setBusy(false); } }}>Forgot password?</button>}
             <p className="mt-5 text-center text-xs leading-5 text-muted-foreground">Use your email and password to access your PLUM TV account. Administrator access stays protected.</p>
             <div className="mt-6 flex items-center justify-center gap-2 border-t border-border/60 pt-5 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4"/> Secure account sign-in</div>
           </section>
