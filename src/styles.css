@@ -1,0 +1,423 @@
+/*
+ * PLUM TV — Golden Legacy design system
+ */
+@import url("https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap");
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 14px);
+  --radius-4xl: calc(var(--radius) + 20px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ring-offset-background: var(--background);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+@theme inline {
+  --font-display: "Montserrat", Arial, sans-serif;
+  --font-sans: "Montserrat", Arial, system-ui, sans-serif;
+  --color-live: var(--live);
+  --color-live-foreground: var(--live-foreground);
+  --color-charcoal: var(--charcoal);
+  --color-overlay: var(--overlay);
+}
+
+/* Apple TV+ Luxe Minimal: Pure pitch black (#000000), frosted glass, crisp white */
+:root,
+.dark {
+  --radius: 0.25rem; /* crisp, consistent corners */
+  --background: oklch(0.055 0.025 303); /* Deep plum-black base */
+  --foreground: oklch(0.99 0 0);
+  --card: oklch(0.14 0.045 303 / 0.78); /* Plum-tinted glass */
+  --card-foreground: oklch(0.99 0 0);
+  --popover: oklch(0.105 0.035 303 / 0.96);
+  --popover-foreground: oklch(0.99 0 0);
+  --primary: oklch(0.58 0.25 303); /* Plum violet */
+  --primary-foreground: oklch(1 0 0); /* White on violet */
+  --secondary: oklch(0.22 0.08 303 / 0.72); /* Deep plum glass */
+  --secondary-foreground: oklch(0.98 0 0);
+  --muted: oklch(1 0 0 / 0.08);
+  --muted-foreground: oklch(0.68 0 0);
+  --accent: oklch(0.42 0.18 303 / 0.32);
+  --accent-foreground: oklch(1 0 0);
+  --destructive: oklch(0.62 0.22 25);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(1 0 0 / 0.1); /* Subtle hairline border */
+  --input: oklch(1 0 0 / 0.12);
+  --ring: oklch(0.72 0.2 303 / 0.9);
+  --charcoal: oklch(0.06 0 0);
+  --overlay: oklch(0 0 0 / 0.7);
+  --live: oklch(0.62 0.24 27);
+  --live-foreground: oklch(1 0 0);
+  --chart-1: oklch(0.9 0 0);
+  --chart-2: oklch(0.7 0 0);
+  --chart-3: oklch(0.55 0 0);
+  --chart-4: oklch(0.4 0 0);
+  --chart-5: oklch(0.3 0 0);
+  --sidebar: oklch(0.075 0.035 303);
+  --sidebar-foreground: oklch(1 0 0);
+  --sidebar-primary: oklch(0.58 0.25 303);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(1 0 0 / 0.12);
+  --sidebar-accent-foreground: oklch(1 0 0);
+  --sidebar-border: oklch(1 0 0 / 0.1);
+  --sidebar-ring: oklch(0.72 0.2 303 / 0.9);
+  --gradient-hero: linear-gradient(90deg, oklch(0 0 0 / 0.95) 0%, oklch(0 0 0 / 0.5) 45%, oklch(0 0 0 / 0) 75%);
+  --gradient-fade-bottom: linear-gradient(0deg, oklch(0 0 0) 0%, oklch(0 0 0 / 0.8) 35%, oklch(0 0 0 / 0) 80%);
+  --gradient-player-top: linear-gradient(180deg, oklch(0 0 0 / 0.8), oklch(0 0 0 / 0));
+  --gradient-player-bottom: linear-gradient(0deg, oklch(0 0 0 / 0.9), oklch(0 0 0 / 0));
+  --shadow-card: 0 16px 40px -12px oklch(0 0 0 / 0.9);
+  --shadow-floating: 0 12px 32px -4px oklch(0 0 0 / 0.7), inset 0 1px 0 oklch(1 0 0 / 0.15);
+  --shadow-header: 0 10px 40px -8px oklch(0 0 0 / 0.8);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  html {
+    color-scheme: dark;
+    background-color: var(--color-background);
+  }
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility bg-hero-fade {
+  background-image: var(--gradient-hero);
+}
+@utility bg-fade-bottom {
+  background-image: var(--gradient-fade-bottom);
+}
+@utility bg-player-top {
+  background-image: var(--gradient-player-top);
+}
+@utility bg-player-bottom {
+  background-image: var(--gradient-player-bottom);
+}
+@utility shadow-card {
+  box-shadow: var(--shadow-card);
+}
+
+/* Apple TV+ Frosted Glass UI Classes */
+.glass-pill {
+  background-color: oklch(1 0 0 / 0.1);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid oklch(1 0 0 / 0.14);
+  box-shadow: 0 4px 16px -2px oklch(0 0 0 / 0.5), inset 0 1px 0 oklch(1 0 0 / 0.12);
+  transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.glass-pill:hover {
+  background-color: oklch(1 0 0 / 0.18);
+  border-color: oklch(1 0 0 / 0.25);
+  transform: translateY(-1px);
+}
+.glass-pill:active {
+  transform: scale(0.97);
+}
+
+.floating-header {
+  box-shadow: var(--shadow-header);
+}
+.floating-control {
+  box-shadow: var(--shadow-floating);
+  transition: transform 180ms ease, background-color 180ms ease, border-color 180ms ease;
+}
+.floating-control:hover { transform: translateY(-2px); }
+.floating-control:active { transform: translateY(0); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+
+/* PLUM TV live channel artwork: subtle motion without heavy animation assets. */
+.plum-live-poster .plum-poster-art {
+  transform: scale(1.035);
+  animation: plum-poster-drift 18s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.plum-live-poster:nth-child(3n) .plum-poster-art { animation-duration: 22s; animation-delay: -5s; }
+.plum-live-poster:nth-child(3n + 1) .plum-poster-art { animation-duration: 16s; animation-delay: -8s; }
+.plum-live-feature video { transform: scale(1.02); animation: plum-preview-drift 24s ease-in-out infinite alternate; }
+@keyframes plum-poster-drift {
+  from { transform: scale(1.035) translate3d(-1%, 0, 0); }
+  to { transform: scale(1.12) translate3d(1%, -1%, 0); }
+}
+@keyframes plum-preview-drift {
+  from { transform: scale(1.02); }
+  to { transform: scale(1.08); }
+}
+
+/* PLUM TV violet atmosphere across the full app, not only the live hero. */
+@layer base { body { background-image: radial-gradient(ellipse at 12% 0%, oklch(0.24 0.13 303 / 0.36), transparent 42rem), radial-gradient(ellipse at 88% 42%, oklch(0.18 0.1 303 / 0.22), transparent 38rem), linear-gradient(180deg, oklch(0.075 0.035 303), oklch(0.035 0.012 303) 72%); background-attachment: fixed; } }
+
+/* Classic editorial header: restrained plum, warm ivory and fine brass rules. */
+.plum-classic-header {
+  border-bottom-color: rgb(190 158 104 / 24%);
+  background: linear-gradient(180deg, rgb(13 8 18 / 98%), rgb(13 8 18 / 94%));
+  box-shadow: 0 8px 28px rgb(0 0 0 / 32%);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.plum-classic-header nav {
+  border-top-color: rgb(190 158 104 / 22%);
+}
+.plum-classic-header nav a {
+  letter-spacing: .035em;
+}
+.plum-classic-header nav a[data-status="active"] {
+  color: #f1dfbd;
+  background: rgb(190 158 104 / 10%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .plum-classic-header { transition: none !important; }
+}
+
+
+/* Keep third-party builder branding out of the public PLUM TV experience. */
+#lovable-badge,
+[aria-label="Edit with Lovable"] {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+
+/* Golden Legacy: consistent deep purple, black and antique-gold identity. */
+:root,
+.dark {
+  --background: #09070c;
+  --foreground: #f4efe5;
+  --card: #17101f;
+  --card-foreground: #f4efe5;
+  --popover: #120d18;
+  --popover-foreground: #f4efe5;
+  --primary: #c49a45;
+  --primary-foreground: #100b12;
+  --secondary: #241039;
+  --secondary-foreground: #f4efe5;
+  --muted: #21192a;
+  --muted-foreground: #b9afbd;
+  --accent: #352044;
+  --accent-foreground: #f4efe5;
+  --border: rgb(196 154 69 / 28%);
+  --input: rgb(196 154 69 / 24%);
+  --ring: #d5ad62;
+  --charcoal: #09070c;
+  --sidebar: #100b17;
+  --sidebar-foreground: #f4efe5;
+  --sidebar-primary: #c49a45;
+  --sidebar-primary-foreground: #100b12;
+  --sidebar-accent: #241039;
+  --sidebar-accent-foreground: #f4efe5;
+  --sidebar-border: rgb(196 154 69 / 24%);
+  --sidebar-ring: #d5ad62;
+  --live: #a92d36;
+  --live-foreground: #ffffff;
+  --gradient-hero: linear-gradient(90deg, rgb(9 7 12 / 96%) 0%, rgb(9 7 12 / 62%) 48%, transparent 78%);
+  --gradient-fade-bottom: linear-gradient(0deg, #09070c 0%, rgb(9 7 12 / 78%) 38%, transparent 82%);
+  --gradient-player-top: linear-gradient(180deg, rgb(9 7 12 / 88%), transparent);
+  --gradient-player-bottom: linear-gradient(0deg, rgb(9 7 12 / 94%), transparent);
+  --shadow-card: 0 14px 34px -12px rgb(0 0 0 / 82%);
+  --shadow-floating: 0 10px 28px -5px rgb(0 0 0 / 70%), inset 0 1px 0 rgb(255 255 255 / 8%);
+  --shadow-header: 0 8px 28px rgb(0 0 0 / 48%);
+}
+
+@layer base {
+  html, body {
+    font-family: "Montserrat", Arial, system-ui, sans-serif;
+  }
+  h1, h2, h3, h4, h5, h6,
+  button, input, select, textarea {
+    font-family: "Montserrat", Arial, system-ui, sans-serif;
+    font-style: normal;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+  a, p, span, label, li {
+    font-style: normal;
+  }
+}
+
+/* Crisp rectangular media fronts and consistent antique-gold keylines. */
+.plum-live-poster,
+.plum-live-feature,
+.group.relative.block.w-32 {
+  border-radius: 4px !important;
+  border-color: rgb(196 154 69 / 48%) !important;
+}
+.plum-live-poster:hover,
+.plum-live-feature:hover,
+.group.relative.block.w-32:hover {
+  border-color: #d5ad62 !important;
+  box-shadow: 0 12px 30px rgb(196 154 69 / 14%) !important;
+}
+.plum-live-poster .aspect-video,
+.group.relative.block.w-32 .aspect-\\[2\\/3\\] {
+  border-radius: 2px !important;
+}
+.plum-classic-header {
+  border-bottom-color: rgb(196 154 69 / 34%);
+  background: linear-gradient(180deg, rgb(16 11 23 / 98%), rgb(9 7 12 / 96%));
+}
+.plum-classic-header nav a[data-status="active"] {
+  color: #e7c77f;
+  background: rgb(196 154 69 / 12%);
+}
+
+
+/* Golden Legacy home-screen finish: cinematic first, real channels and catalogue below. */
+.plum-hero {
+  border-bottom: 1px solid rgb(196 154 69 / 42%);
+  background: #09070c;
+}
+.plum-hero > img {
+  object-position: center 35%;
+}
+.plum-hero .bg-gradient-to-r {
+  background-image: linear-gradient(90deg, rgb(9 7 12 / 94%) 0%, rgb(9 7 12 / 66%) 48%, rgb(9 7 12 / 8%) 100%);
+}
+.plum-hero .bg-gradient-to-t {
+  background-image: linear-gradient(0deg, #09070c 0%, rgb(9 7 12 / 44%) 25%, transparent 72%);
+}
+.plum-hero h1 {
+  color: #f4efe5;
+  text-wrap: balance;
+}
+.plum-hero .text-purple-200,
+.plum-hero .text-purple-300 {
+  color: #e7c77f;
+}
+.plum-hero .border-purple-300\/25 {
+  border-color: rgb(196 154 69 / 42%);
+  background: rgb(24 16 31 / 72%);
+}
+.plum-hero .bg-primary {
+  background: linear-gradient(135deg, #e0b957, #a97822);
+  color: #120c12;
+}
+main > section.relative.mt-8 {
+  margin: 1.25rem 1rem 0;
+  border: 1px solid rgb(196 154 69 / 30%);
+  border-radius: 5px;
+  background: linear-gradient(135deg, #1b1024, #0b080e 72%);
+  box-shadow: 0 12px 34px rgb(0 0 0 / 32%);
+}
+main > section.relative.mt-8 h2,
+.group\/row h2 {
+  color: #f0e7d5;
+  font-weight: 700;
+  letter-spacing: -.02em;
+}
+.group\/row {
+  margin: 1.25rem 1rem 0;
+  border: 0;
+  border-top: 1px solid rgb(196 154 69 / 38%);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.group\/row > div:first-child {
+  margin-bottom: .65rem;
+  padding-left: 0;
+  padding-right: 0;
+}
+.plum-live-poster,
+.group.relative.block.w-32 {
+  border-radius: 5px !important;
+  border-color: rgb(196 154 69 / 36%) !important;
+  background: #17101f;
+}
+.plum-live-poster:hover,
+.group.relative.block.w-32:hover {
+  border-color: #e0b957 !important;
+}
+.plum-classic-header {
+  border-bottom-color: rgb(196 154 69 / 40%) !important;
+  background: linear-gradient(90deg, rgb(22 12 31 / 98%), rgb(9 7 12 / 98%)) !important;
+}
+.plum-classic-header a[data-status="active"] {
+  color: #e7c77f;
+}
+@media (max-width: 640px) {
+  .plum-hero {
+    height: min(64svh, 540px);
+    min-height: 390px;
+    margin-top: 0;
+  }
+  .plum-hero > div.relative {
+    padding: 7.5rem 1rem 2rem;
+  }
+  .plum-hero h1 {
+    font-size: clamp(2rem, 9vw, 3.4rem);
+  }
+  main > section.relative.mt-8,
+  .group\/row {
+    margin-left: .75rem;
+    margin-right: .75rem;
+  }
+}
