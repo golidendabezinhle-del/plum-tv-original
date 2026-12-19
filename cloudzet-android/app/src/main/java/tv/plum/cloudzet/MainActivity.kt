@@ -177,8 +177,8 @@ class MainActivity : Activity() {
         button("BACKUP DATABASE TO SD CARD") { backup() }
         button("SIGN OUT") { ownerEmail = ""; showLogin() }
         text("DATABASE ENCRYPTION: SQLCipher AES-256. The database key is protected by Android Keystore.", 12, Color.LTGRAY)
-        text("OFFLINE-FIRST: records are saved to the encrypted SD-card database. Every new record is also placed in a durable sync queue, ready to send when a trusted online sync service is configured.", 12, Color.LTGRAY)
-        text("SYNC STATUS: " + if (db.syncCredentials() == null) "Not connected. Connect with your PLUM TV administrator login." else "Connected. ${db.pendingSyncCount()} change(s) waiting for the next online sync.", 12, Color.LTGRAY)
+        text("OFFLINE-FIRST: records are saved to the encrypted SD-card database. Every new record is also placed in a durable encrypted sync queue. It uploads automatically when internet returns and a PLUM TV administrator sync account is connected.", 12, Color.LTGRAY)
+        text("SYNC STATUS: " + if (db.syncCredentials() == null) "Not connected. Connect with your PLUM TV administrator login to enable encrypted background sync." else "Connected. ${db.pendingSyncCount()} change(s) waiting for the next online sync.", 12, Color.LTGRAY)
         text("IMPORTANT: backups made before version 1.2.0 may be unencrypted. Do not share or upload those older backup files.", 12, 0xFFFFCC80.toInt(), true)
     }
 
