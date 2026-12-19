@@ -161,29 +161,88 @@ class MainActivity : Activity() {
     }
 
     private fun showDashboard() {
-        base("PLUMTV CLOUDZET", "OWNER DASHBOARD")
-        text("SD CARD DATABASE", 12, Color.LTGRAY, true)
-        text(db.pathLabel(), 11, Color.WHITE)
+        base("PLUMTV CLOUDZET", "PRIVATE OWNER WORKSPACE")
+        text("Your PLUM TV cloud workspace", 25, Color.WHITE, true)
+        text("Manage CloudZet records and securely check the live PLUM TV connection.", 14, Color.LTGRAY)
         val counts = db.counts()
-        text("CONTENT  ${counts[0]}     ACCOUNTS  ${counts[1]}     SUBSCRIPTIONS  ${counts[2]}", 14, Color.WHITE, true)
-        text("SYNC QUEUE  ${db.pendingSyncCount()} PENDING", 14, if (db.pendingSyncCount() > 0) 0xFFFFCC80.toInt() else 0xFF9EE7A5.toInt(), true)
-        val liveCounts = db.plumSnapshotCounts()
-        text("PLUM TV LIVE SNAPSHOT  CONTENT ${liveCounts[0]} · ACCOUNTS ${liveCounts[1]} · SUBSCRIPTIONS ${liveCounts[2]}", 13, Color.WHITE, true)
-        text("LAST LIVE REFRESH: ${db.snapshotRefreshedAt()}", 11, Color.LTGRAY)
-        line()
-        button("ADD CONTENT RECORD") { addRecord("content") }
-        button("ADD ACCOUNT RECORD") { addRecord("accounts") }
-        button("ADD SUBSCRIPTION RECORD") { addRecord("subscriptions") }
-        button(if (db.syncCredentials() == null) "CONNECT PLUM TV ADMIN SYNC" else "PLUM TV SYNC CONNECTED") { connectSync() }
-        button("SYNC NOW") { syncNow() }
-        button("VIEW PLUM TV LIVE DATA") { showPlumSnapshot() }
-        button("VIEW ALL LOCAL RECORDS") { showRecords() }
-        button("BACKUP DATABASE TO SD CARD") { backup() }
-        button("SIGN OUT") { ownerEmail = ""; showLogin() }
-        text("DATABASE ENCRYPTION: SQLCipher AES-256. The database key is protected by Android Keystore.", 12, Color.LTGRAY)
-        text("OFFLINE-FIRST: records are saved to the encrypted SD-card database. Every new record is also placed in a durable encrypted sync queue. It uploads automatically when internet returns and a PLUM TV administrator sync account is connected.", 12, Color.LTGRAY)
-        text("SYNC STATUS: " + if (db.syncCredentials() == null) "Not connected. Connect with your PLUM TV administrator login to enable encrypted background sync." else "Connected. ${db.pendingSyncCount()} change(s) waiting for the next online sync.", 12, Color.LTGRAY)
-        text("IMPORTANT: backups made before version 1.2.0 may be unencrypted. Do not share or upload those older backup files.", 12, 0xFFFFCC80.toInt(), true)
+        val pending = db.pendingSyncCount()
+        val live = db.plumSnapshotCounts()
+        val connected = db.syncCredentials() != null
+        dashboardPanel("WORKSPACE OVERVIEW") {
+            addMetric(this, "CONTENT", counts[0].toString())
+            addMetric(this, "ACCOUNTS", counts[1].toString())
+            addMetric(this, "SUBSCRIPTION RECORDS", counts[2].toString())
+            textIn(this, "CloudZet records are stored in your encrypted SD-card database.", 12, Color.LTGRAY, false)
+        }
+        dashboardPanel("PLUM TV CONNECTION") {
+            textIn(this, if (connected) "CONNECTED · ADMIN SYNC" else "NOT CONNECTED", 17,
+                if (connected) 0xFF9EE7A5.toInt() else 0xFFFFCC80.toInt(), true)
+            textIn(this, "Live snapshot: ${live[0]} content · ${live[1]} accounts · ${live[2]} subscriptions", 13, Color.WHITE, false)
+            textIn(this, "Last refresh: ${db.snapshotRefreshedAt()}", 11, Color.LTGRAY, false)
+            dashboardAction(this, if (connected) "RECONNECT PLUM TV ADMIN" else "CONNECT PLUM TV ADMIN") { connectSync() }
+            dashboardAction(this, "SYNC NOW") { syncNow() }
+            dashboardAction(this, "VIEW LIVE PLUM TV DATA") { showPlumSnapshot() }
+        }
+        dashboardPanel("SYNC QUEUE") {
+            textIn(this, "$"+"{pending} PENDING CHANGE(S)", 19,
+                if (pending > 0) 0xFFFFCC80.toInt() else 0xFF9EE7A5.toInt(), true)
+            textIn(this, "CloudZet works offline and queues its own records for secure sync.", 12, Color.LTGRAY, false)
+        }
+        dashboardPanel("MANAGE CLOUDZET") {
+            dashboardAction(this, "ADD CONTENT RECORD") { addRecord("content") }
+            dashboardAction(this, "ADD ACCOUNT RECORD") { addRecord("accounts") }
+            dashboardAction(this, "ADD SUBSCRIPTION RECORD") { addRecord("subscriptions") }
+            dashboardAction(this, "VIEW ALL LOCAL RECORDS") { showRecords() }
+        }
+        dashboardPanel("PRIVATE SD-CARD STORAGE") {
+            textIn(this, db.pathLabel(), 11, Color.WHITE, false)
+            textIn(this, "SQLCipher AES-256 · Android Keystore protected key · Offline-first storage", 12, Color.LTGRAY, false)
+            dashboardAction(this, "CREATE ENCRYPTED BACKUP") { backup() }
+        }
+        dashboardAction(root, "SIGN OUT") { ownerEmail = ""; showLogin() }
+        text("PLUM TV data is read-only. CloudZet does not modify PLUM TV sign-ins, subscriptions, payments, or catalogue records.", 11, Color.LTGRAY)
+    }
+
+    private fun dashboardPanel(title: String, content: LinearLayout.() -> Unit) {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFF151515.toInt()); setStroke(dp(1), 0xFF444444.toInt()); cornerRadius = dp(14).toFloat()
+            }
+        }
+        textIn(panel, title, 12, 0xFFBDBDBD.toInt(), true)
+        panel.content()
+        root.addView(panel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(8) })
+    }
+
+    private fun textIn(parent: LinearLayout, value: String, size: Int, color: Int, bold: Boolean) {
+        parent.addView(TextView(this).apply {
+            text = value; setTextColor(color); setTextSize(TypedValue.COMPLEX_UNIT_SP, size.toFloat())
+            if (bold) typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, dp(5), 0, dp(5))
+        })
+    }
+
+    private fun addMetric(parent: LinearLayout, label: String, value: String) {
+        val metric = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFF222222.toInt()); cornerRadius = dp(9).toFloat() }
+        }
+        textIn(metric, value, 23, Color.WHITE, true); textIn(metric, label, 10, Color.LTGRAY, true)
+        parent.addView(metric, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5); bottomMargin = dp(5) })
+    }
+
+    private fun dashboardAction(parent: LinearLayout, label: String, action: () -> Unit) {
+        val control = TextView(this).apply {
+            text = label; gravity = android.view.Gravity.CENTER_VERTICAL; setTextColor(Color.WHITE)
+            textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setPadding(dp(14), 0, dp(14), 0)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFF292929.toInt()); setStroke(dp(1), 0xFF666666.toInt()); cornerRadius = dp(9).toFloat()
+            }
+            setOnClickListener { action() }
+        }
+        parent.addView(control, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(5); bottomMargin = dp(5) })
     }
 
     private fun connectSync() {
