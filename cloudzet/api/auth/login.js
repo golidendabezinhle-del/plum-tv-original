@@ -4,6 +4,8 @@ const json = (res, status, body) => { res.setHeader("Cache-Control","no-store");
 const cookie = (req) => (req.headers.cookie || "").split(";").map(v=>v.trim()).find(v=>v.startsWith(COOKIE+"="))?.slice(COOKIE.length+1);
 module.exports = (req,res) => {
  if(req.method!=="POST") return json(res,405,{error:"Method not allowed."});
+ const origin=req.headers.origin, host=req.headers.host;
+ if(origin){try{if(new URL(origin).host!==host)return json(res,403,{error:"Request origin not allowed."});}catch{return json(res,403,{error:"Request origin not allowed."});}}
  const {OWNER_EMAIL,OWNER_PASSWORD_HASH,OWNER_PASSWORD_SALT,SESSION_SECRET}=process.env;
  if(!OWNER_EMAIL||!OWNER_PASSWORD_HASH||!OWNER_PASSWORD_SALT||!SESSION_SECRET) return json(res,503,{error:"Owner sign-in is not configured yet. Contact the system owner."});
  let body=req.body;
