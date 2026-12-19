@@ -1,6 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
-import { Play, Share2, Copy, Check } from "lucide-react";
+import { Play, Share2, Copy, Check, Facebook } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -35,6 +35,7 @@ export const Route = createFileRoute("/title/$id")({
       image: absolute(
         data.title.backdrop_url ?? data.title.poster_url
       ),
+      video: absolute(data.title.video_url),
     };
   },
 
@@ -58,7 +59,17 @@ export const Route = createFileRoute("/title/$id")({
         { property: "og:type", content: "video.other" },
         ...(loaderData.image ? [
           { property: "og:image", content: loaderData.image },
+          { property: "og:image:secure_url", content: loaderData.image },
+          { property: "og:image:width", content: "1200" },
+          { property: "og:image:height", content: "630" },
           { name: "twitter:image", content: loaderData.image },
+        ] : []),
+        ...(loaderData.video && loaderData.video.toLowerCase().split("?")[0].endsWith(".mp4") && !/[?&](token|signature|sig|expires|exp)=/i.test(loaderData.video) ? [
+          { property: "og:video", content: loaderData.video },
+          { property: "og:video:secure_url", content: loaderData.video },
+          { property: "og:video:type", content: "video/mp4" },
+          { property: "og:video:width", content: "1280" },
+          { property: "og:video:height", content: "720" },
         ] : []),
         { property: "og:site_name", content: "PLUM TV" },
         { name: "twitter:card", content: "summary_large_image" },
@@ -131,6 +142,12 @@ function TitlePage() {
     } catch {
       // Sharing was cancelled or unavailable.
     }
+  };
+
+  const shareToFacebook = () => {
+    if (!shareUrl) return;
+    const url = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;
+    window.open(url, "_blank", "noopener,noreferrer");
   };
 
   const copyLink = async () => {
@@ -248,6 +265,15 @@ function TitlePage() {
               >
                 <Share2 className="h-4 w-4" />
                 Share
+              </button>
+
+              <button
+                type="button"
+                onClick={shareToFacebook}
+                className="inline-flex items-center gap-2 rounded border border-border bg-background/80 px-5 py-3 font-semibold hover:bg-accent"
+              >
+                <Facebook className="h-4 w-4" />
+                Share to Facebook
               </button>
 
               <button
