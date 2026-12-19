@@ -8,7 +8,7 @@ Separate Cloudzet workspace. Deploy only from this branch with Vercel root direc
 - Password hashing uses PBKDF2-HMAC-SHA256 (310,000 iterations); session cookies are HttpOnly, Secure, SameSite=Strict, and expire after six hours.
 - Never put raw passwords or session secrets in source control or browser code.
 - Rotate `SESSION_SECRET` to invalidate all existing sessions.
-- The current stateless session implementation does not provide a persistent login-attempt counter or immediate per-session revocation; add a private database-backed session store and rate limiter before opening this to wider use.
+- The current stateless session implementation does not provide a persistent login-attempt counter or immediate per-session revocation; add a private database-backed session store and rate limiter before opening this to wider use. The login endpoint also checks the browser Origin when supplied.
 
 ## Current scope
 - Owner-gated dashboard shell and login/logout endpoints.
