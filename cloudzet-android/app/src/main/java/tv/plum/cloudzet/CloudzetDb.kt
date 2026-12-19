@@ -38,7 +38,7 @@ internal class CloudzetDb(context: Context, legacyPath: String) {
 
     private fun migrateLegacy(passphrase: String) {
         val temp = File(encryptedFile.parentFile, "cloudzet-secure.migrating")
-        temp.delete()
+        SQLiteDatabase.deleteDatabase(temp)
         val secure = SQLiteDatabase.openOrCreateDatabase(temp, passphrase, null, null, null)
         try {
             createSchema(secure)
