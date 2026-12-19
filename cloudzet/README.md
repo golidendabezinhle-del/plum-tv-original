@@ -1,22 +1,22 @@
 # PLUMTV Cloudzet
 
-This directory is an isolated Cloudzet application workspace inside the PLUM TV repository. Deploy it as a separate Vercel project with **Root Directory** set to `cloudzet`. Do not attach the production PLUM TV domain.
+Separate Cloudzet workspace. Deploy only from this branch with Vercel root directory `cloudzet`. Do not attach the PLUM TV production domain.
 
-## Current preview scope
+## Owner access
+- The dashboard is hidden until the server validates the owner session.
+- Configure `OWNER_EMAIL`, `OWNER_PASSWORD_HASH`, `OWNER_PASSWORD_SALT`, and `SESSION_SECRET` as encrypted Vercel environment variables.
+- Password hashing uses PBKDF2-HMAC-SHA256 (310,000 iterations); session cookies are HttpOnly, Secure, SameSite=Strict, and expire after six hours.
+- Never put raw passwords or session secrets in source control or browser code.
+- Rotate `SESSION_SECRET` to invalidate all existing sessions.
+- The current stateless session implementation does not provide a persistent login-attempt counter or immediate per-session revocation; add a private database-backed session store and rate limiter before opening this to wider use.
 
-- Private black-and-white management dashboard shell.
-- Readiness endpoint at `/api/health`.
-- Explicit disconnected states; no fabricated counts or records.
-- No changes to PLUM TV production data, auth, payments, or content.
+## Current scope
+- Owner-gated dashboard shell and login/logout endpoints.
+- No connected PLUM TV records or storage yet.
+- No password, payment-card data, or real account records are stored in this app at this stage.
 
-## Required before real data access
-
-1. Configure owner-only authentication and a single-owner allowlist.
-2. Provision a persistent encrypted data store for account/subscription metadata and audit records.
-3. Implement a signed, outbound-only Android storage bridge. Never expose an unauthenticated file server or store passwords in plaintext.
-4. Connect PLUM TV using a least-privilege service integration after backups and read-only verification.
-5. Test using a Vercel preview URL before any production domain is attached.
-
-## SD-card availability
-
-The phone must be online and the Cloudzet storage agent running for the SD card to be reachable. Vercel cannot mount an Android SD card directly. If the phone is off or disconnected, the SD-card files are unavailable worldwide.
+## Next infrastructure
+1. Provision a dedicated Cloudzet database (do not reuse existing PLUM TV or legacy Cloud Plus projects).
+2. Add persistent audit logs, rate limiting, and revocable sessions.
+3. Build the signed outbound Android SD-card bridge. Phone must be powered on, online and bridge agent running for SD files to be reachable.
+4. Connect PLUM TV with read-only permissions after backup and schema review.
