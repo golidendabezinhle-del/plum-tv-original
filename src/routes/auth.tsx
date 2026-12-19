@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ShieldCheck, Sparkles, CheckCircle2, Loader2 } from "lucide-react";
+import { ShieldCheck, Sparkles, CheckCircle2, Loader2, KeyRound } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Logo } from "@/components/plum/Logo";
@@ -12,6 +12,7 @@ import { safeSignInPath } from "@/lib/plum/auth-redirect";
 export const Route = createFileRoute("/auth")({
   validateSearch: (s: Record<string, unknown>) => ({
     redirect: typeof s["redirect"] === "string" ? s["redirect"] : undefined,
+    reset: s["reset"] === "1" || s["reset"] === true,
   }),
   head: () => ({
     meta: [
@@ -27,15 +28,14 @@ export const Route = createFileRoute("/auth")({
 });
 
 function AuthPage() {
-  const { redirect } = Route.useSearch();
+  const { redirect, reset } = Route.useSearch();
   const navigate = useNavigate();
-
-  const [email, setEmail] = useState("sibandanondumiso10@gmail.com");
+  const [email] = useState("sibandanondumiso10@gmail.com");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [resetMode, setResetMode] = useState(reset);
   const [checkingSession, setCheckingSession] = useState(true);
-  // PLUM already has an administrator account; this page must never offer first-time setup.
   const setup = false;
 
   useEffect(() => {
@@ -43,7 +43,7 @@ function AuthPage() {
     const restore = async () => {
       const { data } = await supabase.auth.getUser();
       if (!active) return;
-      if (data.user) {
+      if (data.user && !resetMode && !reset) {
         void navigate({ href: safeSignInPath(redirect), replace: true });
         return;
       }
@@ -51,31 +51,54 @@ function AuthPage() {
     };
     void restore().catch(() => { if (active) setCheckingSession(false); });
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN" && session) window.setTimeout(() => { if (active) void restore(); }, 0);
+      if (event === "PASSWORD_RECOVERY") {
+        setResetMode(true);
+        setCheckingSession(false);
+      }
+      if (event === "SIGNED_IN" && session && !resetMode && !reset) {
+        window.setTimeout(() => { if (active) void restore(); }, 0);
+      }
     });
     return () => { active = false; data.subscription.unsubscribe(); };
-  }, [navigate, redirect]);
+  }, [navigate, redirect, reset, resetMode]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     try {
-      if (setup) {
-        const { data, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: { emailRedirectTo: `${window.location.origin}/auth` },
-        });
+      if (resetMode) {
+        const { error } = await supabase.auth.updateUser({ password });
         if (error) throw error;
-        if (data.session) navigate({ href: safeSignInPath(redirect) });
-        else setSent(true);
+        await supabase.auth.signOut();
+        setPassword("");
+        setResetMode(false);
+        setSent(true);
+        toast.success("Admin password updated. Sign in with your new password.");
+      } else if (sent) {
+        setSent(false);
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         navigate({ href: safeSignInPath(redirect) });
       }
     } catch (err) {
-      toast.error((err as Error).message || "Sign in failed");
+      toast.error((err as Error).message || "Authentication failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sendRecovery = async () => {
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/auth?reset=1`,
+      });
+      if (error) throw error;
+      setSent(true);
+      toast.success("Password recovery email requested. Check your inbox.");
+    } catch (err) {
+      toast.error((err as Error).message || "Could not send recovery email");
     } finally {
       setBusy(false);
     }
@@ -92,77 +115,66 @@ function AuthPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
       <div className="w-full max-w-md space-y-6">
-        <div className="text-center">
-          <Logo className="justify-center" />
-        </div>
-
-        {/* Subscription & Viewer Notice */}
+        <div className="text-center"><Logo className="justify-center" /></div>
         <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 backdrop-blur-xl">
           <div className="flex items-center gap-2 text-sm font-semibold text-primary">
-            <Sparkles className="h-4 w-4" />
-            <span>Viewer Subscription: 100% Free Pass</span>
+            <Sparkles className="h-4 w-4" /><span>Viewer Subscription: 100% Free Pass</span>
           </div>
           <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
             PLUM TV offers unlimited free streaming for all viewers with no subscription fees or mandatory sign-up.
           </p>
           <div className="mt-2.5 flex items-center gap-2 text-[11px] text-emerald-400">
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            <span>Free Unlimited Streaming Active</span>
+            <CheckCircle2 className="h-3.5 w-3.5" /><span>Free Unlimited Streaming Active</span>
           </div>
         </div>
 
-        {/* Admin Sign-in Card */}
         <div className="rounded-2xl border border-white/10 bg-card p-6 shadow-2xl backdrop-blur-2xl">
           {sent ? (
-            <div className="text-center py-4">
-              <p className="font-display text-2xl">Check your email</p>
-              <p className="mt-2 text-sm text-muted-foreground">
-                We sent a confirmation link to {email}. Open it to activate your administrator account.
+            <div className="space-y-3 py-4 text-center">
+              <p className="font-display text-2xl">{resetMode ? "Password updated" : "Check your email"}</p>
+              <p className="text-sm text-muted-foreground">
+                {resetMode
+                  ? "Your admin password has been updated. You can now sign in."
+                  : "If the account is eligible, Supabase will send a secure recovery link to the registered admin email."}
               </p>
+              {!resetMode && (
+                <Button className="w-full rounded-full" onClick={() => setSent(false)}>Back to sign in</Button>
+              )}
             </div>
           ) : (
             <form onSubmit={submit} className="space-y-4">
               <div className="flex items-center gap-2 border-b border-border/40 pb-3">
-                <ShieldCheck className="h-5 w-5 text-primary" />
+                {resetMode ? <KeyRound className="h-5 w-5 text-primary" /> : <ShieldCheck className="h-5 w-5 text-primary" />}
                 <div>
-                  <h1 className="text-lg font-bold">{setup ? "Create Administrator" : "Admin Sign In"}</h1>
+                  <h1 className="text-lg font-bold">{resetMode ? "Set New Admin Password" : "Admin Sign In"}</h1>
                   <p className="text-xs text-muted-foreground">
-                    Admin dashboard, content management and live TV controls.
+                    {resetMode ? "Choose a new password for your administrator account." : "Admin dashboard, content management and live TV controls."}
                   </p>
                 </div>
               </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="email" className="text-xs">Admin Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  placeholder="sibandanondumiso10@gmail.com"
-                  value={email}
-                  readOnly
-                  className="rounded-xl border-white/15 bg-background/50"
-                />
+                <Input id="email" type="email" autoComplete="email" required value={email} readOnly
+                  className="rounded-xl border-white/15 bg-background/50" />
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="password" className="text-xs">Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  autoComplete={setup ? "new-password" : "current-password"}
-                  minLength={8}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="rounded-xl border-white/15 bg-background/50"
-                />
+                <Label htmlFor="password" className="text-xs">{resetMode ? "New Password" : "Password"}</Label>
+                <Input id="password" type="password" autoComplete={resetMode ? "new-password" : "current-password"}
+                  minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)}
+                  className="rounded-xl border-white/15 bg-background/50" />
               </div>
 
               <Button type="submit" className="w-full rounded-full font-semibold" disabled={busy}>
-                {busy ? "Signing in…" : setup ? "Create Administrator" : "Sign In to Admin"}
+                {busy ? "Please wait…" : resetMode ? "Save New Password" : "Sign In to Admin"}
               </Button>
+              {!resetMode && (
+                <Button type="button" variant="link" className="w-full text-xs text-muted-foreground"
+                  onClick={sendRecovery} disabled={busy}>
+                  Forgot password? Send secure reset link
+                </Button>
+              )}
               <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
                 <CheckCircle2 className="h-3.5 w-3.5" /> Administrator sign-in is separate from viewer phone accounts.
               </p>
