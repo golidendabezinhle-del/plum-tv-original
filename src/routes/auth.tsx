@@ -1,5 +1,4 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ShieldCheck, Sparkles, CheckCircle2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -31,20 +30,13 @@ function AuthPage() {
   const { redirect } = Route.useSearch();
   const navigate = useNavigate();
 
-  const { data: adminExists, isLoading } = useQuery({
-    queryKey: ["admin-exists"],
-    queryFn: async () => {
-      const { data } = await supabase.rpc("admin_exists");
-      return !!data;
-    },
-  });
-
   const [email, setEmail] = useState("sibandanondumiso10@gmail.com");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
-  const setup = adminExists === false;
+  // PLUM already has an administrator account; this page must never offer first-time setup.
+  const setup = false;
 
   useEffect(() => {
     let active = true;
@@ -168,7 +160,7 @@ function AuthPage() {
                 />
               </div>
 
-              <Button type="submit" className="w-full rounded-full font-semibold" disabled={busy || isLoading}>
+              <Button type="submit" className="w-full rounded-full font-semibold" disabled={busy}>
                 {busy ? "Signing in…" : setup ? "Create Administrator" : "Sign In to Admin"}
               </Button>
               <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
