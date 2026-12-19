@@ -1,6 +1,5 @@
 package tv.plum.cloudzet
 
-import android.content.ContentValues
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -48,18 +47,12 @@ internal class CloudzetDb(context: Context, legacyPath: String) {
                     legacyFile.absolutePath, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY
                 )
                 try {
-                    legacy.beginTransaction()
-                    try {
-                        copyTable(legacy, secure, "records",
-                            arrayOf("id", "kind", "title", "details", "created_at"))
-                        copyTable(legacy, secure, "audit_events",
-                            arrayOf("id", "event", "detail", "created_at"))
-                        copyTable(legacy, secure, "owner_auth",
-                            arrayOf("id", "email", "salt", "password_hash", "created_at"))
-                        legacy.setTransactionSuccessful()
-                    } finally {
-                        legacy.endTransaction()
-                    }
+                    copyTable(legacy, secure, "records",
+                        arrayOf("id", "kind", "title", "details", "created_at"))
+                    copyTable(legacy, secure, "audit_events",
+                        arrayOf("id", "event", "detail", "created_at"))
+                    copyTable(legacy, secure, "owner_auth",
+                        arrayOf("id", "email", "salt", "password_hash", "created_at"))
                 } finally {
                     legacy.close()
                 }
