@@ -8,7 +8,6 @@ import { Logo } from "@/components/plum/Logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { GoogleSignInButton } from "@/components/plum/GoogleSignInButton";
 import { safeSignInPath } from "@/lib/plum/auth-redirect";
 
 export const Route = createFileRoute("/auth")({
@@ -17,10 +16,10 @@ export const Route = createFileRoute("/auth")({
   }),
   head: () => ({
     meta: [
-      { title: "Administrator sign in — PLUM TV" },
-      { name: "description", content: "Sign in to manage PLUM TV movies and channels." },
-      { property: "og:title", content: "PLUM TV administrator sign in" },
-      { property: "og:description", content: "Private access to PLUM TV content management." },
+      { title: "PLUM TV — Admin sign in" },
+      { name: "description", content: "Secure administrator access to PLUM TV." },
+      { property: "og:title", content: "PLUM TV Admin" },
+      { property: "og:description", content: "Private administrator access." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -64,25 +63,6 @@ function AuthPage() {
     });
     return () => { active = false; data.subscription.unsubscribe(); };
   }, [navigate, redirect]);
-
-  const signInGoogle = async () => {
-    setBusy(true);
-    try {
-      const callback = new URL("/auth", window.location.origin);
-      callback.searchParams.set("redirect", safeSignInPath(redirect));
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: callback.href,
-          queryParams: { prompt: "select_account" },
-        },
-      });
-      if (error) throw error;
-      // Supabase starts the browser redirect. The /auth page restores the session on return.
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Google sign-in failed. Please try again.");
-    } finally { setBusy(false); }
-  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -155,13 +135,11 @@ function AuthPage() {
                 <div>
                   <h1 className="text-lg font-bold">{setup ? "Create Administrator" : "Admin Sign In"}</h1>
                   <p className="text-xs text-muted-foreground">
-                    Content management, live TV controls & uploads.
+                    Admin dashboard, content management and live TV controls.
                   </p>
                 </div>
               </div>
 
-              <GoogleSignInButton disabled={busy || isLoading} onClick={() => void signInGoogle()} />
-              <p className="text-center text-xs text-muted-foreground">Use the Google account that already has administrator access.</p>
               <div className="space-y-1.5">
                 <Label htmlFor="email" className="text-xs">Admin Email</Label>
                 <Input
@@ -169,9 +147,9 @@ function AuthPage() {
                   type="email"
                   autoComplete="email"
                   required
-                  placeholder="admin@example.com"
+                  placeholder="sibandanondumiso10@gmail.com"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  readOnly
                   className="rounded-xl border-white/15 bg-background/50"
                 />
               </div>
@@ -194,7 +172,7 @@ function AuthPage() {
                 {busy ? "Signing in…" : setup ? "Create Administrator" : "Sign In to Admin"}
               </Button>
               <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Stay signed in on this device until you choose Sign out.
+                <CheckCircle2 className="h-3.5 w-3.5" /> Administrator sign-in is separate from viewer phone accounts.
               </p>
             </form>
           )}
