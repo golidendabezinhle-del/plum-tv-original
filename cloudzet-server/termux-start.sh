@@ -6,7 +6,7 @@ if ! command -v node >/dev/null 2>&1; then
   echo "Node.js is missing. Install it with: pkg install nodejs-lts"
   exit 1
 fi
-major="$(node -p 'Number(process.versions.node.split(".")[0])')"
+major="$(node -p "Number(process.versions.node.split('.')[0])")"
 if [ "$major" -lt 22 ]; then
   echo "Cloudzet needs Node.js 22+. Current: $(node --version)"
   echo "Run: pkg upgrade -y && pkg install nodejs-lts python make clang -y"
@@ -31,7 +31,7 @@ if [ ! -f .env ]; then
     echo "We can move the database to SD after Android grants access."
   fi
   mkdir -p "$data_dir"
-  session_secret="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(48).toString("hex"))')"
+  session_secret="$(node -e "process.stdout.write(require('node:crypto').randomBytes(48).toString('hex'))")"
   cat > .env <<ENV
 OWNER_EMAIL=$owner_email
 OWNER_PASSWORD_HASH=$password_hash
