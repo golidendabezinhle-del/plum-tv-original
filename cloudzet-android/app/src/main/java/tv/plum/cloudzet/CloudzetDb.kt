@@ -1,0 +1,219 @@
+package tv.plum.cloudzet
+
+import android.content.ContentValues
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import net.zetetic.database.sqlcipher.SQLiteDatabase
+import java.io.File
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+
+/**
+ * SQLCipher-backed database. The SQLCipher passphrase is random and is wrapped
+ * by an AES-GCM key held in Android Keystore. Legacy plaintext data is migrated
+ * to a separate encrypted file and removed only after the encrypted copy opens.
+ */
+internal class CloudzetDb(context: Context, legacyPath: String) {
+    private val appContext = context.applicationContext
+    private val legacyFile = File(legacyPath)
+    private val encryptedFile = File(legacyFile.parentFile, "cloudzet-secure.sqlite")
+    private val db: SQLiteDatabase
+
+    init {
+        System.loadLibrary("sqlcipher")
+        val passphrase = DatabaseKeyStore(appContext).getOrCreatePassphrase(encryptedFile.exists())
+        if (!encryptedFile.exists()) migrateLegacy(passphrase)
+        db = SQLiteDatabase.openOrCreateDatabase(encryptedFile, passphrase, null, null, null)
+        db.rawQuery("PRAGMA cipher_integrity_check", null).use { cursor ->
+            if (cursor.moveToFirst() && cursor.getString(0).lowercase() != "ok") {
+                db.close()
+                throw IllegalStateException("Encrypted database integrity check failed. Original data was retained where possible.")
+            }
+        }
+        db.execSQL("PRAGMA foreign_keys=ON")
+    }
+
+    private fun migrateLegacy(passphrase: String) {
+        val temp = File(encryptedFile.parentFile, "cloudzet-secure.migrating")
+        temp.delete()
+        val secure = SQLiteDatabase.openOrCreateDatabase(temp, passphrase, null, null, null)
+        try {
+            createSchema(secure)
+            if (legacyFile.exists() && legacyFile.length() > 0L) {
+                val legacy = android.database.sqlite.SQLiteDatabase.openDatabase(
+                    legacyFile.absolutePath, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY
+                )
+                try {
+                    legacy.beginTransaction()
+                    try {
+                        copyTable(legacy, secure, "records",
+                            arrayOf("id", "kind", "title", "details", "created_at"))
+                        copyTable(legacy, secure, "audit_events",
+                            arrayOf("id", "event", "detail", "created_at"))
+                        copyTable(legacy, secure, "owner_auth",
+                            arrayOf("id", "email", "salt", "password_hash", "created_at"))
+                        legacy.setTransactionSuccessful()
+                    } finally {
+                        legacy.endTransaction()
+                    }
+                } finally {
+                    legacy.close()
+                }
+            }
+            secure.rawQuery("PRAGMA wal_checkpoint(FULL)", null).use { while (it.moveToNext()) { } }
+            secure.execSQL("PRAGMA journal_mode=DELETE")
+        } finally {
+            secure.close()
+        }
+
+        // Verify the temporary encrypted database before promoting it.
+        val verified = SQLiteDatabase.openOrCreateDatabase(temp, passphrase, null, null, null)
+        try {
+            verified.rawQuery("SELECT COUNT(*) FROM records", null).use {
+                if (!it.moveToFirst()) throw IllegalStateException("Encrypted migration verification failed.")
+            }
+        } finally {
+            verified.close()
+        }
+        if (!temp.renameTo(encryptedFile)) {
+            temp.copyTo(encryptedFile, overwrite = true)
+            if (!temp.delete()) throw IllegalStateException("Could not finalize encrypted database migration.")
+        }
+
+        // The encrypted copy is now in place and has been reopened successfully.
+        if (legacyFile.exists() && !legacyFile.delete()) {
+            throw IllegalStateException("Encrypted data is ready, but the old plaintext database could not be removed. Keep the phone private and do not share the old file.")
+        }
+        File(legacyFile.absolutePath + "-wal").delete()
+        File(legacyFile.absolutePath + "-shm").delete()
+    }
+
+    private fun copyTable(
+        source: android.database.sqlite.SQLiteDatabase,
+        target: SQLiteDatabase,
+        table: String,
+        columns: Array<String>
+    ) {
+        val exists = source.rawQuery(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
+            arrayOf(table)
+        ).use { it.moveToFirst() }
+        if (!exists) return
+        val names = columns.joinToString(",")
+        source.rawQuery("SELECT $names FROM $table", null).use { cursor ->
+            while (cursor.moveToNext()) {
+                val values = Array<Any?>(columns.size) { index ->
+                    when (cursor.getType(index)) {
+                        android.database.Cursor.FIELD_TYPE_NULL -> null
+                        android.database.Cursor.FIELD_TYPE_INTEGER -> cursor.getLong(index)
+                        android.database.Cursor.FIELD_TYPE_FLOAT -> cursor.getDouble(index)
+                        android.database.Cursor.FIELD_TYPE_BLOB -> cursor.getBlob(index)
+                        else -> cursor.getString(index)
+                    }
+                }
+                val placeholders = columns.joinToString(",") { "?" }
+                target.execSQL("INSERT INTO $table($names) VALUES($placeholders)", values)
+            }
+        }
+    }
+
+    private fun createSchema(database: SQLiteDatabase) {
+        database.execSQL("CREATE TABLE IF NOT EXISTS records(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, title TEXT NOT NULL, details TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+        database.execSQL("CREATE TABLE IF NOT EXISTS audit_events(id INTEGER PRIMARY KEY AUTOINCREMENT, event TEXT NOT NULL, detail TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+        database.execSQL("CREATE INDEX IF NOT EXISTS records_kind_idx ON records(kind)")
+        database.execSQL("CREATE TABLE IF NOT EXISTS owner_auth(id INTEGER PRIMARY KEY CHECK(id=1), email TEXT NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+    }
+
+    fun saveOwner(email: String, salt: String, hash: String) {
+        db.execSQL("INSERT OR REPLACE INTO owner_auth(id,email,salt,password_hash) VALUES(1,?,?,?)", arrayOf(email, salt, hash))
+    }
+
+    fun owner(): Triple<String, String, String>? {
+        db.rawQuery("SELECT email,salt,password_hash FROM owner_auth WHERE id=1", null).use {
+            if (it.moveToFirst()) return Triple(it.getString(0), it.getString(1), it.getString(2))
+        }
+        return null
+    }
+
+    fun pathLabel() = encryptedFile.absolutePath
+
+    fun counts(): IntArray {
+        fun count(kind: String): Int = db.rawQuery(
+            "SELECT COUNT(*) FROM records WHERE kind=?", arrayOf(kind)
+        ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+        return intArrayOf(count("content"), count("accounts"), count("subscriptions"))
+    }
+
+    fun insert(kind: String, title: String, details: String) {
+        db.execSQL("INSERT INTO records(kind,title,details) VALUES(?,?,?)", arrayOf(kind, title, details))
+    }
+
+    fun records(): List<Triple<String, String, String>> {
+        val out = mutableListOf<Triple<String, String, String>>()
+        db.rawQuery("SELECT kind,title,details FROM records ORDER BY id DESC", null).use {
+            while (it.moveToNext()) out.add(Triple(it.getString(0), it.getString(1), it.getString(2)))
+        }
+        return out
+    }
+
+    fun audit(event: String, detail: String) {
+        db.execSQL("INSERT INTO audit_events(event,detail) VALUES(?,?)", arrayOf(event, detail))
+    }
+
+    fun checkpoint() {
+        db.rawQuery("PRAGMA wal_checkpoint(FULL)", null).use { while (it.moveToNext()) { } }
+    }
+
+    fun close() = db.close()
+}
+
+private class DatabaseKeyStore(context: Context) {
+    private val prefs = context.getSharedPreferences("cloudzet_key_v1", Context.MODE_PRIVATE)
+    private val alias = "tv.plum.cloudzet.database.key.v1"
+
+    fun getOrCreatePassphrase(encryptedDatabaseExists: Boolean): String {
+        val wrappedIv = prefs.getString("iv", null)
+        val wrappedData = prefs.getString("data", null)
+        if (wrappedIv != null && wrappedData != null) {
+            val key = loadKeyOrThrow()
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key, javax.crypto.spec.GCMParameterSpec(128, Base64.decode(wrappedIv, Base64.NO_WRAP)))
+            return Base64.encodeToString(cipher.doFinal(Base64.decode(wrappedData, Base64.NO_WRAP)), Base64.NO_WRAP)
+        }
+        if (encryptedDatabaseExists) {
+            throw IllegalStateException("The database encryption key is missing. Do not clear app data or uninstall Cloudzet; the encrypted database has been left untouched.")
+        }
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        if (keyStore.containsAlias(alias)) {
+            throw IllegalStateException("Cloudzet's encryption key exists but its wrapped database key is missing. Database setup stopped to protect your data.")
+        }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(KeyGenParameterSpec.Builder(
+            alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+        ).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setRandomizedEncryptionRequired(true)
+            .build())
+        val key = generator.generateKey()
+        val passphraseBytes = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key)
+        val wrapped = cipher.doFinal(passphraseBytes)
+        val saved = prefs.edit()
+            .putString("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+            .putString("data", Base64.encodeToString(wrapped, Base64.NO_WRAP))
+            .commit()
+        if (!saved) throw IllegalStateException("Could not securely save the database key.")
+        return Base64.encodeToString(passphraseBytes, Base64.NO_WRAP)
+    }
+
+    private fun loadKeyOrThrow(): SecretKey {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        return (keyStore.getKey(alias, null) as? SecretKey)
+            ?: throw IllegalStateException("Cloudzet's Android Keystore key is unavailable. Database was not modified.")
+    }
+}
