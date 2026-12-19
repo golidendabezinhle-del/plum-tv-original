@@ -155,6 +155,8 @@ internal class CloudzetDb(context: Context, legacyPath: String) {
         database.execSQL("CREATE TABLE IF NOT EXISTS sync_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         database.execSQL("CREATE TABLE IF NOT EXISTS sync_credentials(id INTEGER PRIMARY KEY CHECK(id=1), access_token TEXT NOT NULL, refresh_token TEXT NOT NULL, expires_at INTEGER NOT NULL)")
         database.execSQL("CREATE TABLE IF NOT EXISTS sync_received(event_id TEXT PRIMARY KEY, received_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+        database.execSQL("CREATE TABLE IF NOT EXISTS plum_snapshot(remote_id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL, details TEXT NOT NULL, updated_at TEXT NOT NULL, fetched_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+        database.execSQL("CREATE INDEX IF NOT EXISTS plum_snapshot_kind_idx ON plum_snapshot(kind)")
     }
 
     fun saveOwner(email: String, salt: String, hash: String) {
@@ -280,6 +282,35 @@ internal class CloudzetDb(context: Context, legacyPath: String) {
             throw e
         }
         return applied
+    }
+
+    fun savePlumSnapshot(kind: String, remoteId: String, title: String, details: String, updatedAt: String) {
+        db.execSQL("INSERT INTO plum_snapshot(remote_id,kind,title,details,updated_at,fetched_at) VALUES(?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(remote_id) DO UPDATE SET kind=excluded.kind,title=excluded.title,details=excluded.details,updated_at=excluded.updated_at,fetched_at=CURRENT_TIMESTAMP",
+            arrayOf(remoteId,kind,title,details,updatedAt))
+    }
+
+    fun plumSnapshotCounts(): IntArray {
+        fun count(kind: String) = db.rawQuery("SELECT COUNT(*) FROM plum_snapshot WHERE kind=?", arrayOf(kind)).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+        return intArrayOf(count("content"),count("accounts"),count("subscriptions"))
+    }
+
+    fun plumSnapshotRecords(): List<Triple<String,String,String>> {
+        val out = mutableListOf<Triple<String,String,String>>()
+        db.rawQuery("SELECT kind,title,details FROM plum_snapshot ORDER BY kind,title", null).use {
+            while (it.moveToNext()) out.add(Triple(it.getString(0),it.getString(1),it.getString(2)))
+        }
+        return out
+    }
+
+    fun saveSnapshotRefreshedAt(value: String) {
+        db.execSQL("INSERT OR REPLACE INTO sync_meta(key,value) VALUES('snapshot_refreshed_at',?)", arrayOf(value))
+    }
+
+    fun snapshotRefreshedAt(): String {
+        db.rawQuery("SELECT value FROM sync_meta WHERE key='snapshot_refreshed_at'", null).use {
+            if (it.moveToFirst()) return it.getString(0)
+        }
+        return "Not yet refreshed"
     }
 
     fun pendingSyncCount(): Int = db.rawQuery("SELECT COUNT(*) FROM sync_outbox", null).use {
