@@ -22,15 +22,33 @@ class MainActivity : Activity() {
     private lateinit var root: LinearLayout
     private lateinit var db: CloudzetDb
     private var ownerEmail = ""
+    private var backgroundAt = 0L
+    private val sessionTimeoutMs = 5 * 60 * 1000L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.BLACK
         window.navigationBarColor = Color.BLACK
+        window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE)
         val sdDb = findSdDatabase()
         if (sdDb == null) { showSdRequired(); return }
         db = CloudzetDb(this, sdDb.absolutePath)
         if (db.owner() == null) showSetup() else showLogin()
+    }
+
+    override fun onPause() {
+        if (ownerEmail.isNotEmpty()) backgroundAt = System.currentTimeMillis()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (backgroundAt > 0L && System.currentTimeMillis() - backgroundAt >= sessionTimeoutMs && ::db.isInitialized && ownerEmail.isNotEmpty()) {
+            ownerEmail = ""
+            showLogin()
+            toast("Session locked after inactivity. Sign in again.")
+        }
+        backgroundAt = 0L
     }
 
     private fun findSdDatabase(): File? {
