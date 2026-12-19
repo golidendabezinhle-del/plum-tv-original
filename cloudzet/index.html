@@ -21,10 +21,10 @@
 <section class="hero"><div class="eyebrow">PLUM TV management layer</div><h2>Your content. Your accounts. Your storage.</h2><p>Cloudzet is the private control centre for PLUM TV content, account records, subscription records and the phone-based SD-card storage node.</p>
 <nav class="nav"><a href="#overview">Overview</a><a href="#content">Content</a><a href="#accounts">Accounts</a><a href="#subscriptions">Subscriptions</a><a href="#storage">SD-card storage</a></nav></section>
 <section id="overview" class="grid">
-<div class="stat"><span>Content library</span><strong>—</strong><small>Waiting for secure data link</small></div>
-<div class="stat"><span>PLUM TV accounts</span><strong>—</strong><small>Read-only connection not configured</small></div>
-<div class="stat"><span>Subscriptions</span><strong>—</strong><small>Payment records not connected</small></div>
-<div class="stat"><span>Phone storage node</span><strong>OFFLINE</strong><small>Pairing not completed</small></div>
+<div class="stat"><span>Content library</span><strong id="stat-content">—</strong><small>Waiting for secure data link</small></div>
+<div class="stat"><span>PLUM TV accounts</span><strong id="stat-accounts">—</strong><small>Read-only connection not configured</small></div>
+<div class="stat"><span>Subscriptions</span><strong id="stat-subscriptions">—</strong><small>Payment records not connected</small></div>
+<div class="stat"><span>Phone storage node</span><strong id="stat-storage">OFFLINE</strong><small>Pairing not completed</small></div>
 </section>
 <section class="layout">
 <div class="panel"><h3>Management areas</h3>
@@ -36,7 +36,7 @@
 <div class="item"><div><b>Dashboard shell</b><small>Isolated Cloudzet workspace</small></div><span class="state">Ready</span></div>
 <div class="item"><div><b>Owner-only access</b><small>Authentication and owner allowlist</small></div><span class="state">Pending setup</span></div>
 <div class="item"><div><b>Secure data store</b><small>Encrypted records and audit trail</small></div><span class="state">Pending setup</span></div>
-<div class="item"><div><b>Phone bridge</b><small>Outbound authenticated connection</small></div><span class="state">Pending setup</span></div>
+<div class="item"><div><b>Phone bridge</b><small>Outbound authenticated connection</small></div><span class="state" id="phone-bridge-state">Pending setup</span></div>
 </aside></section>
 <div class="notice"><strong>Storage truth:</strong> the SD card remains the primary file store. For worldwide access, the Android phone must be powered on and connected. If it is offline, files on that card cannot be reached. Cloudzet will not pretend the storage is online or copy PLUM TV data until the secure connection is configured.</div>
 <footer>PLUMTV CLOUDZET · Private administration · No passwords or payment-card details are displayed here.</footer>
@@ -44,11 +44,47 @@
 <script>
 (() => {
  const screen=document.getElementById('login-screen'), app=document.getElementById('app-shell'), form=document.getElementById('login-form'), msg=document.getElementById('login-message'), btn=document.getElementById('login-button');
+ let apiBase='';
  const showApp=()=>{screen.hidden=true;app.hidden=false;};
  const showLogin=()=>{app.hidden=true;screen.hidden=false;};
- async function refresh(){try{const r=await fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store'});if(r.ok){showApp();return;} }catch(_){} showLogin();}
- form.addEventListener('submit',async e=>{e.preventDefault();btn.disabled=true;btn.textContent='Checking access…';msg.textContent='';try{const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({email:document.getElementById('owner-email').value,password:document.getElementById('owner-password').value})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Sign-in could not be completed.');document.getElementById('owner-password').value='';showApp();}catch(err){msg.textContent=err.message;}finally{btn.disabled=false;btn.textContent='Sign in securely';}});
- document.getElementById('logout-button').addEventListener('click',async()=>{await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}).catch(()=>{});showLogin();});
+ const request=(route,options={})=>fetch(apiBase?apiBase+route:route,{...options,credentials:apiBase?'include':'same-origin',cache:'no-store'});
+ async function loadConfig(){try{const r=await fetch('/api/config',{cache:'no-store'});if(r.ok){const d=await r.json();if(typeof d.apiBaseUrl==='string'&&d.apiBaseUrl.startsWith('https://'))apiBase=d.apiBaseUrl.replace(/\/+$/,'');}}catch(_){}}
+ async function loadSummary(){
+   if(!apiBase)return;
+   try{
+     const r=await request('/api/admin/summary');
+     if(!r.ok)throw new Error('Phone database is not reachable or the session has expired.');
+     const d=await r.json();
+     document.getElementById('stat-content').textContent=String(d.content??'—');
+     document.getElementById('stat-accounts').textContent=String(d.accounts??'—');
+     document.getElementById('stat-subscriptions').textContent=String(d.subscriptions??'—');
+     document.getElementById('stat-storage').textContent='ONLINE';
+     document.getElementById('phone-bridge-state').textContent='Connected';
+   }catch(_){
+     document.getElementById('stat-storage').textContent='OFFLINE';
+     document.getElementById('phone-bridge-state').textContent='Not reachable';
+   }
+ }
+ async function refresh(){
+   await loadConfig();
+   try{const r=await request('/api/auth/me');if(r.ok){showApp();await loadSummary();return;}}
+   catch(_){if(apiBase)msg.textContent='Phone database connection is not available right now.';}
+   showLogin();
+ }
+ form.addEventListener('submit',async e=>{
+   e.preventDefault();btn.disabled=true;btn.textContent='Checking access…';msg.textContent='';
+   try{
+     const r=await request('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:document.getElementById('owner-email').value,password:document.getElementById('owner-password').value})});
+     const d=await r.json().catch(()=>({}));
+     if(!r.ok)throw new Error(d.error||'Sign-in could not be completed.');
+     document.getElementById('owner-password').value='';showApp();await loadSummary();
+   }catch(err){msg.textContent=err.message;}
+   finally{btn.disabled=false;btn.textContent='Sign in securely';}
+ });
+ document.getElementById('logout-button').addEventListener('click',async()=>{
+   await request('/api/auth/logout',{method:'POST'}).catch(()=>{});
+   showLogin();
+ });
  refresh();
 })();
 </script></body></html>
