@@ -421,3 +421,30 @@ main > section.relative.mt-8 h2,
     margin-right: .75rem;
   }
 }
+/* Silver P+ orbit splash motion, matching the PLUM TV Plus reference. */
+@keyframes plum-splash-orbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes plum-splash-progress {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(210%); }
+}
+@keyframes plum-splash-pulse {
+  0%, 100% { opacity: .65; transform: scale(.96); }
+  50% { opacity: 1; transform: scale(1.04); }
+}
+@keyframes plum-splash-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.plum-splash { animation: plum-splash-rise .65s ease-out both; }
+.plum-splash-orbit { animation: plum-splash-orbit 5s linear infinite; }
+.plum-splash-orbit-reverse { animation: plum-splash-orbit 8s linear infinite reverse; }
+.plum-splash-mark { animation: plum-splash-pulse 2.2s ease-in-out infinite; }
+.plum-splash-copy { animation: plum-splash-rise .65s ease-out .12s both; }
+.plum-splash-progress { animation: plum-splash-progress 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .plum-splash, .plum-splash-orbit, .plum-splash-orbit-reverse,
+  .plum-splash-mark, .plum-splash-copy, .plum-splash-progress { animation: none !important; }
+}
