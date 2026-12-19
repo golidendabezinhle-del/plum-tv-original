@@ -163,6 +163,7 @@ class MainActivity : Activity() {
         text(db.pathLabel(), 11, Color.WHITE)
         val counts = db.counts()
         text("CONTENT  ${counts[0]}     ACCOUNTS  ${counts[1]}     SUBSCRIPTIONS  ${counts[2]}", 14, Color.WHITE, true)
+        text("SYNC QUEUE  ${db.pendingSyncCount()} PENDING", 14, if (db.pendingSyncCount() > 0) 0xFFFFCC80.toInt() else 0xFF9EE7A5.toInt(), true)
         line()
         button("ADD CONTENT RECORD") { addRecord("content") }
         button("ADD ACCOUNT RECORD") { addRecord("accounts") }
@@ -171,7 +172,8 @@ class MainActivity : Activity() {
         button("BACKUP DATABASE TO SD CARD") { backup() }
         button("SIGN OUT") { ownerEmail = ""; showLogin() }
         text("DATABASE ENCRYPTION: SQLCipher AES-256. The database key is protected by Android Keystore.", 12, Color.LTGRAY)
-        text("Data remains local on this phone's SD card. Remote dashboard/API and PLUM TV production integration are not enabled yet.", 12, Color.LTGRAY)
+        text("OFFLINE-FIRST: records are saved to the encrypted SD-card database. Every new record is also placed in a durable sync queue, ready to send when a trusted online sync service is configured.", 12, Color.LTGRAY)
+        text("SYNC STATUS: ${db.pendingSyncCount()} change(s) waiting. No data is sent while offline. Remote PLUM TV integration is not enabled yet.", 12, Color.LTGRAY)
         text("IMPORTANT: backups made before version 1.2.0 may be unencrypted. Do not share or upload those older backup files.", 12, 0xFFFFCC80.toInt(), true)
     }
 
