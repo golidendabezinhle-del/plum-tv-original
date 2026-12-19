@@ -21,10 +21,11 @@ internal class CloudzetDb(context: Context, legacyPath: String) {
     private val legacyFile = File(legacyPath)
     private val encryptedFile = File(legacyFile.parentFile, "cloudzet-secure.sqlite")
     private val db: SQLiteDatabase
+    private lateinit var passphrase: String
 
     init {
         System.loadLibrary("sqlcipher")
-        val passphrase = DatabaseKeyStore(appContext).getOrCreatePassphrase(encryptedFile.exists())
+        passphrase = DatabaseKeyStore(appContext).getOrCreatePassphrase(encryptedFile.exists())
         if (!encryptedFile.exists()) migrateLegacy(passphrase)
         db = SQLiteDatabase.openOrCreateDatabase(encryptedFile, passphrase, null, null, null)
         db.rawQuery("PRAGMA cipher_integrity_check", null).use { cursor ->
@@ -72,17 +73,45 @@ internal class CloudzetDb(context: Context, legacyPath: String) {
         } finally {
             verified.close()
         }
+        // Promote without overwriting an existing file, then verify the final path.
         if (!temp.renameTo(encryptedFile)) {
-            temp.copyTo(encryptedFile, overwrite = true)
-            if (!temp.delete()) throw IllegalStateException("Could not finalize encrypted database migration.")
+            temp.copyTo(encryptedFile, overwrite = false)
+        }
+        try {
+            verifyEncryptedFile(encryptedFile, passphrase)
+        } catch (e: Exception) {
+            encryptedFile.delete()
+            throw IllegalStateException(
+                "The encrypted database could not be verified after promotion. The original database and migration file were retained.",
+                e
+            )
+        }
+        if (temp.exists() && !temp.delete()) {
+            throw IllegalStateException("Encrypted data is verified, but the temporary migration file could not be removed.")
         }
 
-        // The encrypted copy is now in place and has been reopened successfully.
+        // Delete plaintext only after the final encrypted database has been reopened and verified.
         if (legacyFile.exists() && !legacyFile.delete()) {
             throw IllegalStateException("Encrypted data is ready, but the old plaintext database could not be removed. Keep the phone private and do not share the old file.")
         }
         File(legacyFile.absolutePath + "-wal").delete()
         File(legacyFile.absolutePath + "-shm").delete()
+    }
+
+    private fun verifyEncryptedFile(file: File, key: String) {
+        val check = SQLiteDatabase.openOrCreateDatabase(file, key, null, null, null)
+        try {
+            check.rawQuery("SELECT COUNT(*) FROM records", null).use {
+                if (!it.moveToFirst()) throw IllegalStateException("Encrypted database verification returned no result.")
+            }
+            check.rawQuery("PRAGMA cipher_integrity_check", null).use {
+                if (it.moveToFirst() && it.getString(0).lowercase() != "ok") {
+                    throw IllegalStateException("Encrypted database integrity check failed.")
+                }
+            }
+        } finally {
+            check.close()
+        }
     }
 
     private fun copyTable(
@@ -159,6 +188,27 @@ internal class CloudzetDb(context: Context, legacyPath: String) {
 
     fun checkpoint() {
         db.rawQuery("PRAGMA wal_checkpoint(FULL)", null).use { while (it.moveToNext()) { } }
+    }
+
+    /**
+     * Produces a self-contained encrypted snapshot. Switches out of WAL mode
+     * before copying so committed pages are not left behind in a sidecar file.
+     * The copied database is reopened and checked before it is reported as ready.
+     */
+    fun backupTo(target: File) {
+        checkpoint()
+        db.rawQuery("PRAGMA journal_mode=DELETE", null).use { while (it.moveToNext()) { } }
+        try {
+            File(encryptedFile.absolutePath + "-wal").delete()
+            File(encryptedFile.absolutePath + "-shm").delete()
+            encryptedFile.copyTo(target, overwrite = false)
+            verifyEncryptedFile(target, passphrase)
+        } catch (e: Exception) {
+            target.delete()
+            throw e
+        } finally {
+            db.rawQuery("PRAGMA journal_mode=WAL", null).use { while (it.moveToNext()) { } }
+        }
     }
 
     fun close() = db.close()
