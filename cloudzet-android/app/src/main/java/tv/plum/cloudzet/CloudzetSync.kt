@@ -53,14 +53,17 @@ internal object CloudzetSync {
                 throw e
             }
         }
+        val cursor = try { JSONObject(db.syncCursor()) } catch (_: Exception) {
+            JSONObject().put("createdAt", db.syncCursor()).put("eventId", "00000000-0000-0000-0000-000000000000")
+        }
         val pull = request(FUNCTION, JSONObject()
             .put("action", "pull")
-            .put("since", db.syncCursor())
+            .put("cursor", cursor)
             .put("limit", 200), access)
         val events = pull.optJSONArray("events") ?: JSONArray()
         val received = db.applyRemoteEvents(events)
-        val cursor = pull.optString("nextSince")
-        if (cursor.isNotBlank()) db.saveSyncCursor(cursor)
+        val nextCursor = pull.optJSONObject("nextCursor")
+        if (nextCursor != null) db.saveSyncCursor(nextCursor.toString())
         return "Sync complete. Sent $pushed change(s); received $received change(s)."
     }
 
