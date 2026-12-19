@@ -148,6 +148,8 @@ internal class CloudzetDb(context: Context, legacyPath: String) {
         database.execSQL("CREATE TABLE IF NOT EXISTS audit_events(id INTEGER PRIMARY KEY AUTOINCREMENT, event TEXT NOT NULL, detail TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
         database.execSQL("CREATE INDEX IF NOT EXISTS records_kind_idx ON records(kind)")
         database.execSQL("CREATE TABLE IF NOT EXISTS owner_auth(id INTEGER PRIMARY KEY CHECK(id=1), email TEXT NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+        database.execSQL("CREATE TABLE IF NOT EXISTS sync_outbox(event_id TEXT PRIMARY KEY, record_id INTEGER NOT NULL, kind TEXT NOT NULL, operation TEXT NOT NULL, payload TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT)")
+        database.execSQL("CREATE INDEX IF NOT EXISTS sync_outbox_created_idx ON sync_outbox(created_at)")
     }
 
     fun saveOwner(email: String, salt: String, hash: String) {
@@ -170,8 +172,28 @@ internal class CloudzetDb(context: Context, legacyPath: String) {
         return intArrayOf(count("content"), count("accounts"), count("subscriptions"))
     }
 
+    /** Save locally first, then atomically enqueue an idempotent sync event. */
     fun insert(kind: String, title: String, details: String) {
-        db.execSQL("INSERT INTO records(kind,title,details) VALUES(?,?,?)", arrayOf(kind, title, details))
+        val eventId = java.util.UUID.randomUUID().toString()
+        val payload = org.json.JSONObject().put("title", title).put("details", details).toString()
+        db.execSQL("BEGIN IMMEDIATE")
+        try {
+            db.execSQL("INSERT INTO records(kind,title,details) VALUES(?,?,?)", arrayOf(kind, title, details))
+            val recordId = db.rawQuery("SELECT last_insert_rowid()", null).use {
+                if (!it.moveToFirst()) throw IllegalStateException("Could not identify saved record.")
+                it.getLong(0)
+            }
+            db.execSQL("INSERT INTO sync_outbox(event_id,record_id,kind,operation,payload) VALUES(?,?,?,?,?)",
+                arrayOf(eventId, recordId, kind, "upsert", payload))
+            db.execSQL("COMMIT")
+        } catch (e: Exception) {
+            try { db.execSQL("ROLLBACK") } catch (_: Exception) { }
+            throw e
+        }
+    }
+
+    fun pendingSyncCount(): Int = db.rawQuery("SELECT COUNT(*) FROM sync_outbox", null).use {
+        if (it.moveToFirst()) it.getInt(0) else 0
     }
 
     fun records(): List<Triple<String, String, String>> {
