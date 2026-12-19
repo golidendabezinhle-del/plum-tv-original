@@ -12,11 +12,12 @@
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:24px 0}.stat,.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:19px}.stat span{color:var(--muted);font-size:12px}.stat strong{display:block;font-size:25px;margin-top:7px}.stat small{color:#888}
 .layout{display:grid;grid-template-columns:1.3fr .7fr;gap:14px}.panel h3{font-size:15px;margin:0 0 16px}.item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-top:1px solid var(--line)}.item:first-of-type{border-top:0}.item b{font-size:13px;font-weight:600}.item small{display:block;color:var(--muted);font-size:12px;margin-top:3px}.state{font-size:11px;color:#bbb;border:1px solid #444;padding:4px 8px;border-radius:30px;white-space:nowrap}
 .notice{margin-top:14px;padding:15px;border:1px solid #454545;border-radius:13px;color:#c7c7c7;font-size:13px}.notice strong{color:white}.nav{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}.nav a{color:#ddd;text-decoration:none;border:1px solid var(--line);padding:8px 12px;border-radius:9px;font-size:12px}.nav a:hover{background:#202020}
-footer{margin-top:35px;color:#777;font-size:11px;border-top:1px solid var(--line);padding-top:17px}
-@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.layout{grid-template-columns:1fr}.top{align-items:flex-start}.pill{font-size:10px}}@media(max-width:420px){.shell{padding:20px 15px}.brand h1{font-size:16px}}
+.top-actions{display:flex;align-items:center;gap:9px}.logout{background:transparent;color:#ddd;border:1px solid #444;border-radius:9px;padding:8px 12px;cursor:pointer}.login-screen{min-height:100vh;display:grid;place-items:center;padding:22px}.login-card{width:min(100%,410px);background:#121212;border:1px solid #303030;border-radius:20px;padding:28px;box-shadow:0 18px 70px #0008}.login-card .mark{margin-bottom:20px}.login-card h1{font-size:20px;letter-spacing:.12em;margin:9px 0}.login-copy{color:#999;font-size:13px;margin:0 0 22px}.login-card label{display:block;color:#bbb;font-size:12px;margin:14px 0}.login-card input{display:block;width:100%;margin-top:7px;padding:13px;border-radius:9px;border:1px solid #383838;background:#090909;color:#fff;font:inherit}.login-card button{width:100%;padding:13px;border:0;border-radius:9px;background:#f3f3f3;color:#111;font-weight:700;margin-top:8px;cursor:pointer}.login-card button:disabled{opacity:.6}.login-card #login-message{min-height:20px;color:#bbb;font-size:12px;margin:12px 0 0}footer{margin-top:35px;color:#777;font-size:11px;border-top:1px solid var(--line);padding-top:17px}
+@media(max-width:760px){.top-actions{flex-direction:column;align-items:flex-end}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.layout{grid-template-columns:1fr}.top{align-items:flex-start}.pill{font-size:10px}}@media(max-width:420px){.shell{padding:20px 15px}.brand h1{font-size:16px}}
 </style></head>
-<body><main class="shell">
-<header class="top"><div class="brand"><div class="mark">P</div><div><h1>PLUMTV CLOUDZET</h1><p>PRIVATE CONTENT & STORAGE CONTROL</p></div></div><span class="pill">PRIVATE SYSTEM · PREVIEW</span></header>
+<body><section id="login-screen" class="login-screen"><form id="login-form" class="login-card"><div class="mark">P</div><p class="eyebrow">PRIVATE OWNER ACCESS</p><h1>PLUMTV CLOUDZET</h1><p class="login-copy">Sign in with the authorised owner account to open the control centre.</p><label>Email address<input id="owner-email" type="email" autocomplete="username" required></label><label>Password<input id="owner-password" type="password" autocomplete="current-password" required></label><button id="login-button" type="submit">Sign in securely</button><p id="login-message" role="status" aria-live="polite"></p></form></section>
+<main class="shell" id="app-shell" hidden>
+<header class="top"><div class="brand"><div class="mark">P</div><div><h1>PLUMTV CLOUDZET</h1><p>PRIVATE CONTENT & STORAGE CONTROL</p></div></div><div class="top-actions"><span class="pill">PRIVATE SYSTEM · OWNER ONLY</span><button id="logout-button" class="logout">Sign out</button></div></header>
 <section class="hero"><div class="eyebrow">PLUM TV management layer</div><h2>Your content. Your accounts. Your storage.</h2><p>Cloudzet is the private control centre for PLUM TV content, account records, subscription records and the phone-based SD-card storage node.</p>
 <nav class="nav"><a href="#overview">Overview</a><a href="#content">Content</a><a href="#accounts">Accounts</a><a href="#subscriptions">Subscriptions</a><a href="#storage">SD-card storage</a></nav></section>
 <section id="overview" class="grid">
@@ -39,4 +40,15 @@ footer{margin-top:35px;color:#777;font-size:11px;border-top:1px solid var(--line
 </aside></section>
 <div class="notice"><strong>Storage truth:</strong> the SD card remains the primary file store. For worldwide access, the Android phone must be powered on and connected. If it is offline, files on that card cannot be reached. Cloudzet will not pretend the storage is online or copy PLUM TV data until the secure connection is configured.</div>
 <footer>PLUMTV CLOUDZET · Private administration · No passwords or payment-card details are displayed here.</footer>
-</main></body></html>
+</main>
+<script>
+(() => {
+ const screen=document.getElementById('login-screen'), app=document.getElementById('app-shell'), form=document.getElementById('login-form'), msg=document.getElementById('login-message'), btn=document.getElementById('login-button');
+ const showApp=()=>{screen.hidden=true;app.hidden=false;};
+ const showLogin=()=>{app.hidden=true;screen.hidden=false;};
+ async function refresh(){try{const r=await fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store'});if(r.ok){showApp();return;} }catch(_){} showLogin();}
+ form.addEventListener('submit',async e=>{e.preventDefault();btn.disabled=true;btn.textContent='Checking access…';msg.textContent='';try{const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({email:document.getElementById('owner-email').value,password:document.getElementById('owner-password').value})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Sign-in could not be completed.');document.getElementById('owner-password').value='';showApp();}catch(err){msg.textContent=err.message;}finally{btn.disabled=false;btn.textContent='Sign in securely';}});
+ document.getElementById('logout-button').addEventListener('click',async()=>{await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}).catch(()=>{});showLogin();});
+ refresh();
+})();
+</script></body></html>
