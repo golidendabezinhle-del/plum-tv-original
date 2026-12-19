@@ -9,7 +9,7 @@ export function normalizeViewerPhone(value: string): string {
 
 export const viewerCredentials = z.object({
   phone: z.string().max(40).transform(normalizeViewerPhone).pipe(z.string().regex(/^\+[1-9]\d{7,14}$/, "Enter a complete mobile number, including country code.")),
-  secret: z.string().min(8, "Your secret needs at least 8 characters.").refine(s => new TextEncoder().encode(s).length <= 72, "Your secret is too long.").refine(s => !/^\d+$/.test(s), "Include a letter or symbol in your secret."),
+  secret: z.string().refine(s => /^\d{4,6}$/.test(s) || (s.length >= 8 && !/^\d+$/.test(s)), "Use a 4–6 digit PIN or a password of at least 8 characters.").refine(s => new TextEncoder().encode(s).length <= 72, "Your secret is too long."),
   signup: z.boolean(),
 });
 export const viewerIdentity = z.object({ phone: z.string() }).nullable();
