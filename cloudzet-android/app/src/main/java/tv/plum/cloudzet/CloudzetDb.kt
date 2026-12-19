@@ -152,6 +152,9 @@ internal class CloudzetDb(context: Context, legacyPath: String) {
         database.execSQL("CREATE TABLE IF NOT EXISTS owner_auth(id INTEGER PRIMARY KEY CHECK(id=1), email TEXT NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
         database.execSQL("CREATE TABLE IF NOT EXISTS sync_outbox(event_id TEXT PRIMARY KEY, record_id INTEGER NOT NULL, kind TEXT NOT NULL, operation TEXT NOT NULL, payload TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT)")
         database.execSQL("CREATE INDEX IF NOT EXISTS sync_outbox_created_idx ON sync_outbox(created_at)")
+        database.execSQL("CREATE TABLE IF NOT EXISTS sync_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        database.execSQL("CREATE TABLE IF NOT EXISTS sync_credentials(id INTEGER PRIMARY KEY CHECK(id=1), access_token TEXT NOT NULL, refresh_token TEXT NOT NULL, expires_at INTEGER NOT NULL)")
+        database.execSQL("CREATE TABLE IF NOT EXISTS sync_received(event_id TEXT PRIMARY KEY, received_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
     }
 
     fun saveOwner(email: String, salt: String, hash: String) {
@@ -192,6 +195,91 @@ internal class CloudzetDb(context: Context, legacyPath: String) {
             try { db.execSQL("ROLLBACK") } catch (_: Exception) { }
             throw e
         }
+    }
+
+    data class PendingEvent(val eventId: String, val recordId: String, val kind: String, val operation: String, val payload: org.json.JSONObject)
+
+    fun deviceId(): String {
+        db.rawQuery("SELECT value FROM sync_meta WHERE key='device_id'", null).use {
+            if (it.moveToFirst()) return it.getString(0)
+        }
+        val id = java.util.UUID.randomUUID().toString().replace("-", "")
+        db.execSQL("INSERT OR REPLACE INTO sync_meta(key,value) VALUES('device_id',?)", arrayOf(id))
+        return id
+    }
+
+    fun saveSyncCredentials(access: String, refresh: String, expiresAt: Long) {
+        db.execSQL("INSERT OR REPLACE INTO sync_credentials(id,access_token,refresh_token,expires_at) VALUES(1,?,?,?)",
+            arrayOf(access, refresh, expiresAt))
+    }
+
+    fun syncCredentials(): Triple<String, String, Long>? {
+        db.rawQuery("SELECT access_token,refresh_token,expires_at FROM sync_credentials WHERE id=1", null).use {
+            if (it.moveToFirst()) return Triple(it.getString(0), it.getString(1), it.getLong(2))
+        }
+        return null
+    }
+
+    fun syncCursor(): String {
+        db.rawQuery("SELECT value FROM sync_meta WHERE key='sync_cursor'", null).use {
+            if (it.moveToFirst()) return it.getString(0)
+        }
+        return "1970-01-01T00:00:00.000Z"
+    }
+
+    fun saveSyncCursor(value: String) {
+        db.execSQL("INSERT OR REPLACE INTO sync_meta(key,value) VALUES('sync_cursor',?)", arrayOf(value))
+    }
+
+    fun pendingSyncEvents(limit: Int = 100): List<PendingEvent> {
+        val out = mutableListOf<PendingEvent>()
+        val device = deviceId()
+        db.rawQuery("SELECT event_id,record_id,kind,operation,payload FROM sync_outbox ORDER BY created_at,event_id LIMIT ?",
+            arrayOf(limit.toString())).use {
+            while (it.moveToNext()) out.add(PendingEvent(it.getString(0), "${device}_${it.getLong(1)}",
+                it.getString(2), it.getString(3), org.json.JSONObject(it.getString(4))))
+        }
+        return out
+    }
+
+    fun markSyncEventsSent(ids: List<String>) {
+        ids.forEach { db.execSQL("DELETE FROM sync_outbox WHERE event_id=?", arrayOf(it)) }
+    }
+
+    fun markSyncFailure(ids: List<String>, message: String) {
+        ids.forEach { db.execSQL("UPDATE sync_outbox SET attempts=attempts+1,last_error=? WHERE event_id=?",
+            arrayOf(message.take(300), it)) }
+    }
+
+    fun applyRemoteEvents(events: org.json.JSONArray): Int {
+        var applied = 0
+        db.execSQL("BEGIN IMMEDIATE")
+        try {
+            for (i in 0 until events.length()) {
+                val e = events.getJSONObject(i)
+                val eventId = e.getString("event_id")
+                val remoteDevice = e.optString("device_id")
+                if (remoteDevice == deviceId()) continue
+                val exists = db.rawQuery("SELECT 1 FROM sync_received WHERE event_id=?", arrayOf(eventId)).use { it.moveToFirst() }
+                if (exists) continue
+                if (e.optString("operation") == "upsert") {
+                    val payload = e.optJSONObject("payload") ?: org.json.JSONObject()
+                    val kind = e.getString("collection")
+                    val title = payload.optString("title")
+                    val details = payload.optString("details")
+                    if (title.isNotBlank() && kind in listOf("content","accounts","subscriptions","payment-references")) {
+                        db.execSQL("INSERT INTO records(kind,title,details) VALUES(?,?,?)", arrayOf(kind,title,details))
+                    }
+                }
+                db.execSQL("INSERT OR IGNORE INTO sync_received(event_id) VALUES(?)", arrayOf(eventId))
+                applied++
+            }
+            db.execSQL("COMMIT")
+        } catch (e: Exception) {
+            try { db.execSQL("ROLLBACK") } catch (_: Exception) { }
+            throw e
+        }
+        return applied
     }
 
     fun pendingSyncCount(): Int = db.rawQuery("SELECT COUNT(*) FROM sync_outbox", null).use {
