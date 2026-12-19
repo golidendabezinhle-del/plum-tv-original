@@ -21,7 +21,6 @@ import android.util.Base64
 class MainActivity : Activity() {
     private lateinit var root: LinearLayout
     private lateinit var db: CloudzetDb
-    private val prefs by lazy { getSharedPreferences("owner", Context.MODE_PRIVATE) }
     private var ownerEmail = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -31,7 +30,7 @@ class MainActivity : Activity() {
         val sdDb = findSdDatabase()
         if (sdDb == null) { showSdRequired(); return }
         db = CloudzetDb(this, sdDb.absolutePath)
-        if (prefs.getString("owner_hash", null) == null) showSetup() else showLogin()
+        if (db.owner() == null) showSetup() else showLogin()
     }
 
     private fun findSdDatabase(): File? {
@@ -105,9 +104,7 @@ class MainActivity : Activity() {
                 toast("Enter a valid email and matching password of at least 12 characters.")
             } else {
                 val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
-                prefs.edit().putString("owner_email", e)
-                    .putString("owner_salt", Base64.encodeToString(salt, Base64.NO_WRAP))
-                    .putString("owner_hash", Base64.encodeToString(derive(p, salt), Base64.NO_WRAP)).apply()
+                db.saveOwner(e, Base64.encodeToString(salt, Base64.NO_WRAP), Base64.encodeToString(derive(p, salt), Base64.NO_WRAP))
                 ownerEmail = e; audit("owner_setup", e); showDashboard()
             }
         }
@@ -120,9 +117,10 @@ class MainActivity : Activity() {
         val pass = field("Password", true)
         button("SIGN IN") {
             val e = email.text.toString().trim().lowercase()
-            val salt = Base64.decode(prefs.getString("owner_salt", "") ?: "", Base64.NO_WRAP)
-            val expected = Base64.decode(prefs.getString("owner_hash", "") ?: "", Base64.NO_WRAP)
-            if (e == (prefs.getString("owner_email", "") ?: "") && constantTime(derive(pass.text.toString(), salt), expected)) {
+            val owner = db.owner()
+            val salt = Base64.decode(owner?.second ?: "", Base64.NO_WRAP)
+            val expected = Base64.decode(owner?.third ?: "", Base64.NO_WRAP)
+            if (owner != null && e == owner.first && constantTime(derive(pass.text.toString(), salt), expected)) {
                 ownerEmail = e; audit("owner_login", e); showDashboard()
             } else toast("Sign-in details are incorrect.")
         }
@@ -191,14 +189,26 @@ class MainActivity : Activity() {
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 }
 
-private class CloudzetDb(context: Context, filePath: String) : SQLiteOpenHelper(context, filePath, null, 1) {
+private class CloudzetDb(context: Context, filePath: String) : SQLiteOpenHelper(context, filePath, null, 2) {
     private val dbFile = File(filePath)
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE records(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, title TEXT NOT NULL, details TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
         db.execSQL("CREATE TABLE audit_events(id INTEGER PRIMARY KEY AUTOINCREMENT, event TEXT NOT NULL, detail TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
         db.execSQL("CREATE INDEX records_kind_idx ON records(kind)")
+        db.execSQL("CREATE TABLE owner_auth(id INTEGER PRIMARY KEY CHECK(id=1), email TEXT NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
     }
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) db.execSQL("CREATE TABLE IF NOT EXISTS owner_auth(id INTEGER PRIMARY KEY CHECK(id=1), email TEXT NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+    }
+    fun saveOwner(email: String, salt: String, hash: String) {
+        writableDatabase.execSQL("INSERT OR REPLACE INTO owner_auth(id,email,salt,password_hash) VALUES(1,?,?,?)", arrayOf(email, salt, hash))
+    }
+    fun owner(): Triple<String, String, String>? {
+        readableDatabase.rawQuery("SELECT email,salt,password_hash FROM owner_auth WHERE id=1", null).use {
+            if (it.moveToFirst()) return Triple(it.getString(0), it.getString(1), it.getString(2))
+        }
+        return null
+    }
     fun pathLabel() = dbFile.absolutePath
     fun counts(): IntArray {
         val d = readableDatabase
