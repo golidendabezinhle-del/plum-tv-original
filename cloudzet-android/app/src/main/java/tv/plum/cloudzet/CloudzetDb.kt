@@ -338,7 +338,7 @@ internal class CloudzetDb(context: Context, legacyPath: String) {
      * before copying so committed pages are not left behind in a sidecar file.
      * The copied database is reopened and checked before it is reported as ready.
      */
-    fun backupTo(target: File) {
+    fun backupTo(target: File) = synchronized(CloudzetSync) {
         checkpoint()
         db.rawQuery("PRAGMA journal_mode=DELETE", null).use { while (it.moveToNext()) { } }
         try {
@@ -354,7 +354,7 @@ internal class CloudzetDb(context: Context, legacyPath: String) {
         }
     }
 
-    fun close() = db.close()
+    fun close() = synchronized(CloudzetSync) { db.close() }
 }
 
 private class DatabaseKeyStore(context: Context) {
