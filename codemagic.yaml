@@ -13,16 +13,16 @@ workflows:
           include: true
           source: true
     scripts:
-      - name: Install Gradle 8.9
+      - name: Install Gradle 8.11.1
         script: |
           set -euo pipefail
-          curl --fail --location --silent --show-error https://services.gradle.org/distributions/gradle-8.9-bin.zip --output /tmp/gradle-8.9-bin.zip
-          unzip -q /tmp/gradle-8.9-bin.zip -d /tmp
-          /tmp/gradle-8.9/bin/gradle --version
+          curl --fail --location --silent --show-error https://services.gradle.org/distributions/gradle-8.11.1-bin.zip --output /tmp/gradle-8.11.1-bin.zip
+          unzip -q /tmp/gradle-8.11.1-bin.zip -d /tmp
+          /tmp/gradle-8.11.1/bin/gradle --version
       - name: Build Cloudzet debug APK
         script: |
           set -euo pipefail
           cd cloudzet-android
-          /tmp/gradle-8.9/bin/gradle --no-daemon --stacktrace assembleDebug
+          /tmp/gradle-8.11.1/bin/gradle --no-daemon --stacktrace assembleDebug
     artifacts:
       - cloudzet-android/app/build/outputs/apk/debug/*.apk
