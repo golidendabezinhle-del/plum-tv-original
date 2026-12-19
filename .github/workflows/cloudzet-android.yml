@@ -26,7 +26,9 @@ jobs:
         run: |
           set -euxo pipefail
           sdkmanager --version
+          set +o pipefail
           yes | sdkmanager --licenses
+          set -o pipefail
           sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
       - name: Verify toolchain
         run: |
@@ -36,7 +38,9 @@ jobs:
           sdkmanager --list_installed
       - name: Build debug APK
         working-directory: cloudzet-android
-        run: gradle --no-daemon --stacktrace assembleDebug
+        run: |
+          set -o pipefail
+          gradle --no-daemon --stacktrace --console=plain assembleDebug 2>&1 | tee "$RUNNER_TEMP/cloudzet-gradle-build.log"
       - name: Upload APK
         if: success()
         uses: actions/upload-artifact@v4
@@ -50,6 +54,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: PLUMTV-Cloudzet-build-diagnostics
-          path: cloudzet-android/app/build/reports/
+          path: |
+            cloudzet-android/app/build/reports/
+            ${{ runner.temp }}/cloudzet-gradle-build.log
           if-no-files-found: ignore
           retention-days: 7
