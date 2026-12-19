@@ -8,6 +8,24 @@ import { isValidChannelSlug } from "./channel-utils";
 import { applyMetadataOverride, applyMetadataOverrides } from "./metadata-overrides";
 
 
+// Static imports can contain expiring signed Wambia links. Never present an expired link as playable.
+function getUsableStaticImportedMovies(): Title[] {
+  return STATIC_IMPORTED_MOVIES.map((item) => {
+    const token = item.video_url?.match(/\/f\/([A-Za-z0-9_-]+)/)?.[1];
+    if (!token) return item;
+    try {
+      const payload = Buffer.from(token, "base64url").toString("utf8");
+      const expiresAt = Number(payload.match(/(?:^|[&?])exp=(\d+)/)?.[1]);
+      if (Number.isFinite(expiresAt) && expiresAt * 1000 <= Date.now()) {
+        return { ...item, video_url: null };
+      }
+    } catch {
+      // Keep non-expiring or unrecognised source URLs unchanged.
+    }
+    return item;
+  });
+}
+
 const STATIC_SERIES = [
   { name: "The Body", id: "plum-series-the-body" },
   { name: "See", id: "plum-series-see" },
@@ -44,7 +62,7 @@ function groupImportedSeries(items: Title[]): Title[] {
 function importedSeriesEpisodes(seriesId: string): Episode[] {
   const series = STATIC_SERIES.find((item) => item.id === seriesId);
   if (!series) return [];
-  return STATIC_IMPORTED_MOVIES
+  return getUsableStaticImportedMovies()
     .map((item) => {
       const match = item.title.match(/^(.*?) S(\d+)E(\d+)\s*-\s*(.*)$/i);
       if (!match || match[1]?.trim().toLowerCase() !== series.name.toLowerCase()) return null;
@@ -73,13 +91,13 @@ const TERMUX_MOVIE_SERVER_URL =
 async function getTermuxMovies(): Promise<Title[]> {
   // Do not call an expired Quick Tunnel by default. It caused noisy gateway failures;
   // static imports remain available unless the owner configures a stable movie API URL.
-  if (!TERMUX_MOVIE_SERVER_URL) return groupImportedSeries(STATIC_IMPORTED_MOVIES);
+  if (!TERMUX_MOVIE_SERVER_URL) return groupImportedSeries(getUsableStaticImportedMovies());
   try {
     const response = await fetch(`${TERMUX_MOVIE_SERVER_URL.replace(/\/+$/, "")}/api/movies`, {
       headers: { Accept: "application/json" },
       signal: AbortSignal.timeout(7000),
     });
-    if (!response.ok) return groupImportedSeries(STATIC_IMPORTED_MOVIES);
+    if (!response.ok) return groupImportedSeries(getUsableStaticImportedMovies());
     const payload = (await response.json()) as {
       movies?: Array<{
         id?: string;
@@ -124,7 +142,7 @@ async function getTermuxMovies(): Promise<Title[]> {
     // Only replace an imported movie when the Termux API actually supplied a playable
     // video URL. Catalogue-only rows must never hide a working imported playback link.
     const liveUrls = new Set(liveMovies.map((movie) => movie.video_url).filter((url): url is string => Boolean(url)));
-    return groupImportedSeries([...STATIC_IMPORTED_MOVIES.filter((movie) => !movie.video_url || !liveUrls.has(movie.video_url)), ...liveMovies]);
+    return groupImportedSeries([...getUsableStaticImportedMovies().filter((movie) => !movie.video_url || !liveUrls.has(movie.video_url)), ...liveMovies]);
   } catch (error) {
     console.warn("PLUM Termux movie server is unavailable; using imported catalogue", error);
     return groupImportedSeries(STATIC_IMPORTED_MOVIES);
