@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 umask 077
+if command -v termux-setup-storage >/dev/null 2>&1; then termux-setup-storage || true; fi
 if ! command -v node >/dev/null 2>&1; then
   echo "Node.js is missing. Install it with: pkg install nodejs-lts"
   exit 1
