@@ -167,13 +167,17 @@ class MainActivity : Activity() {
         val counts = db.counts()
         text("CONTENT  ${counts[0]}     ACCOUNTS  ${counts[1]}     SUBSCRIPTIONS  ${counts[2]}", 14, Color.WHITE, true)
         text("SYNC QUEUE  ${db.pendingSyncCount()} PENDING", 14, if (db.pendingSyncCount() > 0) 0xFFFFCC80.toInt() else 0xFF9EE7A5.toInt(), true)
+        val liveCounts = db.plumSnapshotCounts()
+        text("PLUM TV LIVE SNAPSHOT  CONTENT ${liveCounts[0]} · ACCOUNTS ${liveCounts[1]} · SUBSCRIPTIONS ${liveCounts[2]}", 13, Color.WHITE, true)
+        text("LAST LIVE REFRESH: ${db.snapshotRefreshedAt()}", 11, Color.LTGRAY)
         line()
         button("ADD CONTENT RECORD") { addRecord("content") }
         button("ADD ACCOUNT RECORD") { addRecord("accounts") }
         button("ADD SUBSCRIPTION RECORD") { addRecord("subscriptions") }
         button(if (db.syncCredentials() == null) "CONNECT PLUM TV ADMIN SYNC" else "PLUM TV SYNC CONNECTED") { connectSync() }
         button("SYNC NOW") { syncNow() }
-        button("VIEW ALL RECORDS") { showRecords() }
+        button("VIEW PLUM TV LIVE DATA") { showPlumSnapshot() }
+        button("VIEW ALL LOCAL RECORDS") { showRecords() }
         button("BACKUP DATABASE TO SD CARD") { backup() }
         button("SIGN OUT") { ownerEmail = ""; showLogin() }
         text("DATABASE ENCRYPTION: SQLCipher AES-256. The database key is protected by Android Keystore.", 12, Color.LTGRAY)
@@ -239,6 +243,19 @@ class MainActivity : Activity() {
                 if (t.isNotEmpty()) { db.insert(kind, t, details.text.toString()); audit("record_created", kind); showDashboard() }
                 else toast("A title is required.")
             }.show()
+    }
+
+    private fun showPlumSnapshot() {
+        base("PLUM TV LIVE DATA", "READ-ONLY COPY · ENCRYPTED ON SD CARD")
+        text("Last refreshed: ${db.snapshotRefreshedAt()}", 12, Color.LTGRAY)
+        val rows = db.plumSnapshotRecords()
+        if (rows.isEmpty()) text("No live snapshot yet. Connect a PLUM TV administrator account and run SYNC NOW while online.", 14, Color.LTGRAY)
+        rows.forEach { row ->
+            text("[${row.first.uppercase()}]  ${row.second}", 15, Color.WHITE, true)
+            text(row.third, 11, Color.LTGRAY)
+            line()
+        }
+        button("BACK TO DASHBOARD") { showDashboard() }
     }
 
     private fun showRecords() {
