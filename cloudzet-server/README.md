@@ -1,25 +1,41 @@
-# PLUMTV Cloudzet database server
+# PLUMTV Cloudzet — private owner database API
 
-Standalone Node.js API backed by SQLite at `/data/cloudzet.sqlite`. Attach a persistent volume at `/data`; do not use ephemeral container storage for the database.
+This is a standalone Node.js + SQLite service for Cloudzet. It creates a separate database and does not connect to, overwrite, or migrate PLUM TV production data.
 
-## Required environment
-- `OWNER_EMAIL`: sole owner login email.
-- `OWNER_PASSWORD_HASH`: bcrypt hash of the owner password. Generate offline with `node -e "console.log(require('bcryptjs').hashSync('YOUR_PASSWORD', 12))"` after installing bcryptjs, or use a trusted password manager's generator workflow. Never commit the password or hash.
-- `SESSION_SECRET`: long random secret (at least 32 random bytes, hex/base64).
-- `DASHBOARD_ORIGIN`: exact dashboard origin allowed by CORS, e.g. the Cloudzet Vercel preview origin.
-- `DATABASE_PATH`: optional; defaults to `/data/cloudzet.sqlite`.
+## Runtime and storage
 
-The API creates its own tables for Cloudzet-managed content metadata, account references, subscriptions, payment references, sessions, login attempts, audit events and device bridge registrations. It does not connect to or modify PLUM TV production data. No card data or plaintext passwords are stored.
+- Node.js 22 or newer.
+- SQLite database path is controlled by `DATABASE_PATH`.
+- Default path: `$HOME/.local/share/cloudzet/cloudzet.sqlite`.
+- On Android/Termux, start with Termux's private home storage. Move the database to an SD-card path only after Android storage permission and write access are verified.
+- Keep the phone powered on, online, and the API process running for remote access. A phone-hosted database is not an always-on service.
+- Use HTTPS in front of the API before sending credentials or session cookies over the internet. Do not expose the raw HTTP port publicly.
+
+## Required private environment settings
+
+Create a local `.env` file with mode 600. Never commit it.
+
+- `OWNER_EMAIL`: the single owner login email.
+- `OWNER_PASSWORD_HASH`: generated with `CLOUDZET_PASSWORD='your-long-password' node create-password-hash.mjs`; use a password manager and do not share the plaintext password.
+- `SESSION_SECRET`: at least 32 random characters.
+- `DASHBOARD_ORIGIN`: exact HTTPS origin of the Cloudzet dashboard, with no trailing slash.
+- `DATABASE_PATH`: optional absolute path to the SQLite database.
 
 ## Routes
-- `GET /health`
-- `GET /api/auth/setup`
-- `POST /api/auth/login` `{email,password}`
-- `GET /api/auth/me`
-- `POST /api/auth/logout`
-- `GET /api/admin/summary` (owner session)
-- `GET /api/admin/records/:collection` (owner session)
-- `POST /api/admin/records/:collection` (owner session; JSON metadata only)
-- `DELETE /api/admin/records/:collection/:id` (owner session)
 
-Use a persistent Railway volume mounted at `/data`. Configure `OWNER_EMAIL`, `OWNER_PASSWORD_HASH`, `SESSION_SECRET`, and `DASHBOARD_ORIGIN` as encrypted service variables before exposing the domain. Add backups before importing any production records.
+- `GET /health` — service and database health.
+- `POST /api/auth/login` — owner login; creates a secure HttpOnly session cookie.
+- `GET /api/auth/me` — current owner session.
+- `POST /api/auth/logout` — revokes the current session.
+- `GET /api/admin/summary` — record counts and recent audit events.
+- `GET /api/admin/records/:collection` — list records.
+- `POST /api/admin/records/:collection` — create/update metadata.
+- `DELETE /api/admin/records/:collection/:id` — delete a record.
+
+Collections are `content`, `accounts`, `subscriptions`, and `payment-references`. Passwords, tokens, card numbers, CVV/CVC, and other secret fields are rejected from records. Payment records must contain provider references only, never card details.
+
+## Security and integration status
+
+Owner-only allowlist, PBKDF2-SHA256 password verification, rate-limited login attempts, hashed revocable sessions, strict dashboard-origin CORS, secure cookies, input limits, SQLite file permissions, and audit events are implemented.
+
+The Vercel dashboard and this phone-hosted API still need a verified HTTPS network route between them. No tunnel provider is assumed. Until that route is proven, use local API tests only. Back up the database before any PLUM TV data import; integration should begin read-only and must not modify the existing PLUM TV database.
