@@ -317,7 +317,7 @@
   box-shadow: 0 12px 30px rgb(196 154 69 / 14%) !important;
 }
 .plum-live-poster .aspect-video,
-.group.relative.block.w-32 .aspect-\\[2\\/3\\] {
+.group.relative.block.w-32 .aspect-\[2\/3\] {
   border-radius: 2px !important;
 }
 .plum-classic-header {
@@ -514,11 +514,11 @@ main > section.relative.mt-8 h2,
   box-shadow: 0 12px 30px rgb(210 215 222 / 12%) !important;
 }
 .plum-hero { border-bottom-color: rgb(210 215 222 / 25%) !important; background: #050505 !important; }
-.plum-hero h1, main > section.relative.mt-8 h2, .group\\/row h2 { color: #f5f5f5 !important; }
+.plum-hero h1, main > section.relative.mt-8 h2, .group\/row h2 { color: #f5f5f5 !important; }
 .plum-hero .text-purple-200, .plum-hero .text-purple-300 { color: #d0d4da !important; }
 .plum-hero .bg-primary { background: linear-gradient(135deg, #f1f2f4, #aeb4bd) !important; color: #08090a !important; }
 main > section.relative.mt-8 {
   border-color: rgb(210 215 222 / 22%) !important;
   background: linear-gradient(135deg, #17191c, #08090a 72%) !important;
 }
-.group\\/row { border-top-color: rgb(210 215 222 / 22%) !important; }
+.group\/row { border-top-color: rgb(210 215 222 / 22%) !important; }
