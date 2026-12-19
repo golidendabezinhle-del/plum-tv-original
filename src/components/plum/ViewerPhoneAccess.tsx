@@ -42,17 +42,17 @@ export function ViewerPhoneAccess({ signup }: { signup: boolean }) {
       event.preventDefault(); setValidation(""); login.reset();
       const parsed = viewerCredentials.safeParse({phone, secret, signup});
       if (!parsed.success) { setValidation(parsed.error.issues[0]?.message ?? "Check your details."); return; }
-      if (signup && secret !== confirmation) { setValidation("Your secrets do not match."); return; }
+      if (signup && secret !== confirmation) { setValidation("Your PINs or passwords do not match."); return; }
       login.mutate({ data: parsed.data });
     }} className="space-y-4">
       <div className="space-y-1.5"><Label htmlFor="viewer-phone">Mobile number</Label><Input id="viewer-phone" type="tel" autoComplete="tel" required maxLength={40} placeholder="082 123 4567 or +27…" value={phone} onChange={e => setPhone(e.target.value)} /></div>
-      <div className="space-y-1.5"><Label htmlFor="viewer-secret">Secret password</Label><Input id="viewer-secret" type="password" autoComplete={signup ? "new-password" : "current-password"} required minLength={8} value={secret} onChange={e => setSecret(e.target.value)} /><p className="text-xs text-muted-foreground">At least 8 characters, including a letter or symbol. No SMS needed.</p></div>
-      {signup && <div className="space-y-1.5"><Label htmlFor="viewer-confirm">Confirm secret</Label><Input id="viewer-confirm" type="password" autoComplete="new-password" required value={confirmation} onChange={e => setConfirmation(e.target.value)} /></div>}
+      <div className="space-y-1.5"><Label htmlFor="viewer-secret">PIN or password</Label><Input id="viewer-secret" type="password" autoComplete={signup ? "new-password" : "current-password"} required minLength={8} value={secret} onChange={e => setSecret(e.target.value)} /><p className="text-xs text-muted-foreground">Use a 4–6 digit PIN or a password of at least 8 characters. No SMS needed.</p></div>
+      {signup && <div className="space-y-1.5"><Label htmlFor="viewer-confirm">Confirm PIN or password</Label><Input id="viewer-confirm" type="password" autoComplete="new-password" required value={confirmation} onChange={e => setConfirmation(e.target.value)} /></div>}
       {(validation || login.error) && <p role="alert" className="text-sm text-destructive">{validation || login.error?.message}</p>}
       <Button type="submit" className="h-11 w-full rounded-xl" disabled={login.isPending}>{login.isPending ? "Please wait…" : signup ? "Create phone account" : "Sign in with phone"}</Button>
     </form>
     <p className="text-xs text-muted-foreground">We remember your sign-in on this device. This does not verify ownership of your phone number.</p>
-    <button type="button" className="text-sm text-primary underline" onClick={() => setHelp(v => !v)}>Forgot your secret?</button>
+    <button type="button" className="text-sm text-primary underline" onClick={() => setHelp(v => !v)}>Forgot your PIN or password?</button>
     {help && <div className="rounded-xl border border-border p-4 text-sm space-y-3"><p>Contact PLUM TV on WhatsApp for help. Automatic secret recovery is not available yet; a message alone does not prove account ownership.</p><a className="inline-block text-primary underline" href={VIEWER_HELP_URL} target="_blank" rel="noopener noreferrer">Chat with PLUM TV on WhatsApp</a></div>}
   </div>;
 }
