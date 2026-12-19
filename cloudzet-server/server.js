@@ -5,15 +5,15 @@ import path from 'node:path';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 
 const app=express(), PORT=Number(process.env.PORT||8080), HOST=process.env.HOST||'0.0.0.0';
 const DB=process.env.DATABASE_PATH||path.join(process.env.HOME||'.','.local/share/cloudzet/cloudzet.sqlite');
 const EMAIL=String(process.env.OWNER_EMAIL||'').trim().toLowerCase(), HASH=process.env.OWNER_PASSWORD_HASH||'', SECRET=process.env.SESSION_SECRET||'';
 const ORIGIN=(process.env.DASHBOARD_ORIGIN||'').replace(/\/$/,'');
 if(!EMAIL||!/^pbkdf2\$\d+\$[a-f0-9]+\$[a-f0-9]+$/i.test(HASH)||SECRET.length<32||!/^https:\/\//i.test(ORIGIN)){console.error('Set OWNER_EMAIL, PBKDF2 OWNER_PASSWORD_HASH, SESSION_SECRET (32+ chars), and HTTPS DASHBOARD_ORIGIN.');process.exit(1);}
-fs.mkdirSync(path.dirname(DB),{recursive:true,mode:0o700}); const db=new Database(DB);
-db.pragma('journal_mode=WAL');db.pragma('foreign_keys=ON');db.pragma('secure_delete=ON');
+fs.mkdirSync(path.dirname(DB),{recursive:true,mode:0o700}); const db=new DatabaseSync(DB);
+db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON;');
 db.exec(`
 CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,token_hash TEXT UNIQUE NOT NULL,created_at TEXT NOT NULL,expires_at TEXT NOT NULL,revoked_at TEXT,ip_hash TEXT);
 CREATE INDEX IF NOT EXISTS sessions_expiry_idx ON sessions(expires_at);
