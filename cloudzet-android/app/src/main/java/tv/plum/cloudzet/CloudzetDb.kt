@@ -28,6 +28,8 @@ internal class CloudzetDb(context: Context, legacyPath: String) {
         passphrase = DatabaseKeyStore(appContext).getOrCreatePassphrase(encryptedFile.exists())
         if (!encryptedFile.exists()) migrateLegacy(passphrase)
         db = SQLiteDatabase.openOrCreateDatabase(encryptedFile, passphrase, null, null, null)
+        // Apply additive, non-destructive schema upgrades to already-installed databases.
+        createSchema(db)
         db.rawQuery("PRAGMA cipher_integrity_check", null).use { cursor ->
             if (cursor.moveToFirst() && cursor.getString(0).lowercase() != "ok") {
                 db.close()
