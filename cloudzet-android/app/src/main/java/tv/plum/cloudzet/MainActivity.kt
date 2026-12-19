@@ -14,6 +14,7 @@ import java.security.SecureRandom
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 import android.util.Base64
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private lateinit var root: LinearLayout
@@ -21,6 +22,7 @@ class MainActivity : Activity() {
     private var ownerEmail = ""
     private var backgroundAt = 0L
     private val sessionTimeoutMs = 5 * 60 * 1000L
+    private val syncExecutor = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,6 +33,7 @@ class MainActivity : Activity() {
         if (sdDb == null) { showSdRequired(); return }
         try {
             db = CloudzetDb(this, sdDb.absolutePath)
+            CloudzetSyncScheduler.schedule(this)
             if (db.owner() == null) showSetup() else showLogin()
         } catch (e: Exception) {
             showDatabaseError(e.message ?: "Database could not be opened safely.")
@@ -168,13 +171,61 @@ class MainActivity : Activity() {
         button("ADD CONTENT RECORD") { addRecord("content") }
         button("ADD ACCOUNT RECORD") { addRecord("accounts") }
         button("ADD SUBSCRIPTION RECORD") { addRecord("subscriptions") }
+        button(if (db.syncCredentials() == null) "CONNECT PLUM TV ADMIN SYNC" else "PLUM TV SYNC CONNECTED") { connectSync() }
+        button("SYNC NOW") { syncNow() }
         button("VIEW ALL RECORDS") { showRecords() }
         button("BACKUP DATABASE TO SD CARD") { backup() }
         button("SIGN OUT") { ownerEmail = ""; showLogin() }
         text("DATABASE ENCRYPTION: SQLCipher AES-256. The database key is protected by Android Keystore.", 12, Color.LTGRAY)
         text("OFFLINE-FIRST: records are saved to the encrypted SD-card database. Every new record is also placed in a durable sync queue, ready to send when a trusted online sync service is configured.", 12, Color.LTGRAY)
-        text("SYNC STATUS: ${db.pendingSyncCount()} change(s) waiting. No data is sent while offline. Remote PLUM TV integration is not enabled yet.", 12, Color.LTGRAY)
+        text("SYNC STATUS: " + if (db.syncCredentials() == null) "Not connected. Connect with your PLUM TV administrator login." else "Connected. ${db.pendingSyncCount()} change(s) waiting for the next online sync.", 12, Color.LTGRAY)
         text("IMPORTANT: backups made before version 1.2.0 may be unencrypted. Do not share or upload those older backup files.", 12, 0xFFFFCC80.toInt(), true)
+    }
+
+    private fun connectSync() {
+        val email = EditText(this).apply { hint = "PLUM TV administrator email"; setTextColor(Color.BLACK) }
+        val password = EditText(this).apply { hint = "PLUM TV administrator password"; setTextColor(Color.BLACK); inputType = 129 }
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+            addView(email); addView(password)
+        }
+        AlertDialog.Builder(this).setTitle("Connect secure PLUM TV sync").setMessage(
+            "Use the email and password of an existing PLUM TV administrator account. Your password is sent directly to Supabase Auth over HTTPS and is not saved in CloudZet."
+        ).setView(layout).setNegativeButton("Cancel", null).setPositiveButton("CONNECT", null).create().also { dialog ->
+            dialog.setOnShowListener {
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                    val e = email.text.toString().trim()
+                    val p = password.text.toString()
+                    if (e.isBlank() || p.isBlank()) { toast("Enter your PLUM TV administrator login."); return@setOnClickListener }
+                    dialog.dismiss()
+                    toast("Connecting securely…")
+                    syncExecutor.execute {
+                        try {
+                            CloudzetSync.connect(db, e, p)
+                            CloudzetSyncScheduler.schedule(this)
+                            runOnUiThread { toast("PLUM TV sync connected."); showDashboard() }
+                        } catch (ex: Exception) {
+                            runOnUiThread { toast("Sync connection failed: " + (ex.message ?: "Please check the login.")) }
+                        }
+                    }
+                }
+            }
+            dialog.show()
+        }
+    }
+
+    private fun syncNow() {
+        if (db.syncCredentials() == null) { toast("Connect your PLUM TV administrator account first."); connectSync(); return }
+        toast("Sync started. CloudZet keeps working locally while it runs.")
+        syncExecutor.execute {
+            try {
+                val result = CloudzetSync.sync(db)
+                runOnUiThread { toast(result); showDashboard() }
+            } catch (ex: Exception) {
+                runOnUiThread { toast("Sync paused safely: " + (ex.message ?: "No connection.")); showDashboard() }
+            }
+        }
     }
 
     private fun addRecord(kind: String) {
