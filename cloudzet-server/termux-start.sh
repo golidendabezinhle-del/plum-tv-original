@@ -9,7 +9,7 @@ if ! command -v node >/dev/null 2>&1; then
 fi
 major="$(node -p "Number(process.versions.node.split('.')[0])")"
 if [ "$major" -lt 22 ] || { [ "$major" -eq 22 ] && [ "$(node -p "Number(process.versions.node.split('.')[1])")" -lt 13 ]; }; then
-  echo "Cloudzet needs Node.js 22+. Current: $(node --version)"
+  echo "Cloudzet needs Node.js 22.13+. Current: $(node --version)"
   echo "Run: pkg upgrade -y && pkg install nodejs-lts -y"
   exit 1
 fi
@@ -21,7 +21,8 @@ if [ ! -f .env ]; then
   if [ "${#owner_password}" -lt 12 ]; then echo "Password must be at least 12 characters."; exit 1; fi
   password_hash="$(CLOUDZET_PASSWORD="$owner_password" node create-password-hash.mjs)"
   unset owner_password
-  read -r -p "Exact HTTPS Vercel dashboard origin (no trailing slash): " dashboard_origin
+  read -r -p "Exact HTTPS Vercel dashboard origin [https://plumtv-cloudzet-golidendabezinhle-2280.vercel.app]: " dashboard_origin
+  dashboard_origin="${dashboard_origin:-https://plumtv-cloudzet-golidendabezinhle-2280.vercel.app}"
   case "$dashboard_origin" in https://*) ;; *) echo "Dashboard origin must start with https://"; exit 1;; esac
   data_dir="$HOME/.local/share/cloudzet/data"
   if [ -d "$HOME/storage/external-1" ] && [ -w "$HOME/storage/external-1" ]; then
