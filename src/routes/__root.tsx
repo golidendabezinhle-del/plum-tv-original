@@ -17,6 +17,7 @@ import { installSpatialNav } from "@/lib/plum/spatial-nav";
 import { supabase } from "@/integrations/supabase/client";
 import { SignInTracker } from "@/components/plum/SignInTracker";
 import { ADMIN_VISIBILITY_QUERY_KEY } from "@/hooks/use-admin-visibility";
+import { PlumSplashScreen } from "@/components/plum/PlumSplashScreen";
 
 function NotFoundComponent() {
   return (
@@ -211,6 +212,7 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <PlumSplashScreen />
       <InstallBanner />
       <SignInTracker />
       <Outlet />
