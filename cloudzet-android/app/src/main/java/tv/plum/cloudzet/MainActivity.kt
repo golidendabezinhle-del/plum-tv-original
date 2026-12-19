@@ -8,9 +8,6 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.view.View
 import android.widget.*
-import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteOpenHelper
-import android.content.Context
 import android.util.TypedValue
 import java.io.File
 import java.security.SecureRandom
@@ -32,8 +29,12 @@ class MainActivity : Activity() {
         window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE)
         val sdDb = findSdDatabase()
         if (sdDb == null) { showSdRequired(); return }
-        db = CloudzetDb(this, sdDb.absolutePath)
-        if (db.owner() == null) showSetup() else showLogin()
+        try {
+            db = CloudzetDb(this, sdDb.absolutePath)
+            if (db.owner() == null) showSetup() else showLogin()
+        } catch (e: Exception) {
+            showDatabaseError(e.message ?: "Database could not be opened safely.")
+        }
     }
 
     override fun onPause() {
@@ -59,6 +60,18 @@ class MainActivity : Activity() {
             }
         }
         return null
+    }
+
+    private fun showDatabaseError(message: String) {
+        base("PLUMTV CLOUDZET", "DATABASE PROTECTION")
+        text("Cloudzet stopped to protect your SD-card database.", 16, Color.WHITE, true)
+        text(message, 13, Color.LTGRAY)
+        text("Do not uninstall the app, clear its storage, or delete database files. Your existing data has not been intentionally reset.", 13, Color.LTGRAY)
+    }
+
+    override fun onDestroy() {
+        if (::db.isInitialized) db.close()
+        super.onDestroy()
     }
 
     private fun showSdRequired() {
@@ -157,7 +170,8 @@ class MainActivity : Activity() {
         button("VIEW ALL RECORDS") { showRecords() }
         button("BACKUP DATABASE TO SD CARD") { backup() }
         button("SIGN OUT") { ownerEmail = ""; showLogin() }
-        text("This build stores data locally on SD card. Remote dashboard/API and PLUM TV production integration are not enabled.", 12, Color.LTGRAY)
+        text("DATABASE ENCRYPTION: SQLCipher AES-256. The database key is protected by Android Keystore.", 12, Color.LTGRAY)
+        text("Data remains local on this phone's SD card. Remote dashboard/API and PLUM TV production integration are not enabled yet.", 12, Color.LTGRAY)
     }
 
     private fun addRecord(kind: String) {
@@ -207,46 +221,3 @@ class MainActivity : Activity() {
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 }
 
-private class CloudzetDb(context: Context, filePath: String) : SQLiteOpenHelper(context, filePath, null, 2) {
-    private val dbFile = File(filePath)
-    override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE records(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, title TEXT NOT NULL, details TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
-        db.execSQL("CREATE TABLE audit_events(id INTEGER PRIMARY KEY AUTOINCREMENT, event TEXT NOT NULL, detail TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
-        db.execSQL("CREATE INDEX records_kind_idx ON records(kind)")
-        db.execSQL("CREATE TABLE owner_auth(id INTEGER PRIMARY KEY CHECK(id=1), email TEXT NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
-    }
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion < 2) db.execSQL("CREATE TABLE IF NOT EXISTS owner_auth(id INTEGER PRIMARY KEY CHECK(id=1), email TEXT NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
-    }
-    fun saveOwner(email: String, salt: String, hash: String) {
-        writableDatabase.execSQL("INSERT OR REPLACE INTO owner_auth(id,email,salt,password_hash) VALUES(1,?,?,?)", arrayOf(email, salt, hash))
-    }
-    fun owner(): Triple<String, String, String>? {
-        readableDatabase.rawQuery("SELECT email,salt,password_hash FROM owner_auth WHERE id=1", null).use {
-            if (it.moveToFirst()) return Triple(it.getString(0), it.getString(1), it.getString(2))
-        }
-        return null
-    }
-    fun pathLabel() = dbFile.absolutePath
-    fun counts(): IntArray {
-        val d = readableDatabase
-        fun count(kind: String): Int = d.rawQuery("SELECT COUNT(*) FROM records WHERE kind=?", arrayOf(kind)).use { if (it.moveToFirst()) it.getInt(0) else 0 }
-        return intArrayOf(count("content"), count("accounts"), count("subscriptions"))
-    }
-    fun insert(kind: String, title: String, details: String) {
-        writableDatabase.execSQL("INSERT INTO records(kind,title,details) VALUES(?,?,?)", arrayOf(kind, title, details))
-    }
-    fun records(): List<Triple<String, String, String>> {
-        val out = mutableListOf<Triple<String, String, String>>()
-        readableDatabase.rawQuery("SELECT kind,title,details FROM records ORDER BY id DESC", null).use {
-            while (it.moveToNext()) out.add(Triple(it.getString(0), it.getString(1), it.getString(2)))
-        }
-        return out
-    }
-    fun audit(event: String, detail: String) {
-        writableDatabase.execSQL("INSERT INTO audit_events(event,detail) VALUES(?,?)", arrayOf(event, detail))
-    }
-    fun checkpoint() {
-        writableDatabase.rawQuery("PRAGMA wal_checkpoint(FULL)", null).use { while (it.moveToNext()) {} }
-    }
-}
