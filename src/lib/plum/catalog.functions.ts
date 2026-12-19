@@ -68,10 +68,12 @@ function importedSeriesEpisodes(seriesId: string): Episode[] {
 
 // Public read-only catalogue. Uses the publishable key, so RLS limits it to published rows.
 const TERMUX_MOVIE_SERVER_URL =
-  (typeof process !== "undefined" && process.env["PLUM_MOVIE_SERVER_URL"]) ||
-  "https://lucia-mailing-pricing-analog.trycloudflare.com";
+  typeof process !== "undefined" ? process.env["PLUM_MOVIE_SERVER_URL"] : undefined;
 
 async function getTermuxMovies(): Promise<Title[]> {
+  // Do not call an expired Quick Tunnel by default. It caused noisy gateway failures;
+  // static imports remain available unless the owner configures a stable movie API URL.
+  if (!TERMUX_MOVIE_SERVER_URL) return groupImportedSeries(STATIC_IMPORTED_MOVIES);
   try {
     const response = await fetch(`${TERMUX_MOVIE_SERVER_URL.replace(/\/+$/, "")}/api/movies`, {
       headers: { Accept: "application/json" },
