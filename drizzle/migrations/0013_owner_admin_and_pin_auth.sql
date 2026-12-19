@@ -32,7 +32,7 @@ DECLARE
   token text;
 BEGIN
   IF _phone IS NULL
-     OR _phone !~ '^\\+[1-9][0-9]{7,14}$'
+     OR left(_phone, 1) <> '+' OR substring(_phone from 2) !~ '^[1-9][0-9]{7,14}$'
      OR _secret IS NULL
      OR NOT ((_secret ~ '^[0-9]{4,6}$') OR (length(_secret) >= 8 AND _secret !~ '^[0-9]+$'))
      OR octet_length(_secret) > 72 THEN
