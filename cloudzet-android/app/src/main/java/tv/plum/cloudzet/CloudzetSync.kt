@@ -11,12 +11,14 @@ internal object CloudzetSync {
     private const val API_KEY = "sb_publishable_jfJJbbYC2RK3iD5dMIooSA_0DGtf0oJ"
     private const val FUNCTION = "$BASE_URL/functions/v1/cloudzet-sync"
 
+    @Synchronized
     fun connect(db: CloudzetDb, email: String, password: String) {
         val body = JSONObject().put("email", email).put("password", password)
         val result = request("$BASE_URL/auth/v1/token?grant_type=password", body, null)
         saveTokens(db, result)
     }
 
+    @Synchronized
     fun sync(db: CloudzetDb): String {
         var credentials = db.syncCredentials() ?: throw IOException("Connect your PLUM TV administrator account first.")
         if (credentials.third <= System.currentTimeMillis() / 1000 + 60) {
