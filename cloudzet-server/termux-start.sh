@@ -8,9 +8,9 @@ if ! command -v node >/dev/null 2>&1; then
   exit 1
 fi
 major="$(node -p "Number(process.versions.node.split('.')[0])")"
-if [ "$major" -lt 22 ]; then
+if [ "$major" -lt 22 ] || { [ "$major" -eq 22 ] && [ "$(node -p "Number(process.versions.node.split('.')[1])")" -lt 13 ]; }; then
   echo "Cloudzet needs Node.js 22+. Current: $(node --version)"
-  echo "Run: pkg upgrade -y && pkg install nodejs-lts python make clang -y"
+  echo "Run: pkg upgrade -y && pkg install nodejs-lts -y"
   exit 1
 fi
 if [ ! -f .env ]; then
