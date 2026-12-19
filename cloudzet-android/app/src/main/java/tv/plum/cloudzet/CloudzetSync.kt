@@ -15,6 +15,10 @@ internal object CloudzetSync {
     fun connect(db: CloudzetDb, email: String, password: String) {
         val body = JSONObject().put("email", email).put("password", password)
         val result = request("$BASE_URL/auth/v1/token?grant_type=password", body, null)
+        val access = result.optString("access_token")
+        if (access.isBlank()) throw IOException("PLUM TV did not return a valid sign-in session.")
+        // The relay verifies the administrator role before CloudZet saves any sync token.
+        request(FUNCTION, JSONObject().put("action", "snapshot"), access)
         saveTokens(db, result)
     }
 
