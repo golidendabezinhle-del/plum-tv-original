@@ -66,7 +66,39 @@ internal object CloudzetSync {
         val received = db.applyRemoteEvents(events)
         val nextCursor = pull.optJSONObject("nextCursor")
         if (nextCursor != null) db.saveSyncCursor(nextCursor.toString())
-        return "Sync complete. Sent $pushed change(s); received $received change(s)."
+        var snapshotMessage = "PLUM TV live records not refreshed."
+        try {
+            val snapshot = request(FUNCTION, JSONObject().put("action", "snapshot"), access)
+            val refreshedAt = snapshot.optString("generatedAt")
+            val groups = listOf(
+                Triple("content", snapshot.optJSONArray("content") ?: JSONArray(), "title"),
+                Triple("accounts", snapshot.optJSONArray("accounts") ?: JSONArray(), "email"),
+                Triple("subscriptions", snapshot.optJSONArray("subscriptions") ?: JSONArray(), "user_email")
+            )
+            var snapshotCount = 0
+            groups.forEach { group ->
+                val (kind, items, titleKey) = group
+                for (i in 0 until items.length()) {
+                    val item = items.getJSONObject(i)
+                    val remoteId = item.optString("id")
+                    if (remoteId.isBlank()) continue
+                    val title = item.optString(titleKey).ifBlank {
+                        if (kind == "subscriptions") item.optString("plan_name") else remoteId
+                    }
+                    val displayTitle = if (kind == "subscriptions") {
+                        title + " · " + item.optString("plan_name")
+                    } else title
+                    db.savePlumSnapshot(kind, remoteId, displayTitle, item.toString(),
+                        item.optString("updated_at").ifBlank { refreshedAt })
+                    snapshotCount++
+                }
+            }
+            db.saveSnapshotRefreshedAt(refreshedAt)
+            snapshotMessage = "Refreshed $snapshotCount PLUM TV live record(s)."
+        } catch (e: Exception) {
+            snapshotMessage = "Live-data refresh unavailable; local and queued data are safe."
+        }
+        return "Sync complete. Sent $pushed change(s); received $received change(s). $snapshotMessage"
     }
 
     private fun saveTokens(db: CloudzetDb, result: JSONObject) {
