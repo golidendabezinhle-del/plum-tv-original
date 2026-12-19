@@ -172,6 +172,7 @@ class MainActivity : Activity() {
         button("SIGN OUT") { ownerEmail = ""; showLogin() }
         text("DATABASE ENCRYPTION: SQLCipher AES-256. The database key is protected by Android Keystore.", 12, Color.LTGRAY)
         text("Data remains local on this phone's SD card. Remote dashboard/API and PLUM TV production integration are not enabled yet.", 12, Color.LTGRAY)
+        text("IMPORTANT: backups made before version 1.2.0 may be unencrypted. Do not share or upload those older backup files.", 12, 0xFFFFCC80.toInt(), true)
     }
 
     private fun addRecord(kind: String) {
