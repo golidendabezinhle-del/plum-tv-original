@@ -34,6 +34,7 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [passwordUpdated, setPasswordUpdated] = useState(false);
   const [resetMode, setResetMode] = useState(reset);
   const [checkingSession, setCheckingSession] = useState(true);
   const setup = false;
@@ -72,7 +73,8 @@ function AuthPage() {
         await supabase.auth.signOut();
         setPassword("");
         setResetMode(false);
-        setSent(true);
+        setPasswordUpdated(true);
+        setSent(false);
         toast.success("Admin password updated. Sign in with your new password.");
       } else if (sent) {
         setSent(false);
@@ -129,7 +131,13 @@ function AuthPage() {
         </div>
 
         <div className="rounded-2xl border border-white/10 bg-card p-6 shadow-2xl backdrop-blur-2xl">
-          {sent ? (
+          {passwordUpdated ? (
+            <div className="space-y-3 py-4 text-center">
+              <p className="font-display text-2xl">Password updated</p>
+              <p className="text-sm text-muted-foreground">Your admin password has been updated. You can now sign in with your new password.</p>
+              <Button className="w-full rounded-full" onClick={() => setPasswordUpdated(false)}>Continue to sign in</Button>
+            </div>
+          ) : sent ? (
             <div className="space-y-3 py-4 text-center">
               <p className="font-display text-2xl">{resetMode ? "Password updated" : "Check your email"}</p>
               <p className="text-sm text-muted-foreground">
