@@ -198,11 +198,10 @@ class MainActivity : Activity() {
 
     private fun backup() {
         try {
-            db.checkpoint()
             val source = File(db.pathLabel())
             val target = File(source.parentFile, "cloudzet-backup-${System.currentTimeMillis()}.sqlite")
-            source.copyTo(target, overwrite = false)
-            audit("database_backup", target.name); toast("Backup saved on SD card.")
+            db.backupTo(target)
+            audit("database_backup", target.name); toast("Encrypted backup verified and saved on SD card.")
         } catch (e: Exception) { toast("Backup failed: ${e.message}") }
     }
 
