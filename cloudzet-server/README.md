@@ -4,7 +4,7 @@ This is a standalone Node.js + SQLite service for Cloudzet. It creates a separat
 
 ## Runtime and storage
 
-- Node.js 22 or newer.
+- Node.js 22.13 or newer (uses the built-in `node:sqlite` module; no native SQLite npm addon is required).
 - SQLite database path is controlled by `DATABASE_PATH`.
 - Default path: `$HOME/.local/share/cloudzet/cloudzet.sqlite`.
 - On Android/Termux, start with Termux's private home storage. Move the database to an SD-card path only after Android storage permission and write access are verified.
@@ -13,7 +13,7 @@ This is a standalone Node.js + SQLite service for Cloudzet. It creates a separat
 
 ## Android / Termux quick start
 
-From Termux, install the runtime and Git with `pkg update -y && pkg install git nodejs-lts python make clang -y`. Clone this branch into a new folder (do not clone over PLUM TV folders), enter `cloudzet-server`, then run `bash termux-start.sh`. The script requests Android storage permission, creates a private owner password hash, writes a mode-600 `.env`, installs dependencies, and starts the API. It uses a writable removable SD-card mount when Android exposes one; otherwise it safely starts in Termux private storage until SD access is confirmed.
+From Termux, install the runtime and Git with `pkg update -y && pkg install git nodejs-lts -y`. Clone this branch into a new folder (do not clone over PLUM TV folders), enter `cloudzet-server`, then run `bash termux-start.sh`. The script requests Android storage permission, creates a private owner password hash, writes a mode-600 `.env`, installs dependencies, and starts the API. It uses a writable removable SD-card mount when Android exposes one; otherwise it safely starts in Termux private storage until SD access is confirmed.
 
 ## Required private environment settings
 
