@@ -47,7 +47,7 @@
  let apiBase='';
  const showApp=()=>{screen.hidden=true;app.hidden=false;};
  const showLogin=()=>{app.hidden=true;screen.hidden=false;};
- const request=(route,options={})=>fetch(apiBase?apiBase+route:route,{...options,credentials:apiBase?'include':'same-origin',cache:'no-store'});
+ const request=(route,options={})=>fetch(apiBase+route,{...options,credentials:'include',cache:'no-store'});
  async function loadConfig(){try{const r=await fetch('/api/config',{cache:'no-store'});if(r.ok){const d=await r.json();if(typeof d.apiBaseUrl==='string'&&d.apiBaseUrl.startsWith('https://'))apiBase=d.apiBaseUrl.replace(/\/+$/,'');}}catch(_){}}
  async function loadSummary(){
    if(!apiBase)return;
@@ -67,13 +67,15 @@
  }
  async function refresh(){
    await loadConfig();
+   if(!apiBase){showLogin();msg.textContent='Secure phone database connection is not configured yet.';return;}
    try{const r=await request('/api/auth/me');if(r.ok){showApp();await loadSummary();return;}}
-   catch(_){if(apiBase)msg.textContent='Phone database connection is not available right now.';}
+   catch(_){msg.textContent='Phone database connection is not available right now.';}
    showLogin();
  }
  form.addEventListener('submit',async e=>{
    e.preventDefault();btn.disabled=true;btn.textContent='Checking access…';msg.textContent='';
    try{
+     if(!apiBase)throw new Error('The secure phone database connection has not been configured yet.');
      const r=await request('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:document.getElementById('owner-email').value,password:document.getElementById('owner-password').value})});
      const d=await r.json().catch(()=>({}));
      if(!r.ok)throw new Error(d.error||'Sign-in could not be completed.');
