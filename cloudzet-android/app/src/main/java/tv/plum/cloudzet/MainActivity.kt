@@ -181,7 +181,7 @@ class MainActivity : Activity() {
                 if (connected) 0xFF9EE7A5.toInt() else 0xFFFFCC80.toInt(), true)
             textIn(this, "Live snapshot: ${live[0]} content · ${live[1]} accounts · ${live[2]} subscriptions", 13, Color.WHITE, false)
             textIn(this, "Last refresh: ${db.snapshotRefreshedAt()}", 11, Color.LTGRAY, false)
-            dashboardAction(this, if (connected) "RECONNECT PLUM TV ADMIN" else "CONNECT PLUM TV ADMIN") { connectSync() }
+            dashboardAction(this, if (connected) "RECONNECT PLUM TV ADMIN SYNC" else "CONNECT PLUM TV ADMIN SYNC") { connectSync() }
             dashboardAction(this, "VIEW LIVE PLUM TV DATA") { showPlumSnapshot() }
         }
         dashboardPanel("SYNC QUEUE") {
