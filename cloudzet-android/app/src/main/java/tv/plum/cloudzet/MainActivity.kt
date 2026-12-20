@@ -65,13 +65,17 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != 4102 || resultCode != RESULT_OK || data?.data == null) return
         val target = findSdDatabase() ?: run { showSdRequired(); return }
+        val importCopy = File(target.parentFile, "cloudzet-import-source.sqlite")
+        if (importCopy.exists()) {
+            showDatabaseError("A previous import copy already exists. It has been preserved; do not delete it. Further import is paused to protect that copy.")
+            return
+        }
         try {
             val input = contentResolver.openInputStream(data.data!!) ?: throw IllegalStateException("Could not read the selected database.")
-            input.use { source -> target.outputStream().use { destination -> source.copyTo(destination) } }
-            openCloudzetDatabase(target)
+            input.use { source -> importCopy.outputStream().use { destination -> source.copyTo(destination) } }
+            openCloudzetDatabase(importCopy)
         } catch (e: Exception) {
-            target.delete()
-            showDatabaseError("Import did not complete. The selected original database was not changed. " + (e.message ?: ""))
+            showDatabaseError("Import did not complete. The selected original database was not changed. Any temporary import copy has been preserved. " + (e.message ?: ""))
         }
     }
 
