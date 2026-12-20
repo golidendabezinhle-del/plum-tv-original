@@ -41,7 +41,10 @@ internal class CloudzetDb(context: Context, legacyPath: String) {
 
     private fun migrateLegacy(passphrase: String) {
         val temp = File(encryptedFile.parentFile, "cloudzet-secure.migrating")
-        SQLiteDatabase.deleteDatabase(temp)
+        // Never overwrite a previous migration artifact: it may contain the only recoverable copy.
+        if (temp.exists()) {
+            throw IllegalStateException("A previous migration file exists. It has been preserved; contact support before retrying.")
+        }
         val secure = SQLiteDatabase.openOrCreateDatabase(temp, passphrase, null, null, null)
         try {
             createSchema(secure)
@@ -75,29 +78,23 @@ internal class CloudzetDb(context: Context, legacyPath: String) {
         } finally {
             verified.close()
         }
-        // Promote without overwriting an existing file, then verify the final path.
-        if (!temp.renameTo(encryptedFile)) {
-            temp.copyTo(encryptedFile, overwrite = false)
+        // Copy rather than rename so the verified migration artifact remains as a recovery copy.
+        // The destination is never overwritten. If verification fails, both source files remain.
+        if (encryptedFile.exists()) {
+            throw IllegalStateException("An encrypted database already exists. It was not overwritten.")
         }
+        temp.copyTo(encryptedFile, overwrite = false)
         try {
             verifyEncryptedFile(encryptedFile, passphrase)
         } catch (e: Exception) {
-            encryptedFile.delete()
             throw IllegalStateException(
-                "The encrypted database could not be verified after promotion. The original database and migration file were retained.",
+                "The encrypted database could not be verified after copying. The original database and migration file were preserved.",
                 e
             )
         }
-        if (temp.exists() && !temp.delete()) {
-            throw IllegalStateException("Encrypted data is verified, but the temporary migration file could not be removed.")
-        }
 
-        // Delete plaintext only after the final encrypted database has been reopened and verified.
-        if (legacyFile.exists() && !legacyFile.delete()) {
-            throw IllegalStateException("Encrypted data is ready, but the old plaintext database could not be removed. Keep the phone private and do not share the old file.")
-        }
-        File(legacyFile.absolutePath + "-wal").delete()
-        File(legacyFile.absolutePath + "-shm").delete()
+        // Keep the original plaintext database and the verified encrypted migration copy.
+        // Cleanup is a separate, explicit action after the owner verifies the migrated data.
     }
 
     private fun verifyEncryptedFile(file: File, key: String) {
