@@ -39,7 +39,12 @@ class MainActivity : Activity() {
         initialiseSdDatabase()
         webView = WebView(this)
         webView.setBackgroundColor(Color.BLACK)
-        webView.webViewClient = WebViewClient()
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean {
+                val uri = request.url
+                return uri.scheme != "https" || uri.host != "plumtv-cloudzet.vercel.app"
+            }
+        }
         webView.webChromeClient = WebChromeClient()
         webView.settings.apply {
             javaScriptEnabled = true
@@ -85,6 +90,7 @@ class MainActivity : Activity() {
     inner class NativeCloudZetBridge {
         @JavascriptInterface fun status(): String = JSONObject()
             .put("ready", dbReady)
+            .put("connected", dbReady && db.syncCredentials() != null)
             .put("error", if (dbReady) "" else dbError)
             .put("storage", if (dbReady) db.pathLabel() else "")
             .put("counts", if (dbReady) JSONArray(db.counts().toList()) else JSONArray())
