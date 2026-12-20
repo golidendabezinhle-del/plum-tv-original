@@ -1,6 +1,6 @@
 workflows:
   plumtv-cloudzet-android:
-    name: PLUMTV Cloudzet Android APK
+    name: PLUM CloudZet Android APK
     max_build_duration: 30
     instance_type: mac_mini_m2
     environment:
@@ -9,7 +9,7 @@ workflows:
       events:
         - push
       branch_patterns:
-        - pattern: plumtv-cloudzet-android-apk-2026-12-19
+        - pattern: cloudzet-integrated-release-2026-12-20
           include: true
           source: true
     scripts:
@@ -19,7 +19,7 @@ workflows:
           curl --fail --location --silent --show-error https://services.gradle.org/distributions/gradle-8.11.1-bin.zip --output /tmp/gradle-8.11.1-bin.zip
           unzip -q /tmp/gradle-8.11.1-bin.zip -d /tmp
           /tmp/gradle-8.11.1/bin/gradle --version
-      - name: Build Cloudzet debug APK
+      - name: Build CloudZet debug APK
         script: |
           set -euo pipefail
           cd cloudzet-android
