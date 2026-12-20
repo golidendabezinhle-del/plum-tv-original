@@ -61,7 +61,7 @@ internal class CloudzetDb(context: Context, legacyPath: String) {
                 }
             }
             secure.rawQuery("PRAGMA wal_checkpoint(FULL)", null).use { while (it.moveToNext()) { } }
-            secure.execSQL("PRAGMA journal_mode=DELETE")
+            secure.rawQuery("PRAGMA journal_mode=DELETE", null).use { while (it.moveToNext()) { } }
         } finally {
             secure.close()
         }
