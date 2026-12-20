@@ -4,7 +4,7 @@ on:
     branches:
       - plumtv-cloudzet-android-apk-2026-12-19
       - cloudzet-integrated-release-2026-12-20
-    paths: ["cloudzet-android/**", ".github/workflows/cloudzet-android.yml"]
+    paths: ["cloudzet-android/**", ".github/workflows/cloudzet-android.yml", "codemagic.yaml"]
   workflow_dispatch:
 permissions:
   contents: read
