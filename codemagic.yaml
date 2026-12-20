@@ -16,22 +16,21 @@ workflows:
       - name: Verify Android SDK
         script: |
           set -eu
-          echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
-          test -n "${ANDROID_HOME:-}" || { echo "ANDROID_HOME is not set"; exit 1; }
-          test -d "$ANDROID_HOME" || { echo "Android SDK directory does not exist: $ANDROID_HOME"; exit 1; }
-          SDKMANAGER="$(find "$ANDROID_HOME" -type f -name sdkmanager -print -quit)"
-          test -n "$SDKMANAGER" || { echo "sdkmanager was not found under $ANDROID_HOME"; find "$ANDROID_HOME" -maxdepth 4 -type d -print | head -80; exit 1; }
-          test -x "$SDKMANAGER" || { echo "sdkmanager is not executable: $SDKMANAGER"; exit 1; }
-          echo "Using SDK manager: $SDKMANAGER"
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/share/android-sdk}"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          test -x "$SDKMANAGER" || { echo "Modern SDK manager missing: $SDKMANAGER"; exit 1; }
+          echo "Using modern SDK manager: $SDKMANAGER"
           "$SDKMANAGER" --version
           java -version
       - name: Install Android 36 SDK packages
         script: |
           set -eu
-          SDKMANAGER="$(find "$ANDROID_HOME" -type f -name sdkmanager -print -quit)"
-          test -n "$SDKMANAGER" || { echo "sdkmanager was not found under $ANDROID_HOME"; exit 1; }
-          yes | "$SDKMANAGER" --licenses >/dev/null
-          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/share/android-sdk}"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$SDKMANAGER" || { echo "Modern SDK manager missing: $SDKMANAGER"; exit 1; }
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
       - name: Install Gradle 8.11.1
         script: |
           set -eu
