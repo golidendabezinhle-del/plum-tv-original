@@ -54,7 +54,7 @@ workflows:
           test -n "$ANDROID_SDK_ROOT" || { echo "Codemagic did not provide ANDROID_SDK_ROOT or ANDROID_HOME"; exit 1; }
           export ANDROID_HOME="$ANDROID_SDK_ROOT"
           cd android
-          printf 'sdk.dir=%s\\n' "$ANDROID_HOME" > local.properties
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
           /tmp/gradle-8.11.1/bin/gradle --no-daemon --stacktrace --console=plain :app:assembleDebug
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK" || { echo "APK was not created at $APK"; exit 1; }
