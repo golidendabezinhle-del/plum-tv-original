@@ -80,7 +80,7 @@ class MainActivity : Activity() {
     private fun showSdRequired() {
         base("PLUMTV CLOUDZET", "SD CARD NOT READY")
         text("Insert a writable removable SD card and reopen Cloudzet. The database will not silently move to internal storage.", 16)
-        text("Storage location: Android/data/tv.plum.cloudzet/files/PLUMTV-Cloudzet/database/", 12, Color.LTGRAY)
+        text("Storage location: Android/data/tv.plum.cloudzet.mobile/files/PLUMTV-Cloudzet/database/", 12, Color.LTGRAY)
     }
 
     private fun base(title: String, subtitle: String) {
