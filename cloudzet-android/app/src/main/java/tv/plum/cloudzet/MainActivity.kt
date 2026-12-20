@@ -31,12 +31,47 @@ class MainActivity : Activity() {
         window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE)
         val sdDb = findSdDatabase()
         if (sdDb == null) { showSdRequired(); return }
+        val encrypted = File(sdDb.parentFile, "cloudzet-secure.sqlite")
+        if (encrypted.exists()) openCloudzetDatabase(sdDb)
+        else showDatabaseChoice(sdDb)
+    }
+
+    private fun openCloudzetDatabase(legacy: File) {
         try {
-            db = CloudzetDb(this, sdDb.absolutePath)
+            db = CloudzetDb(this, legacy.absolutePath)
             CloudzetSyncScheduler.schedule(this)
             if (db.owner() == null) showSetup() else showLogin()
         } catch (e: Exception) {
             showDatabaseError(e.message ?: "Database could not be opened safely.")
+        }
+    }
+
+    private fun showDatabaseChoice(target: File) {
+        base("PLUMTV CLOUDZET", "SAFE DATABASE SETUP")
+        text("Choose how to initialise this installation. Your original CloudZet database is never deleted or modified.", 15, Color.LTGRAY)
+        button("IMPORT MY EXISTING DATABASE") {
+            val intent = android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(android.content.Intent.CATEGORY_OPENABLE)
+                type = "*/*"
+            }
+            startActivityForResult(intent, 4102)
+        }
+        button("CREATE A NEW EMPTY DATABASE") { openCloudzetDatabase(target) }
+        text("To import, select the existing cloudzet.sqlite file from the old app's SD-card folder. CloudZet imports a temporary copy into this installation.", 12, Color.GRAY)
+    }
+
+    @Deprecated("Uses the platform document picker for compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 4102 || resultCode != RESULT_OK || data?.data == null) return
+        val target = findSdDatabase() ?: run { showSdRequired(); return }
+        try {
+            val input = contentResolver.openInputStream(data.data!!) ?: throw IllegalStateException("Could not read the selected database.")
+            input.use { source -> target.outputStream().use { destination -> source.copyTo(destination) } }
+            openCloudzetDatabase(target)
+        } catch (e: Exception) {
+            target.delete()
+            showDatabaseError("Import did not complete. The selected original database was not changed. " + (e.message ?: ""))
         }
     }
 
