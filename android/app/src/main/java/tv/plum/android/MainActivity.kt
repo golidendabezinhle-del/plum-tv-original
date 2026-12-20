@@ -170,6 +170,29 @@ class MainActivity : ComponentActivity() {
                     null
                 )
 
+                // Native Cloudzet entry point. The bridge independently checks the trusted PLUM host.
+                view.evaluateJavascript(
+                    """
+                    (function() {
+                      if (location.hostname !== "plum.aclclouds.online") return;
+                      if (document.getElementById("plumCloudzetEntry")) return;
+                      var button = document.createElement("button");
+                      button.id = "plumCloudzetEntry";
+                      button.type = "button";
+                      button.textContent = "CLOUDZET";
+                      button.setAttribute("aria-label", "Open PLUM TV Cloudzet");
+                      button.style.cssText = "position:fixed;z-index:2147483647;right:14px;bottom:calc(18px + env(safe-area-inset-bottom));padding:11px 15px;border:1px solid #777;border-radius:22px;background:#111;color:#fff;font:600 12px sans-serif;letter-spacing:1px;box-shadow:0 3px 14px #0008";
+                      button.addEventListener("click", function() {
+                        if (window.PlumNative && typeof window.PlumNative.openCloudzet === "function") {
+                          window.PlumNative.openCloudzet();
+                        }
+                      });
+                      document.body.appendChild(button);
+                    })();
+                    """.trimIndent(),
+                    null
+                )
+
                 // Hand direct MP4/HLS playback to the installed Android player, even
                 // when the hosted website bundle has not yet been refreshed.
                 view.evaluateJavascript(
