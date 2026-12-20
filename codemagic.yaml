@@ -31,16 +31,29 @@ workflows:
           test -x "$SDKMANAGER" || { echo "Modern SDK manager missing: $SDKMANAGER"; exit 1; }
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          test -s "$ANDROID_HOME/platforms/android-36/android.jar"
+          for tool in aapt zipalign apksigner; do
+            test -x "$ANDROID_HOME/build-tools/36.0.0/$tool" || { echo "Missing Android build tool: $tool"; exit 1; }
+          done
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          echo "Android 36 platform and required build tools verified."
       - name: Install Gradle 8.11.1
         script: |
           set -eu
           curl --fail --location --silent --show-error https://services.gradle.org/distributions/gradle-8.11.1-bin.zip --output /tmp/gradle-8.11.1-bin.zip
           unzip -q /tmp/gradle-8.11.1-bin.zip -d /tmp
           /tmp/gradle-8.11.1/bin/gradle --version
-      - name: Build CloudZet debug APK
+      - name: Build and verify CloudZet APK
         script: |
           set -eu
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/share/android-sdk}"
           cd cloudzet-android
+          printf 'sdk.dir=%s\\n' "$ANDROID_HOME" > local.properties
           /tmp/gradle-8.11.1/bin/gradle --no-daemon --stacktrace --console=plain assembleDebug
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK" || { echo "APK was not created at $APK"; exit 1; }
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "package: name='tv.plum.cloudzet.mobile'"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
+          echo "APK build, package ID, and signature verification passed."
     artifacts:
       - cloudzet-android/app/build/outputs/apk/debug/*.apk
