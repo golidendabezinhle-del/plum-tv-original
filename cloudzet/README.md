@@ -1,22 +1,46 @@
-# PLUMTV Cloudzet
+# PLUM CloudZet
 
-Separate Cloudzet workspace. Deploy only from this branch with Vercel root directory `cloudzet`. Do not attach the PLUM TV production domain.
+PLUM CloudZet is the private owner console and offline-first Android companion for PLUM TV.
 
-## Dashboard and authentication
+## Architecture
 
-- The black/white dashboard is a private owner control centre.
-- Owner authentication is performed by the separate phone-hosted Cloudzet SQLite API; the Vercel page does not store the phone database or owner password.
-- The dashboard reads `CLOUDZET_API_URL` through `/api/config`. Set this encrypted Vercel environment variable only after the phone API has a verified public HTTPS address and the API's `DASHBOARD_ORIGIN` matches the exact Vercel dashboard origin.
-- Until `CLOUDZET_API_URL` is configured, sign-in remains unavailable and the dashboard must not pretend the database is connected.
-- Browser requests use credentialed CORS to the phone API. The phone API owns the secure session cookie and checks the exact dashboard origin.
+- **Android:** SQLCipher-encrypted SQLite database on the removable SD card. The SD card remains the primary local working copy.
+- **Cloud metadata:** Supabase Postgres stores a synchronised projection of CloudZet content, account, subscription and payment-reference metadata.
+- **Sync API:** Supabase Edge Function `cloudzet-sync` validates the Supabase access token, requires the PLUM TV `admin` role, rejects sensitive fields, and appends idempotent device events.
+- **Web console:** Vercel serves this owner dashboard. It authenticates with Supabase Auth and reads CloudZet records under Row Level Security.
+- **PLUM TV integration:** The Edge Function exposes a read-only snapshot of catalogue, account identifiers and subscription status. CloudZet does not write to PLUM TV production Auth, catalogue, order or membership tables.
 
-## Dashboard status
+## Production dashboard
 
-The overview reads content, account and subscription totals from the phone API. A missing or unreachable phone connection is displayed as offline. The dashboard does not fabricate counts.
+`https://plumtv-cloudzet.vercel.app`
 
-## Infrastructure and safety
+The Vercel project is `plumtv-cloudzet`, with the repository root directory set to `cloudzet`. The dashboard requires an authenticated PLUM TV administrator. Vercel deployment protection is disabled because application-level Supabase authentication and database RLS provide the access control.
 
-- The phone-hosted SQLite API is in `cloudzet-server/`; it uses Node's built-in SQLite module and stores its database at the configured path.
-- The phone must be powered on, online, and running the API for remote access.
-- Mobile carrier NAT may prevent direct inbound connections. No Cloudflare, third-party tunnel, Railway, or Supabase dependency is assumed. Prove a secure HTTPS network route before setting `CLOUDZET_API_URL`.
-- No PLUM TV production records are connected or modified. Begin with read-only integration only after backup and schema review.
+## Sync data model
+
+- `cloudzet_sync_events` is the append-only event log used by Android devices to exchange changes. It has RLS enabled and no client policies; only the service-role Edge Function can access it.
+- `cloudzet_records` is the current-state projection used by the web console. RLS allows an authenticated administrator to read only their own records. Client writes are not granted; all writes pass through the JWT-verified Edge Function.
+- The Edge Function filters payload keys that could contain passwords, passphrases, payment-card numbers, CVV/CVC, secrets, or access/refresh tokens.
+
+## SD-card and remote-file limits
+
+The Android app stores its local database on the SD card and syncs metadata when online. Files physically stored only on the SD card are not remotely accessible while the phone is offline. Remote file replication and download are not enabled in this release; do not describe the current metadata sync as full media-file cloud storage.
+
+## Android installation safety
+
+The 2.0.0 Android build uses application ID `tv.plum.cloudzet.mobile` because the original signing key for the installed 1.0.0 package was not available. It installs alongside the old `tv.plum.cloudzet` app. Keep the old app and its data until the new app has been tested. The new package creates its own encrypted SD-card database and does not overwrite the old database.
+
+## Build
+
+- Git branch: `cloudzet-integrated-release-2026-12-20`
+- Codemagic workflow: `PLUM CloudZet Android APK`
+- GitHub Actions workflow: `PLUM CloudZet Android APK`
+- Android application ID: `tv.plum.cloudzet.mobile`
+- Android version: `2.0.0`
+
+## Verification status
+
+- Supabase `cloudzet-sync` Edge Function version 7 is active with JWT verification.
+- The CloudZet records table and administrator-only read policy are installed.
+- The Vercel dashboard is deployed and publicly reachable; sign-in and first Android sync still require end-to-end owner verification.
+- No Android 2.0.0 APK is considered delivered until a build artifact is produced and its package/version/signature are verified.
