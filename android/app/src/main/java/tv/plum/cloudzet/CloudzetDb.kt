@@ -14,7 +14,7 @@ import javax.crypto.SecretKey
 /**
  * SQLCipher-backed database. The SQLCipher passphrase is random and is wrapped
  * by an AES-GCM key held in Android Keystore. Legacy plaintext data is migrated
- * to a separate encrypted file and removed only after the encrypted copy opens.
+ * to a separate encrypted file. The original SD-card database is never deleted.
  */
 internal class CloudzetDb(context: Context, legacyPath: String) {
     private val appContext = context.applicationContext
@@ -50,12 +50,34 @@ internal class CloudzetDb(context: Context, legacyPath: String) {
                     legacyFile.absolutePath, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY
                 )
                 try {
-                    copyTable(legacy, secure, "records",
-                        arrayOf("id", "kind", "title", "details", "created_at"))
-                    copyTable(legacy, secure, "audit_events",
-                        arrayOf("id", "event", "detail", "created_at"))
-                    copyTable(legacy, secure, "owner_auth",
-                        arrayOf("id", "email", "salt", "password_hash", "created_at"))
+                    // Import the original Cloudzet file catalogue without importing
+                    // owner credentials, sessions, login attempts, or payment references.
+                    val hasCloudFiles = legacy.rawQuery(
+                        "SELECT name FROM sqlite_master WHERE type='table' AND name='cloud_files'", null
+                    ).use { it.moveToFirst() }
+                    if (hasCloudFiles) {
+                        legacy.rawQuery(
+                            "SELECT id,category,original_name,stored_name,relative_path,mime_type,size_bytes,created_at FROM cloud_files",
+                            null
+                        ).use { cursor ->
+                            while (cursor.moveToNext()) {
+                                val detail = org.json.JSONObject()
+                                    .put("legacy_id", cursor.getString(0))
+                                    .put("category", cursor.getString(1))
+                                    .put("stored_name", cursor.getString(3))
+                                    .put("relative_path", cursor.getString(4))
+                                    .put("mime_type", cursor.getString(5))
+                                    .put("size_bytes", cursor.getLong(6))
+                                    .put("source_created_at", cursor.getString(7))
+                                    .put("migration_source", "PLUMTV-Cloudzet")
+                                    .toString()
+                                secure.execSQL(
+                                    "INSERT INTO records(kind,title,details,created_at) VALUES(?,?,?,?)",
+                                    arrayOf("content", cursor.getString(2), detail, cursor.getString(7))
+                                )
+                            }
+                        }
+                    }
                 } finally {
                     legacy.close()
                 }
@@ -92,12 +114,8 @@ internal class CloudzetDb(context: Context, legacyPath: String) {
             throw IllegalStateException("Encrypted data is verified, but the temporary migration file could not be removed.")
         }
 
-        // Delete plaintext only after the final encrypted database has been reopened and verified.
-        if (legacyFile.exists() && !legacyFile.delete()) {
-            throw IllegalStateException("Encrypted data is ready, but the old plaintext database could not be removed. Keep the phone private and do not share the old file.")
-        }
-        File(legacyFile.absolutePath + "-wal").delete()
-        File(legacyFile.absolutePath + "-shm").delete()
+        // Preserve the original SD-card database and its sidecars as the recovery source.
+        // Never delete or modify the user's existing Cloudzet data during migration.
     }
 
     private fun verifyEncryptedFile(file: File, key: String) {
