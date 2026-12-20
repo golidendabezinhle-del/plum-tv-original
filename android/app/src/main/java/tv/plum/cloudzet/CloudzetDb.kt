@@ -78,6 +78,27 @@ internal class CloudzetDb(context: Context, legacyPath: String) {
                             }
                         }
                     }
+
+                    val hasAudit = legacy.rawQuery(
+                        "SELECT name FROM sqlite_master WHERE type='table' AND name='audit_events'", null
+                    ).use { it.moveToFirst() }
+                    if (hasAudit) {
+                        legacy.rawQuery(
+                            "SELECT event,collection,record_id,occurred_at FROM audit_events", null
+                        ).use { cursor ->
+                            while (cursor.moveToNext()) {
+                                val detail = org.json.JSONObject()
+                                    .put("collection", cursor.getString(1))
+                                    .put("record_id", cursor.getString(2))
+                                    .put("migration_source", "PLUMTV-Cloudzet")
+                                    .toString()
+                                secure.execSQL(
+                                    "INSERT INTO audit_events(event,detail,created_at) VALUES(?,?,?)",
+                                    arrayOf(cursor.getString(0), detail, cursor.getString(3))
+                                )
+                            }
+                        }
+                    }
                 } finally {
                     legacy.close()
                 }
