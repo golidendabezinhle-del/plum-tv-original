@@ -1,6 +1,6 @@
 workflows:
-  plumtv-cloudzet-android:
-    name: PLUM CloudZet Android APK
+  plumtv-cloudzet-integrated:
+    name: PLUM TV with integrated CloudZet APK
     max_build_duration: 45
     instance_type: mac_mini_m2
     environment:
@@ -9,7 +9,7 @@ workflows:
       events:
         - push
       branch_patterns:
-        - pattern: plumtv-cloudzet-android-apk-2026-12-19
+        - pattern: plumtv-cloudzet-integration-2026-12-20
           include: true
           source: true
     scripts:
@@ -25,7 +25,7 @@ workflows:
           echo "Using modern SDK manager: $SDKMANAGER"
           "$SDKMANAGER" --version
           java -version
-      - name: Install Android 36 SDK packages
+      - name: Install Android 35 SDK packages
         script: |
           set -eu
           : "${ANDROID_SDK_ROOT:=${ANDROID_HOME:-}}"
@@ -34,10 +34,10 @@ workflows:
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           test -x "$SDKMANAGER" || { echo "Modern SDK manager missing: $SDKMANAGER"; exit 1; }
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
-          test -s "$ANDROID_HOME/platforms/android-36/android.jar"
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          test -s "$ANDROID_HOME/platforms/android-35/android.jar"
           for tool in aapt zipalign apksigner; do
-            test -x "$ANDROID_HOME/build-tools/36.0.0/$tool" || { echo "Missing Android build tool: $tool"; exit 1; }
+            test -x "$ANDROID_HOME/build-tools/35.0.0/$tool" || { echo "Missing Android build tool: $tool"; exit 1; }
           done
           test -x "$ANDROID_HOME/platform-tools/adb"
           echo "Android 36 platform and required build tools verified."
@@ -47,19 +47,19 @@ workflows:
           curl --fail --location --silent --show-error https://services.gradle.org/distributions/gradle-8.11.1-bin.zip --output /tmp/gradle-8.11.1-bin.zip
           unzip -q /tmp/gradle-8.11.1-bin.zip -d /tmp
           /tmp/gradle-8.11.1/bin/gradle --version
-      - name: Build and verify CloudZet APK
+      - name: Build and verify integrated PLUM TV APK
         script: |
           set -eu
           : "${ANDROID_SDK_ROOT:=${ANDROID_HOME:-}}"
           test -n "$ANDROID_SDK_ROOT" || { echo "Codemagic did not provide ANDROID_SDK_ROOT or ANDROID_HOME"; exit 1; }
           export ANDROID_HOME="$ANDROID_SDK_ROOT"
-          cd cloudzet-android
-          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
-          /tmp/gradle-8.11.1/bin/gradle --no-daemon --stacktrace --console=plain assembleDebug
+          cd android
+          printf 'sdk.dir=%s\\n' "$ANDROID_HOME" > local.properties
+          /tmp/gradle-8.11.1/bin/gradle --no-daemon --stacktrace --console=plain :app:assembleDebug
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK" || { echo "APK was not created at $APK"; exit 1; }
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "package: name='tv.plum.cloudzet.mobile'"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
-          echo "APK build, package ID, and signature verification passed."
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='tv.plum.android'"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          echo "Integrated PLUM TV APK build, package ID, and signature verification passed."
     artifacts:
-      - cloudzet-android/app/build/outputs/apk/debug/*.apk
+      - android/app/build/outputs/apk/debug/*.apk
