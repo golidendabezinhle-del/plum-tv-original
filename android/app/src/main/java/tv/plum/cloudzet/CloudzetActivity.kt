@@ -23,6 +23,8 @@ class CloudzetActivity : Activity() {
     private var backgroundAt = 0L
     private val sessionTimeoutMs = 5 * 60 * 1000L
     private val syncExecutor = Executors.newSingleThreadExecutor()
+    private var pendingDatabaseFile: File? = null
+    private val importDatabaseRequest = 7301
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,6 +33,23 @@ class CloudzetActivity : Activity() {
         window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE)
         val sdDb = findSdDatabase()
         if (sdDb == null) { showSdRequired(); return }
+        if (!sdDb.exists()) {
+            pendingDatabaseFile = sdDb
+            val picker = android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(android.content.Intent.CATEGORY_OPENABLE)
+                type = "*/*"
+            }
+            try {
+                startActivityForResult(picker, importDatabaseRequest)
+            } catch (_: Exception) {
+                openCloudzetDatabase(sdDb)
+            }
+            return
+        }
+        openCloudzetDatabase(sdDb)
+    }
+
+    private fun openCloudzetDatabase(sdDb: File) {
         try {
             db = CloudzetDb(this, sdDb.absolutePath)
             CloudzetSyncScheduler.schedule(this)
@@ -38,6 +57,30 @@ class CloudzetActivity : Activity() {
         } catch (e: Exception) {
             showDatabaseError(e.message ?: "Database could not be opened safely.")
         }
+    }
+
+    @Deprecated("Deprecated in Android API")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != importDatabaseRequest) return
+        val target = pendingDatabaseFile ?: return
+        if (resultCode == RESULT_OK && data?.data != null) {
+            try {
+                contentResolver.openInputStream(data.data!!).use { input ->
+                    if (input == null) throw IllegalStateException("Could not read the selected database.")
+                    target.parentFile?.mkdirs()
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
+            } catch (e: Exception) {
+                showDatabaseError("Import failed: " + (e.message ?: "Could not read selected file."))
+                return
+            }
+        }
+        if (!target.exists()) {
+            showDatabaseError("Choose the existing PLUMTV-Cloudzet/data/cloudzet.sqlite file to import your saved file catalogue. The original remains untouched.")
+            return
+        }
+        openCloudzetDatabase(target)
     }
 
     override fun onPause() {
@@ -80,7 +123,7 @@ class CloudzetActivity : Activity() {
     private fun showSdRequired() {
         base("PLUMTV CLOUDZET", "SD CARD NOT READY")
         text("Insert a writable removable SD card and reopen Cloudzet. The database will not silently move to internal storage.", 16)
-        text("Storage location: Android/data/tv.plum.cloudzet/files/PLUMTV-Cloudzet/database/", 12, Color.LTGRAY)
+        text("Storage location: Android/data/tv.plum.android/files/PLUMTV-Cloudzet/database/", 12, Color.LTGRAY)
     }
 
     private fun base(title: String, subtitle: String) {
