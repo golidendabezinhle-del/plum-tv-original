@@ -16,7 +16,9 @@ workflows:
       - name: Verify Android SDK
         script: |
           set -eu
-          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/share/android-sdk}"
+          : "${ANDROID_SDK_ROOT:=${ANDROID_HOME:-}}"
+          test -n "$ANDROID_SDK_ROOT" || { echo "Codemagic did not provide ANDROID_SDK_ROOT or ANDROID_HOME"; exit 1; }
+          export ANDROID_HOME="$ANDROID_SDK_ROOT"
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           echo "ANDROID_HOME=$ANDROID_HOME"
           test -x "$SDKMANAGER" || { echo "Modern SDK manager missing: $SDKMANAGER"; exit 1; }
@@ -26,7 +28,9 @@ workflows:
       - name: Install Android 36 SDK packages
         script: |
           set -eu
-          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/share/android-sdk}"
+          : "${ANDROID_SDK_ROOT:=${ANDROID_HOME:-}}"
+          test -n "$ANDROID_SDK_ROOT" || { echo "Codemagic did not provide ANDROID_SDK_ROOT or ANDROID_HOME"; exit 1; }
+          export ANDROID_HOME="$ANDROID_SDK_ROOT"
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           test -x "$SDKMANAGER" || { echo "Modern SDK manager missing: $SDKMANAGER"; exit 1; }
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses
@@ -46,7 +50,9 @@ workflows:
       - name: Build and verify CloudZet APK
         script: |
           set -eu
-          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/share/android-sdk}"
+          : "${ANDROID_SDK_ROOT:=${ANDROID_HOME:-}}"
+          test -n "$ANDROID_SDK_ROOT" || { echo "Codemagic did not provide ANDROID_SDK_ROOT or ANDROID_HOME"; exit 1; }
+          export ANDROID_HOME="$ANDROID_SDK_ROOT"
           cd cloudzet-android
           printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
           /tmp/gradle-8.11.1/bin/gradle --no-daemon --stacktrace --console=plain assembleDebug
