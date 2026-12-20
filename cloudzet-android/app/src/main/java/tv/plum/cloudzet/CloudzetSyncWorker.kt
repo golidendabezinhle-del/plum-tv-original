@@ -21,8 +21,8 @@ internal class CloudzetSyncWorker(context: Context, params: WorkerParameters) : 
             dir != null && Environment.isExternalStorageRemovable(dir) &&
                 File(dir, "PLUMTV-Cloudzet/database").let { (it.exists() || it.mkdirs()) && it.canWrite() }
         } ?: return Result.retry()
-        val legacy = File(sd, "PLUMTV-Cloudzet/database/cloudzet.sqlite")
-        val database = try { CloudzetDb(applicationContext, legacy.absolutePath) } catch (_: Exception) {
+        val nativeDatabase = File(sd, "PLUMTV-Cloudzet/database/cloudzet-native.sqlite")
+        val database = try { CloudzetDb(applicationContext, nativeDatabase.absolutePath) } catch (_: Exception) {
             return Result.failure()
         }
         return try {
