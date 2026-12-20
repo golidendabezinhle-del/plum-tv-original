@@ -15,24 +15,32 @@ workflows:
     scripts:
       - name: Verify Android SDK
         script: |
-          set -euo pipefail
+          set -eu
           echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
-          command -v sdkmanager
+          test -n "${ANDROID_HOME:-}" || { echo "ANDROID_HOME is not set"; exit 1; }
+          test -d "$ANDROID_HOME" || { echo "Android SDK directory does not exist: $ANDROID_HOME"; exit 1; }
+          SDKMANAGER="$(find "$ANDROID_HOME" -type f -name sdkmanager -print -quit)"
+          test -n "$SDKMANAGER" || { echo "sdkmanager was not found under $ANDROID_HOME"; find "$ANDROID_HOME" -maxdepth 4 -type d -print | head -80; exit 1; }
+          test -x "$SDKMANAGER" || { echo "sdkmanager is not executable: $SDKMANAGER"; exit 1; }
+          echo "Using SDK manager: $SDKMANAGER"
+          "$SDKMANAGER" --version
           java -version
       - name: Install Android 36 SDK packages
         script: |
-          set -euo pipefail
-          yes | sdkmanager --licenses
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          set -eu
+          SDKMANAGER="$(find "$ANDROID_HOME" -type f -name sdkmanager -print -quit)"
+          test -n "$SDKMANAGER" || { echo "sdkmanager was not found under $ANDROID_HOME"; exit 1; }
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
       - name: Install Gradle 8.11.1
         script: |
-          set -euo pipefail
+          set -eu
           curl --fail --location --silent --show-error https://services.gradle.org/distributions/gradle-8.11.1-bin.zip --output /tmp/gradle-8.11.1-bin.zip
           unzip -q /tmp/gradle-8.11.1-bin.zip -d /tmp
           /tmp/gradle-8.11.1/bin/gradle --version
       - name: Build CloudZet debug APK
         script: |
-          set -euo pipefail
+          set -eu
           cd cloudzet-android
           /tmp/gradle-8.11.1/bin/gradle --no-daemon --stacktrace --console=plain assembleDebug
     artifacts:
