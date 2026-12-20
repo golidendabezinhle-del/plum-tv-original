@@ -41,4 +41,6 @@ Local records and the last successful PLUM TV snapshot remain available offline.
 Codemagic workflow: **PLUMTV Cloudzet Android APK**  
 Branch: `plumtv-cloudzet-android-apk-2026-12-19`  
 Application ID: `tv.plum.cloudzet`  
-Version: `1.3.0` (versionCode 4)
+Version: `1.3.1` (versionCode 5)
+
+Version 1.3.1 makes **SYNC NOW** a prominent dashboard action, fixes the pending-change counter, and uses the corrected PLUM TV snapshot query deployed in `cloudzet-sync` version 6.
