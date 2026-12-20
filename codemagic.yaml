@@ -55,6 +55,9 @@ workflows:
           export ANDROID_HOME="$ANDROID_SDK_ROOT"
           cd android
           printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+          if [ ! -f app/plum-debug.keystore ]; then
+            keytool -genkeypair -noprompt -v -keystore app/plum-debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=PLUM TV Debug,O=PLUM TV,C=ZA"
+          fi
           /tmp/gradle-8.11.1/bin/gradle --no-daemon --stacktrace --console=plain :app:assembleDebug
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK" || { echo "APK was not created at $APK"; exit 1; }
