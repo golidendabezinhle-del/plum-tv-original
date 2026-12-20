@@ -48,7 +48,7 @@ workflows:
           set -eu
           export ANDROID_HOME="${ANDROID_HOME:-/usr/local/share/android-sdk}"
           cd cloudzet-android
-          printf 'sdk.dir=%s\\n' "$ANDROID_HOME" > local.properties
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
           /tmp/gradle-8.11.1/bin/gradle --no-daemon --stacktrace --console=plain assembleDebug
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK" || { echo "APK was not created at $APK"; exit 1; }
