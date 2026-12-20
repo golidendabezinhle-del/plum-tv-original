@@ -368,6 +368,15 @@ class MainActivity : ComponentActivity() {
 
     private inner class NativeDownloadsBridge {
         @JavascriptInterface
+        fun openCloudzet() {
+            runOnUiThread {
+                val host = Uri.parse(webView.url ?: "").host?.lowercase()
+                if (host != WEBSITE_HOST && host != "www.$WEBSITE_HOST") return@runOnUiThread
+                startActivity(Intent(this@MainActivity, tv.plum.cloudzet.CloudzetActivity::class.java))
+            }
+        }
+
+        @JavascriptInterface
         fun downloadVideo(url: String, title: String, subtitle: String): String {
             return try {
                 enqueueNativeDownload(url, "", "video/mp4", title, subtitle).toString()
