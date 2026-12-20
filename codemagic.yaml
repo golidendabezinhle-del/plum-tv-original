@@ -40,7 +40,7 @@ workflows:
             test -x "$ANDROID_HOME/build-tools/35.0.0/$tool" || { echo "Missing Android build tool: $tool"; exit 1; }
           done
           test -x "$ANDROID_HOME/platform-tools/adb"
-          echo "Android 36 platform and required build tools verified."
+          echo "Android 35 platform and required build tools verified."
       - name: Install Gradle 8.11.1
         script: |
           set -eu
