@@ -9,7 +9,7 @@ workflows:
       events:
         - push
       branch_patterns:
-        - pattern: cloudzet-integrated-release-2026-12-20
+        - pattern: plumtv-cloudzet-android-apk-2026-12-19
           include: true
           source: true
     scripts:
