@@ -1,92 +1,99 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#090909"><title>PLUMTV Cloudzet</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080808">
+<title>PLUM CloudZet — Owner Console</title>
 <style>
-:root{color-scheme:dark;--bg:#090909;--panel:#121212;--line:#292929;--muted:#999;--white:#f6f6f6;--soft:#c8c8c8}
-*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--white);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
-.shell{max-width:1180px;margin:auto;padding:28px 22px 60px}.top{display:flex;align-items:center;justify-content:space-between;gap:18px;border-bottom:1px solid var(--line);padding-bottom:22px}
-.brand{display:flex;align-items:center;gap:13px}.mark{width:42px;height:42px;border:1px solid #666;border-radius:13px;display:grid;place-items:center;font-size:24px;font-weight:800}.brand h1{font-size:19px;letter-spacing:.11em;margin:0}.brand p{margin:2px 0 0;color:var(--muted);font-size:12px;letter-spacing:.08em}
-.pill{border:1px solid #494949;border-radius:99px;padding:7px 12px;color:#ccc;font-size:12px}.hero{padding:42px 0 28px}.eyebrow{font-size:11px;letter-spacing:.2em;color:#aaa;text-transform:uppercase}.hero h2{font-size:clamp(30px,5vw,48px);line-height:1.08;max-width:700px;margin:12px 0}.hero p{color:var(--muted);max-width:690px;margin:0}
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:24px 0}.stat,.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:19px}.stat span{color:var(--muted);font-size:12px}.stat strong{display:block;font-size:25px;margin-top:7px}.stat small{color:#888}
-.layout{display:grid;grid-template-columns:1.3fr .7fr;gap:14px}.panel h3{font-size:15px;margin:0 0 16px}.item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-top:1px solid var(--line)}.item:first-of-type{border-top:0}.item b{font-size:13px;font-weight:600}.item small{display:block;color:var(--muted);font-size:12px;margin-top:3px}.state{font-size:11px;color:#bbb;border:1px solid #444;padding:4px 8px;border-radius:30px;white-space:nowrap}
-.notice{margin-top:14px;padding:15px;border:1px solid #454545;border-radius:13px;color:#c7c7c7;font-size:13px}.notice strong{color:white}.nav{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}.nav a{color:#ddd;text-decoration:none;border:1px solid var(--line);padding:8px 12px;border-radius:9px;font-size:12px}.nav a:hover{background:#202020}
-.top-actions{display:flex;align-items:center;gap:9px}.logout{background:transparent;color:#ddd;border:1px solid #444;border-radius:9px;padding:8px 12px;cursor:pointer}.login-screen{min-height:100vh;display:grid;place-items:center;padding:22px}.login-card{width:min(100%,410px);background:#121212;border:1px solid #303030;border-radius:20px;padding:28px;box-shadow:0 18px 70px #0008}.login-card .mark{margin-bottom:20px}.login-card h1{font-size:20px;letter-spacing:.12em;margin:9px 0}.login-copy{color:#999;font-size:13px;margin:0 0 22px}.login-card label{display:block;color:#bbb;font-size:12px;margin:14px 0}.login-card input{display:block;width:100%;margin-top:7px;padding:13px;border-radius:9px;border:1px solid #383838;background:#090909;color:#fff;font:inherit}.login-card button{width:100%;padding:13px;border:0;border-radius:9px;background:#f3f3f3;color:#111;font-weight:700;margin-top:8px;cursor:pointer}.login-card button:disabled{opacity:.6}.login-card #login-message{min-height:20px;color:#bbb;font-size:12px;margin:12px 0 0}footer{margin-top:35px;color:#777;font-size:11px;border-top:1px solid var(--line);padding-top:17px}
-@media(max-width:760px){.top-actions{flex-direction:column;align-items:flex-end}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.layout{grid-template-columns:1fr}.top{align-items:flex-start}.pill{font-size:10px}}@media(max-width:420px){.shell{padding:20px 15px}.brand h1{font-size:16px}}
-</style></head>
-<body><section id="login-screen" class="login-screen"><form id="login-form" class="login-card"><div class="mark">P</div><p class="eyebrow">PRIVATE OWNER ACCESS</p><h1>PLUMTV CLOUDZET</h1><p class="login-copy">Sign in with the authorised owner account to open the control centre.</p><label>Email address<input id="owner-email" type="email" autocomplete="username" required></label><label>Password<input id="owner-password" type="password" autocomplete="current-password" required></label><button id="login-button" type="submit">Sign in securely</button><p id="login-message" role="status" aria-live="polite"></p></form></section>
-<main class="shell" id="app-shell" hidden>
-<header class="top"><div class="brand"><div class="mark">P</div><div><h1>PLUMTV CLOUDZET</h1><p>PRIVATE CONTENT & STORAGE CONTROL</p></div></div><div class="top-actions"><span class="pill">PRIVATE SYSTEM · OWNER ONLY</span><button id="logout-button" class="logout">Sign out</button></div></header>
-<section class="hero"><div class="eyebrow">PLUM TV management layer</div><h2>Your content. Your accounts. Your storage.</h2><p>Cloudzet is the private control centre for PLUM TV content, account records, subscription records and the phone-based SD-card storage node.</p>
-<nav class="nav"><a href="#overview">Overview</a><a href="#content">Content</a><a href="#accounts">Accounts</a><a href="#subscriptions">Subscriptions</a><a href="#storage">SD-card storage</a></nav></section>
-<section id="overview" class="grid">
-<div class="stat"><span>Content library</span><strong id="stat-content">—</strong><small>Waiting for secure data link</small></div>
-<div class="stat"><span>PLUM TV accounts</span><strong id="stat-accounts">—</strong><small>Read-only connection not configured</small></div>
-<div class="stat"><span>Subscriptions</span><strong id="stat-subscriptions">—</strong><small>Payment records not connected</small></div>
-<div class="stat"><span>Phone storage node</span><strong id="stat-storage">OFFLINE</strong><small>Pairing not completed</small></div>
+:root{color-scheme:dark;--bg:#080808;--panel:#111;--panel2:#171717;--line:#292929;--muted:#999;--text:#f5f5f5;--soft:#c8c8c8;--good:#a9e6bd;--warn:#f1cc8c;--bad:#ffaaaa}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif}button,input,textarea,select{font:inherit}button{cursor:pointer}
+[hidden]{display:none!important}.center{min-height:100vh;display:grid;place-items:center;padding:20px}.login{width:min(100%,420px);padding:28px;border:1px solid var(--line);border-radius:20px;background:var(--panel);box-shadow:0 20px 70px #0009}.logo{width:44px;height:44px;border:1px solid #666;border-radius:13px;display:grid;place-items:center;font-size:25px;font-weight:800}.eyebrow{color:#aaa;font-size:10px;letter-spacing:.2em;text-transform:uppercase;margin:20px 0 8px}.login h1{font-size:23px;letter-spacing:.12em;margin:0}.sub{color:var(--muted);font-size:13px;margin:10px 0 22px}.field{display:grid;gap:6px;margin:13px 0;color:#c8c8c8;font-size:12px}.field input,.field textarea,.field select{width:100%;padding:12px 13px;border:1px solid #3a3a3a;border-radius:9px;background:#080808;color:white;outline:none}.field input:focus,.field textarea:focus,.field select:focus{border-color:#aaa}.field textarea{min-height:86px;resize:vertical}.primary{border:1px solid #eee;border-radius:9px;background:#f2f2f2;color:#111;font-weight:750;padding:12px 16px}.primary:disabled{opacity:.55;cursor:wait}.secondary{border:1px solid #444;border-radius:9px;background:#1b1b1b;color:#eee;padding:10px 13px}.message{min-height:20px;color:var(--warn);font-size:12px;margin:10px 0 0}.shell{max-width:1200px;margin:auto;padding:24px 22px 50px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line);padding-bottom:18px}.brand{display:flex;align-items:center;gap:12px}.brand .logo{width:40px;height:40px}.brand h1{font-size:16px;letter-spacing:.13em;margin:0}.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:.12em;margin-top:2px}.topright{display:flex;align-items:center;gap:9px}.pill{border:1px solid #454545;color:#ccc;border-radius:99px;padding:6px 10px;font-size:10px}.hero{padding:32px 0 20px}.hero .eyebrow{margin:0}.hero h2{font-size:clamp(28px,5vw,42px);line-height:1.12;margin:9px 0}.hero p{color:var(--muted);max-width:720px;margin:0}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin:20px 0}.stat{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:15px}.stat span{color:var(--muted);font-size:11px}.stat strong{display:block;font-size:25px;margin-top:4px}.stat small{color:#777;font-size:10px}.columns{display:grid;grid-template-columns:260px minmax(0,1fr);gap:13px}.side,.mainpanel{border:1px solid var(--line);border-radius:15px;background:var(--panel);padding:15px}.side h3,.mainpanel h3{font-size:12px;letter-spacing:.08em;color:#ccc;margin:0 0 12px}.tab{display:block;width:100%;text-align:left;background:transparent;color:#bbb;border:1px solid transparent;border-radius:9px;padding:10px 11px;margin:3px 0}.tab.active{background:#202020;border-color:#454545;color:#fff}.side-note{font-size:11px;color:#777;line-height:1.55;border-top:1px solid var(--line);padding-top:13px;margin-top:14px}.mainhead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}.mainhead h3{margin:0}.status{font-size:11px;color:var(--good)}.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.recordform{display:grid;grid-template-columns:1fr 1fr auto;gap:9px;align-items:end;padding:13px;background:#171717;border:1px solid #303030;border-radius:12px;margin:12px 0}.recordform .field{margin:0}.recordform textarea{min-height:43px}.recordlist{display:grid;gap:8px;margin-top:14px}.record{display:flex;justify-content:space-between;gap:12px;padding:12px;border:1px solid #292929;border-radius:10px;background:#0d0d0d}.record b{font-size:13px}.record p{color:#999;font-size:12px;margin:3px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}.record small{color:#777;font-size:10px;white-space:nowrap}.empty{padding:25px 12px;text-align:center;color:#777;border:1px dashed #333;border-radius:10px}.snapshot{margin-top:14px;padding:14px;border:1px solid #343434;border-radius:12px;background:#151515}.snapshot-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.snapshot-grid div{background:#0b0b0b;border:1px solid #292929;border-radius:8px;padding:10px}.snapshot-grid strong{display:block;font-size:20px}.snapshot-grid span{font-size:10px;color:#999}.notice{margin-top:13px;color:#999;font-size:11px;line-height:1.6;padding:12px;border-left:2px solid #666;background:#111}.error{color:var(--bad)}footer{border-top:1px solid var(--line);margin-top:28px;padding-top:14px;color:#666;font-size:10px}
+@media(max-width:760px){.shell{padding:17px 13px 35px}.stats{grid-template-columns:repeat(2,1fr)}.columns{grid-template-columns:1fr}.side{display:grid;grid-template-columns:repeat(2,1fr);gap:4px}.side h3,.side-note{grid-column:1/-1}.recordform{grid-template-columns:1fr}.recordform .primary{width:100%}.top{align-items:flex-start}.topright{flex-direction:column;align-items:flex-end}.pill{display:none}}
+</style>
+</head>
+<body>
+<section id="login-screen" class="center">
+<form id="login-form" class="login">
+<div class="logo">P</div><div class="eyebrow">Private owner access</div>
+<h1>PLUM CLOUDZET</h1>
+<p class="sub">Sign in with your PLUM TV administrator account. CloudZet access is restricted to authorised administrators.</p>
+<label class="field">Administrator email<input id="email" type="email" autocomplete="username" required></label>
+<label class="field">Password<input id="password" type="password" autocomplete="current-password" required></label>
+<button class="primary" id="login-button" type="submit" style="width:100%">Sign in securely</button>
+<p id="login-message" class="message" role="status" aria-live="polite"></p>
+<p class="sub" style="font-size:11px;margin-bottom:0">If your PLUM TV account uses Google-only sign-in, password access must first be configured for that account.</p>
+</form></section>
+<main id="app" class="shell" hidden>
+<header class="top"><div class="brand"><div class="logo">P</div><div><h1>PLUM CLOUDZET</h1><small>PRIVATE OWNER CONSOLE</small></div></div>
+<div class="topright"><span class="pill">ADMINISTRATOR SESSION</span><button class="secondary" id="refresh">Refresh</button><button class="secondary" id="logout">Sign out</button></div></header>
+<section class="hero"><div class="eyebrow">One connected system</div><h2>Your content, accounts and subscriptions.</h2><p>CloudZet keeps its working copy encrypted on your phone's SD card and synchronises authorised records to the secure cloud when your device is online.</p></section>
+<section class="stats">
+<div class="stat"><span>CloudZet content records</span><strong id="count-content">0</strong><small>Synced from CloudZet devices</small></div>
+<div class="stat"><span>CloudZet account records</span><strong id="count-accounts">0</strong><small>Metadata only</small></div>
+<div class="stat"><span>CloudZet subscription records</span><strong id="count-subscriptions">0</strong><small>No card data stored</small></div>
+<div class="stat"><span>Last cloud update</span><strong id="last-sync" style="font-size:14px">Not yet synced</strong><small id="sync-state">Waiting for first device sync</small></div>
 </section>
-<section class="layout">
-<div class="panel"><h3>Management areas</h3>
-<div class="item" id="content"><div><b>Content library</b><small>Organise titles, episodes, artwork and file locations.</small></div><span class="state">Not connected</span></div>
-<div class="item" id="accounts"><div><b>PLUM TV accounts</b><small>View account and sign-in status without exposing passwords.</small></div><span class="state">Not connected</span></div>
-<div class="item" id="subscriptions"><div><b>Subscriptions & payments</b><small>Track plans, status, dates and provider references.</small></div><span class="state">Not connected</span></div>
-<div class="item" id="storage"><div><b>SD-card storage node</b><small>Phone-hosted files, sync status and storage capacity.</small></div><span class="state">Pairing required</span></div></div>
-<aside class="panel"><h3>System readiness</h3>
-<div class="item"><div><b>Dashboard shell</b><small>Isolated Cloudzet workspace</small></div><span class="state">Ready</span></div>
-<div class="item"><div><b>Owner-only access</b><small>Authentication and owner allowlist</small></div><span class="state">Pending setup</span></div>
-<div class="item"><div><b>Secure data store</b><small>Encrypted records and audit trail</small></div><span class="state">Pending setup</span></div>
-<div class="item"><div><b>Phone bridge</b><small>Outbound authenticated connection</small></div><span class="state" id="phone-bridge-state">Pending setup</span></div>
-</aside></section>
-<div class="notice"><strong>Storage truth:</strong> the SD card remains the primary file store. For worldwide access, the Android phone must be powered on and connected. If it is offline, files on that card cannot be reached. Cloudzet will not pretend the storage is online or copy PLUM TV data until the secure connection is configured.</div>
-<footer>PLUMTV CLOUDZET · Private administration · No passwords or payment-card details are displayed here.</footer>
+<section class="columns">
+<aside class="side"><h3>WORKSPACE</h3>
+<button class="tab active" data-tab="content">Content records</button>
+<button class="tab" data-tab="accounts">Account records</button>
+<button class="tab" data-tab="subscriptions">Subscription records</button>
+<button class="tab" data-tab="payment-references">Payment references</button>
+<button class="tab" data-tab="plum-snapshot">PLUM TV live snapshot</button>
+<div class="side-note">PLUM TV production accounts, catalogue and payment records are shown separately as read-only data. CloudZet records do not automatically change production data.</div>
+</aside>
+<section class="mainpanel">
+<div class="mainhead"><h3 id="section-title">CONTENT RECORDS</h3><span class="status" id="connection-status">Secure session active</span></div>
+<div id="record-view">
+<form id="record-form" class="recordform">
+<label class="field">Record title<input id="record-title" maxlength="120" required placeholder="e.g. Film or content item"></label>
+<label class="field">Details<textarea id="record-details" maxlength="5000" placeholder="Description or reference (never enter passwords or card details)"></textarea></label>
+<button class="primary" id="save-record" type="submit">Save record</button>
+</form>
+<div class="toolbar"><span class="pill" id="record-count">0 records</span><span class="pill">Cloud sync · encrypted local copy</span></div>
+<div id="record-list" class="recordlist"><div class="empty">Loading records…</div></div>
+</div>
+<div id="snapshot-view" hidden>
+<div class="toolbar"><button class="secondary" id="refresh-snapshot">Refresh PLUM TV snapshot</button><span class="pill">READ ONLY</span></div>
+<div class="snapshot"><div class="snapshot-grid">
+<div><strong id="snap-content">—</strong><span>Published catalogue items</span></div>
+<div><strong id="snap-accounts">—</strong><span>PLUM TV accounts</span></div>
+<div><strong id="snap-subscriptions">—</strong><span>PLUM TV subscriptions</span></div>
+</div><p id="snapshot-time" class="sub" style="margin:12px 0 0">Snapshot has not been loaded.</p></div>
+<div class="notice">This snapshot reads PLUM TV catalogue, account and membership metadata. It does not expose passwords, authentication tokens, card numbers or CVV, and it does not modify PLUM TV production records.</div>
+<div id="snapshot-list" class="recordlist"></div>
+</div>
+</section></section>
+<div class="notice"><b>Storage status:</b> The SD card remains the phone's primary local copy. The cloud stores synchronised metadata so it remains available when the phone is offline. Files physically stored only on the SD card cannot be downloaded remotely while the phone is offline; file replication is a separate feature and will only be enabled after storage permissions and restore tests pass.</div>
+<footer>PLUM CLOUDZET · Owner console · Secure authentication · Administrator-only access · Payment references only</footer>
 </main>
-<script>
-(() => {
- const screen=document.getElementById('login-screen'), app=document.getElementById('app-shell'), form=document.getElementById('login-form'), msg=document.getElementById('login-message'), btn=document.getElementById('login-button');
- let apiBase='';
- const showApp=()=>{screen.hidden=true;app.hidden=false;};
- const showLogin=()=>{app.hidden=true;screen.hidden=false;};
- const request=(route,options={})=>fetch(apiBase+route,{...options,credentials:'include',cache:'no-store'});
- async function loadConfig(){try{const r=await fetch('/api/config',{cache:'no-store'});if(r.ok){const d=await r.json();if(typeof d.apiBaseUrl==='string'&&d.apiBaseUrl.startsWith('https://'))apiBase=d.apiBaseUrl.replace(/\/+$/,'');}}catch(_){}}
- async function loadSummary(){
-   if(!apiBase)return;
-   try{
-     const r=await request('/api/admin/summary');
-     if(!r.ok)throw new Error('Phone database is not reachable or the session has expired.');
-     const d=await r.json();
-     document.getElementById('stat-content').textContent=String(d.content??'—');
-     document.getElementById('stat-accounts').textContent=String(d.accounts??'—');
-     document.getElementById('stat-subscriptions').textContent=String(d.subscriptions??'—');
-     document.getElementById('stat-storage').textContent='ONLINE';
-     document.getElementById('phone-bridge-state').textContent='Connected';
-   }catch(_){
-     document.getElementById('stat-storage').textContent='OFFLINE';
-     document.getElementById('phone-bridge-state').textContent='Not reachable';
-   }
- }
- async function refresh(){
-   await loadConfig();
-   if(!apiBase){showLogin();msg.textContent='Secure phone database connection is not configured yet.';return;}
-   try{const r=await request('/api/auth/me');if(r.ok){showApp();await loadSummary();return;}}
-   catch(_){msg.textContent='Phone database connection is not available right now.';}
-   showLogin();
- }
- form.addEventListener('submit',async e=>{
-   e.preventDefault();btn.disabled=true;btn.textContent='Checking access…';msg.textContent='';
-   try{
-     if(!apiBase)throw new Error('The secure phone database connection has not been configured yet.');
-     const r=await request('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:document.getElementById('owner-email').value,password:document.getElementById('owner-password').value})});
-     const d=await r.json().catch(()=>({}));
-     if(!r.ok)throw new Error(d.error||'Sign-in could not be completed.');
-     document.getElementById('owner-password').value='';showApp();await loadSummary();
-   }catch(err){msg.textContent=err.message;}
-   finally{btn.disabled=false;btn.textContent='Sign in securely';}
- });
- document.getElementById('logout-button').addEventListener('click',async()=>{
-   await request('/api/auth/logout',{method:'POST'}).catch(()=>{});
-   showLogin();
- });
- refresh();
-})();
-</script></body></html>
+<script type="module">
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.58.0';
+const SUPABASE_URL='https://fraetryjwrsdvmxupxve.supabase.co';
+const SUPABASE_KEY='sb_publishable_jfJJbbYC2RK3iD5dMIooSA_0DGtf0oJ';
+const supabase=createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const $=id=>document.getElementById(id);
+const state={user:null,tab:'content',records:[],snapshot:null};
+const labels={content:'CONTENT RECORDS',accounts:'ACCOUNT RECORDS',subscriptions:'SUBSCRIPTION RECORDS','payment-references':'PAYMENT REFERENCES','plum-snapshot':'PLUM TV LIVE SNAPSHOT'};
+function showLogin(message=''){ $('app').hidden=true;$('login-screen').hidden=false;$('login-message').textContent=message; }
+function showApp(){ $('login-screen').hidden=true;$('app').hidden=false; }
+function safeText(v){return String(v??'');}
+function dateText(v){if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?'—':d.toLocaleString();}
+function setCounts(){for(const k of ['content','accounts','subscriptions'])$( 'count-'+k).textContent=state.records.filter(r=>r.collection===k).length;const latest=state.records.reduce((a,r)=>!a||new Date(r.updated_at)>new Date(a)?r.updated_at:a,null);$('last-sync').textContent=latest?dateText(latest):'Not yet synced';$('sync-state').textContent=latest?'Cloud records received':'Waiting for first device sync';}
+function makeRecord(row){const wrap=document.createElement('article');wrap.className='record';const left=document.createElement('div');const title=document.createElement('b');title.textContent=safeText(row.payload?.title||row.record_id);const detail=document.createElement('p');detail.textContent=safeText(row.payload?.details||'No additional details');left.append(title,detail);const time=document.createElement('small');time.textContent=dateText(row.updated_at);wrap.append(left,time);return wrap;}
+function renderRecords(){const list=$('record-list');list.replaceChildren();const rows=state.records.filter(r=>r.collection===state.tab);$('record-count').textContent=rows.length+' records';if(!rows.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='No synced records in this section yet.';list.append(empty);return;}rows.forEach(r=>list.append(makeRecord(r)));}
+async function requireAdmin(user){const {data,error}=await supabase.from('user_roles').select('role').eq('user_id',user.id).maybeSingle();if(error)throw new Error('Could not verify PLUM TV administrator permissions.');if(data?.role!=='admin')throw new Error('This account is not authorised as a PLUM TV administrator.');}
+async function loadRecords(){const {data,error}=await supabase.from('cloudzet_records').select('collection,record_id,payload,updated_at,is_deleted').eq('owner_id',state.user.id).eq('is_deleted',false).order('updated_at',{ascending:false}).limit(500);if(error)throw error;state.records=data||[];setCounts();renderRecords();}
+async function loadSnapshot(){ $('snapshot-time').textContent='Loading read-only PLUM TV data…';const {data,error}=await supabase.functions.invoke('cloudzet-sync',{body:{action:'snapshot'}});if(error)throw error;if(!data?.ok)throw new Error(data?.error||'Snapshot unavailable');state.snapshot=data;$('snap-content').textContent=(data.content||[]).length;$('snap-accounts').textContent=(data.accounts||[]).length;$('snap-subscriptions').textContent=(data.subscriptions||[]).length;$('snapshot-time').textContent='Generated '+dateText(data.generatedAt);const list=$('snapshot-list');list.replaceChildren();const groups=[['CONTENT',data.content||[],'title'],['ACCOUNTS',data.accounts||[],'email'],['SUBSCRIPTIONS',data.subscriptions||[],'user_email']];for(const [name,items,key] of groups){const heading=document.createElement('h3');heading.textContent=name+' · '+items.length;list.append(heading);items.slice(0,20).forEach(item=>{const row=makeRecord({payload:{title:item[key]||item.id,details:item.plan_name||item.category||item.status||''},updated_at:item.updated_at||item.created_at});list.append(row);});}}
+async function loadDashboard(){try{await requireAdmin(state.user);showApp();$('connection-status').textContent='Secure session active';await loadRecords();try{await loadSnapshot();}catch(e){$('snapshot-time').textContent='Live PLUM TV snapshot unavailable: '+(e.message||'Check administrator access.');}}catch(e){await supabase.auth.signOut();state.user=null;showLogin(e.message||'Could not load CloudZet.');}}
+$('login-form').addEventListener('submit',async e=>{e.preventDefault();const button=$('login-button');button.disabled=true;button.textContent='Verifying…';$('login-message').textContent='';try{const {data,error}=await supabase.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)throw error;state.user=data.user;await loadDashboard();$('password').value='';}catch(err){showLogin(err.message||'Sign-in failed.');}finally{button.disabled=false;button.textContent='Sign in securely';}});
+$('logout').addEventListener('click',async()=>{await supabase.auth.signOut();state.user=null;showLogin();});
+$('refresh').addEventListener('click',async()=>{if(!state.user)return;try{await loadRecords();await loadSnapshot();}catch(e){$('connection-status').textContent=e.message||'Refresh failed';}});
+$('refresh-snapshot').addEventListener('click',async()=>{try{await loadSnapshot();}catch(e){$('snapshot-time').textContent=e.message||'Snapshot refresh failed';}});
+document.querySelectorAll('.tab').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b===button));state.tab=button.dataset.tab;$('section-title').textContent=labels[state.tab];$('record-view').hidden=state.tab==='plum-snapshot';$('snapshot-view').hidden=state.tab!=='plum-snapshot';if(state.tab!=='plum-snapshot')renderRecords();}));
+$('record-form').addEventListener('submit',async e=>{e.preventDefault();const button=$('save-record');button.disabled=true;button.textContent='Saving…';try{const title=$('record-title').value.trim(),details=$('record-details').value.trim();if(!title)throw new Error('Enter a record title.');const event={eventId:crypto.randomUUID(),collection:state.tab,recordId:'web_'+crypto.randomUUID(),operation:'upsert',payload:{title,details}};const {data,error}=await supabase.functions.invoke('cloudzet-sync',{body:{action:'push',deviceId:'web_dashboard_'+crypto.randomUUID().replaceAll('-',''),events:[event]}});if(error)throw error;if(!data?.ok)throw new Error(data?.error||'Cloud save failed.');$('record-title').value='';$('record-details').value='';await loadRecords();}catch(err){$('connection-status').textContent=err.message||'Save failed';}finally{button.disabled=false;button.textContent='Save record';}});
+supabase.auth.onAuthStateChange(async(event,session)=>{if(event==='SIGNED_OUT'){state.user=null;showLogin();}else if(event==='SIGNED_IN'&&session?.user){state.user=session.user;await loadDashboard();}});
+(async()=>{const {data,error}=await supabase.auth.getSession();if(error){showLogin('Could not restore your secure session. Please sign in again.');return;}if(data.session?.user){state.user=data.session.user;await loadDashboard();}else showLogin();})();
+</script>
+</body></html>
