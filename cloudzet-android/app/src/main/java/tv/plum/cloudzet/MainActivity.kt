@@ -164,6 +164,8 @@ class MainActivity : Activity() {
         base("PLUMTV CLOUDZET", "PRIVATE OWNER WORKSPACE")
         text("Your PLUM TV cloud workspace", 25, Color.WHITE, true)
         text("Manage CloudZet records and securely check the live PLUM TV connection.", 14, Color.LTGRAY)
+        dashboardAction(root, "SYNC NOW") { syncNow() }
+        text("Tap SYNC NOW to connect your PLUM TV admin account or refresh your saved catalogue, accounts and subscriptions.", 12, Color.LTGRAY)
         val counts = db.counts()
         val pending = db.pendingSyncCount()
         val live = db.plumSnapshotCounts()
@@ -180,11 +182,10 @@ class MainActivity : Activity() {
             textIn(this, "Live snapshot: ${live[0]} content · ${live[1]} accounts · ${live[2]} subscriptions", 13, Color.WHITE, false)
             textIn(this, "Last refresh: ${db.snapshotRefreshedAt()}", 11, Color.LTGRAY, false)
             dashboardAction(this, if (connected) "RECONNECT PLUM TV ADMIN" else "CONNECT PLUM TV ADMIN") { connectSync() }
-            dashboardAction(this, "SYNC NOW") { syncNow() }
             dashboardAction(this, "VIEW LIVE PLUM TV DATA") { showPlumSnapshot() }
         }
         dashboardPanel("SYNC QUEUE") {
-            textIn(this, "$"+"{pending} PENDING CHANGE(S)", 19,
+            textIn(this, "$pending PENDING CHANGE(S)", 19,
                 if (pending > 0) 0xFFFFCC80.toInt() else 0xFF9EE7A5.toInt(), true)
             textIn(this, "CloudZet works offline and queues its own records for secure sync.", 12, Color.LTGRAY, false)
         }
