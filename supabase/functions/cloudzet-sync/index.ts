@@ -81,7 +81,7 @@ Deno.serve(async (req) => {
     if (!/^[A-Za-z0-9_-]{8,100}$/.test(deviceId) || !Array.isArray(events) || events.length > 100) {
       return json({ error: "Invalid device or event batch" }, 400);
     }
-    const rows = [];
+    const rows: Array<Record<string, unknown>> = [];
     for (const e of events) {
       if (!e || !/^[0-9a-f-]{36}$/i.test(String(e.eventId || "")) ||
           !["content","accounts","subscriptions","payment-references"].includes(e.collection) ||
@@ -98,11 +98,27 @@ Deno.serve(async (req) => {
       });
     }
     if (rows.length) {
-      const { error } = await admin.from("cloudzet_sync_events")
+      const { error: eventError } = await admin.from("cloudzet_sync_events")
         .upsert(rows, { onConflict: "event_id", ignoreDuplicates: true });
-      if (error) return json({ error: "Could not store sync batch" }, 500);
+      if (eventError) return json({ error: "Could not store sync batch" }, 500);
+
+      // Keep a queryable current-state projection for the web dashboard.
+      // The append-only event log remains the source for device-to-device sync.
+      const records = rows.map((e: any) => ({
+        owner_id: userId,
+        collection: e.collection,
+        record_id: e.record_id,
+        device_id: deviceId,
+        payload: e.operation === "delete" ? {} : e.payload,
+        is_deleted: e.operation === "delete",
+        last_event_id: e.event_id,
+        updated_at: new Date().toISOString(),
+      }));
+      const { error: recordError } = await admin.from("cloudzet_records")
+        .upsert(records, { onConflict: "owner_id,collection,record_id" });
+      if (recordError) return json({ error: "Events were received but the dashboard projection could not be updated" }, 500);
     }
-    return json({ ok: true, accepted: rows.map(x => x.event_id) });
+    return json({ ok: true, accepted: rows.map((x: any) => x.event_id) });
   }
 
   if (body?.action === "pull") {
