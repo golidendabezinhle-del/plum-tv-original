@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { viewerCredentials } from "./viewer-auth";
 
 export const signInViewer = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) => viewerCredentials.parse(data))
+  .validator((data: unknown) => viewerCredentials.parse(data))
   .handler(async ({ data }) => {
     const { authenticateViewer } = await import("./viewer-auth.server");
     return authenticateViewer(data);
