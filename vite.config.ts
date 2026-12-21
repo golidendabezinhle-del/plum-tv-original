@@ -6,10 +6,19 @@ const isRailwayBuild = Boolean(process.env["RAILWAY_PROJECT_ID"]);
 const isCloudflareBuild = process.env["CLOUDFLARE_BUILD"] === "1";
 
 export default defineConfig({
-  // Do not force-prebundle TanStack Start's SSR entry points. Start's public
-  // APIs are explicitly re-exported by @tanstack/react-start; forcing these
-  // packages through Vite's dependency optimizer can create a stale/partial
-  // SSR module facade during cold starts (createMiddleware is then undefined).
+  // Bundle the TanStack Start runtime into the SSR output. Leaving these
+  // interdependent entry points external lets Node/Vite's SSR module loader
+  // expose a partially initialized ESM facade during cold start; Start's
+  // CSRF middleware then sees createMiddleware as undefined.
+  ssr: {
+    noExternal: [
+      "@tanstack/react-start",
+      "@tanstack/react-start-client",
+      "@tanstack/react-start-server",
+      "@tanstack/start-client-core",
+      "@tanstack/start-server-core",
+    ],
+  },
   tanstackStart: {
     // Preserve the existing PLUM TV SSR entry.
     server: { entry: "server" },
