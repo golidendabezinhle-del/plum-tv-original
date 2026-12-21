@@ -6,20 +6,25 @@ const isRailwayBuild = Boolean(process.env["RAILWAY_PROJECT_ID"]);
 const isCloudflareBuild = process.env["CLOUDFLARE_BUILD"] === "1";
 
 export default defineConfig({
-  // Use TanStack Start's generated server entry. The former custom wrapper
-  // dynamically imported server-entry while the Nitro SSR module graph was
-  // initializing, which exposed a partially initialized middleware facade
-  // during cold starts (createMiddleware was undefined in CSRF setup).
-  ...(isRailwayBuild
-    ? { nitro: { preset: "node-server" } }
-    : isCloudflareBuild
-      ? {
-          nitro: {
+  // Nitro must bundle the mutually dependent TanStack runtime packages.
+  // Vite's ssr.noExternal does not control Nitro's production externals.
+  // Leaving Start's CSRF middleware packages external creates a partial
+  // ESM facade at cold start, where createMiddleware is undefined.
+  nitro: {
+    noExternals: [
+      "@tanstack/react-start",
+      "@tanstack/react-start-client",
+      "@tanstack/react-start-server",
+      "@tanstack/start-client-core",
+      "@tanstack/start-server-core",
+    ],
+    ...(isRailwayBuild
+      ? { preset: "node-server" }
+      : isCloudflareBuild
+        ? {
             preset: "cloudflare_module",
-            cloudflare: {
-              nodeCompat: true,
-            },
-          },
-        }
-      : {}),
+            cloudflare: { nodeCompat: true },
+          }
+        : {}),
+  },
 });
