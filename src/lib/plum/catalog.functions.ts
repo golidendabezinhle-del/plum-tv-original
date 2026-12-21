@@ -470,18 +470,15 @@ export type HomeData = {
 };
 
 export const getHome = createServerFn({ method: "GET" }).handler(async (): Promise<HomeData> => {
-  const sb = publicClient();
-  const [{ data: titles, error }, { data: channels }, externalMovies, cloudItems] = await Promise.all([
-    sb.from("titles").select("*").eq("is_published", true).order("created_at", { ascending: false }).limit(600),
-    sb.from("channels").select("*").eq("is_published", true).order("sort_order").order("created_at"),
+  // The home screen must keep working without the retired Supabase backend.
+  // Cloudzet is the online catalogue source; the Termux/SD-card import remains
+  // the local fallback, and built-in live channels remain available.
+  const [externalMovies, cloudItems] = await Promise.all([
     getAllTermuxMovies(),
     getPlumCloudItems(),
   ]);
-  if (error) {
-    console.error("getHome catalogue query failed; showing Termux movies and live-channel fallback", error);
-  }
   const cloudTitles = cloudItems.filter((item) => item.item_type !== "episode").map(plumCloudTitle);
-  const all = applyMetadataOverrides(mergeExternalMovies(error ? cloudTitles : (titles ?? []), [...externalMovies, ...cloudTitles]));
+  const all = applyMetadataOverrides(mergeExternalMovies([], [...externalMovies, ...cloudTitles]));
   const byViews = [...all].sort((a, b) => b.views - a.views);
   const take = (list: Title[]) => list.slice(0, 24);
   return {
@@ -494,8 +491,8 @@ export const getHome = createServerFn({ method: "GET" }).handler(async (): Promi
     drama: withoutPublicViewsList(take(all.filter((t) => t.category === "drama"))),
     sports: withoutPublicViewsList(take(all.filter((t) => t.category === "sports"))),
     shorts: withoutPublicViewsList(take(all.filter((t) => t.category === "shorts"))),
-    featuredSoaps: withoutPublicViewsList(all.filter((t) => /^(uzalo|generations(?: the legacy)?|skeem saam)\b/i.test(t.title.trim())).sort((a, b) => b.created_at.localeCompare(a.created_at))),
-    channels: mergeChannels(channels ?? []),
+    featuredSoaps: withoutPublicViewsList(all.filter((t) => /^(uzalo|generations(?: the legacy)?|skeem saam)\\b/i.test(t.title.trim())).sort((a, b) => b.created_at.localeCompare(a.created_at))),
+    channels: mergeChannels([]),
   };
 });
 
