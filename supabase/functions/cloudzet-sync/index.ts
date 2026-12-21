@@ -44,19 +44,27 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
 
   if (body?.action === "snapshot") {
-    const [usersResult, profilesResult, membershipsResult, plansResult, titlesResult] = await Promise.all([
-      admin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+    const [profilesResult, membershipsResult, plansResult, titlesResult, episodesResult] = await Promise.all([
       admin.from("plum_user_profiles").select("user_id,username,username_normalized").limit(1000),
       admin.from("plum_pay_memberships").select("id,user_id,plan_code,starts_at,expires_at,status,created_at").limit(1000),
       admin.from("plum_pay_plans").select("code,name,amount_cents,currency,duration_days,includes_downloads,includes_locked_catalogue").limit(100),
       admin.from("titles").select("id,title,category,release_year,is_published,updated_at").order("updated_at", { ascending: false }).limit(1000),
+      admin.from("episodes").select("id,title_id,season,episode_number,name,description,source_type,created_at").order("created_at", { ascending: false }).limit(2000),
     ]);
-    if (usersResult.error || profilesResult.error || membershipsResult.error || plansResult.error || titlesResult.error) {
+    if (profilesResult.error || membershipsResult.error || plansResult.error || titlesResult.error || episodesResult.error) {
       return json({ error: "Could not read the PLUM TV administrator snapshot" }, 500);
+    }
+    // Supabase Auth listUsers is paginated; collect every page rather than silently stopping at 1,000.
+    const users: any[] = [];
+    for (let page = 1; page <= 100; page++) {
+      const usersPage = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+      if (usersPage.error) return json({ error: "Could not read PLUM TV accounts" }, 500);
+      const batch = usersPage.data.users || [];
+      users.push(...batch);
+      if (batch.length < 1000) break;
     }
     const profiles = new Map<string, any>((profilesResult.data || []).map((p: any) => [p.user_id, p] as [string, any]));
     const plans = new Map<string, any>((plansResult.data || []).map((p: any) => [p.code, p] as [string, any]));
-    const users = usersResult.data.users || [];
     const accounts = users.map((u: any) => {
       const p: any = profiles.get(u.id) || {};
       return { id: u.id, email: u.email || "", username: p.username || "", created_at: u.created_at || "", last_sign_in_at: u.last_sign_in_at || "" };
@@ -72,7 +80,11 @@ Deno.serve(async (req) => {
       id: t.id, title: t.title, category: t.category, release_year: t.release_year,
       is_published: t.is_published, updated_at: t.updated_at
     }));
-    return json({ ok: true, generatedAt: new Date().toISOString(), content, accounts, subscriptions });
+    const episodes = (episodesResult.data || []).map((e: any) => ({
+      id: e.id, title_id: e.title_id, season: e.season, episode_number: e.episode_number,
+      name: e.name, description: e.description, source_type: e.source_type, created_at: e.created_at
+    }));
+    return json({ ok: true, generatedAt: new Date().toISOString(), content, episodes, accounts, subscriptions });
   }
 
   if (body?.action === "push") {
