@@ -6,7 +6,7 @@ import { sourcePart, storageConfig, storageRequest, transferOffset, uploadAddres
 
 export const startVideoImport = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => importUrlSchema.parse(data))
+  .validator((data: unknown) => importUrlSchema.parse(data))
   .handler(async ({ data, context }) => {
     const role = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' });
     if (role.error || !role.data) throw new Error('Only the administrator can import videos.');
@@ -27,7 +27,7 @@ export const startVideoImport = createServerFn({ method: 'POST' })
 
 export const copyVideoImportPart = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => transferSchema.parse(data))
+  .validator((data: unknown) => transferSchema.parse(data))
   .handler(async ({ data, context }) => {
     const role = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' });
     if (role.error || !role.data) throw new Error('Only the administrator can import videos.');
@@ -47,7 +47,7 @@ export const copyVideoImportPart = createServerFn({ method: 'POST' })
 
 export const cancelVideoImport = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => transferSchema.parse(data))
+  .validator((data: unknown) => transferSchema.parse(data))
   .handler(async ({ data, context }) => {
     const role = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' });
     if (role.error || !role.data) throw new Error('Only the administrator can cancel video imports.');
