@@ -54,7 +54,7 @@ async function cinemeta(path: string): Promise<CinemetaMeta | CinemetaMeta[] | n
 
 export const lookupTitleMetadata = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => {
+  .validator((data: unknown) => {
     if (!data || typeof data !== 'object' || !('url' in data)) throw new Error('A content link is required.');
     return { url: inputUrl((data as { url: unknown }).url) };
   })
