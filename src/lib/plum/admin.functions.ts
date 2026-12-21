@@ -17,7 +17,7 @@ export type ProbeResult = { type: SourceType; contentType: string | null; status
 /** Admin-only: check what a link actually serves so the player picks the right method. */
 export const probeVideoUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { url: string }) => ({ url: String(d.url ?? "").trim().slice(0, 8000) }))
+  .validator((d: { url: string }) => ({ url: String(d.url ?? "").trim().slice(0, 8000) }))
   .handler(async ({ data, context }): Promise<ProbeResult> => {
     const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
     if (!isAdmin) throw new Error("Only the administrator can check links.");
@@ -105,7 +105,7 @@ export const probeVideoUrl = createServerFn({ method: "POST" })
 
 export const saveStudioStream = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { url: string }) => ({ url: String(d.url ?? "").trim().slice(0, 2000) }))
+  .validator((d: { url: string }) => ({ url: String(d.url ?? "").trim().slice(0, 2000) }))
   .handler(async ({ data, context }) => {
     const { data: isAdmin, error: roleError } = await context.supabase.rpc("has_role", {
       _user_id: context.userId,
