@@ -1,8 +1,6 @@
 import { createStart, createMiddleware } from "@tanstack/react-start";
-import { getRequest } from "@tanstack/react-start/server";
 
 import { renderErrorPage } from "./lib/error-page";
-import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {
@@ -19,45 +17,45 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
   }
 });
 
-// Keep same-origin protections without depending on the unstable package
-// re-export for createCsrfMiddleware. Browser mutations from another origin
-// are rejected; non-browser integrations without Fetch Metadata remain usable.
-const csrfMiddleware = createMiddleware().server(async ({ next }) => {
-  const request = getRequest();
-  const method = request.method.toUpperCase();
+// Protect state-changing server functions against cross-site browser requests.
+// Read-only GET functions are unaffected; requests with an explicit foreign
+// Origin or Fetch Metadata cross-site marker are rejected.
+const serverFunctionOriginGuard = createMiddleware({ type: "function" }).server(
+  async ({ next }) => {
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const request = getRequest();
+    const method = request.method.toUpperCase();
+    if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
+      return next();
+    }
 
-  if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
-    return next();
-  }
-
-  const fetchSite = request.headers.get("sec-fetch-site");
-  if (fetchSite === "cross-site") {
-    return new Response("Forbidden", { status: 403 });
-  }
-
-  const expectedOrigin = new URL(request.url).origin;
-  const origin = request.headers.get("origin");
-  const referer = request.headers.get("referer");
-
-  if (origin && origin !== expectedOrigin) {
-    return new Response("Forbidden", { status: 403 });
-  }
-
-  if (!origin && referer) {
-    try {
-      if (new URL(referer).origin !== expectedOrigin) {
-        return new Response("Forbidden", { status: 403 });
-      }
-    } catch {
+    if (request.headers.get("sec-fetch-site") === "cross-site") {
       return new Response("Forbidden", { status: 403 });
     }
-  }
 
-  return next();
-});
+    const expectedOrigin = new URL(request.url).origin;
+    const origin = request.headers.get("origin");
+    const referer = request.headers.get("referer");
 
-// requestMiddleware runs on every request; functionMiddleware only on server functions.
+    if (origin && origin !== expectedOrigin) {
+      return new Response("Forbidden", { status: 403 });
+    }
+
+    if (!origin && referer) {
+      try {
+        if (new URL(referer).origin !== expectedOrigin) {
+          return new Response("Forbidden", { status: 403 });
+        }
+      } catch {
+        return new Response("Forbidden", { status: 403 });
+      }
+    }
+
+    return next();
+  },
+);
+
 export const startInstance = createStart(() => ({
-  functionMiddleware: [attachSupabaseAuth],
-  requestMiddleware: [errorMiddleware, csrfMiddleware],
+  functionMiddleware: [serverFunctionOriginGuard],
+  requestMiddleware: [errorMiddleware],
 }));
