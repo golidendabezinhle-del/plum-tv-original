@@ -500,7 +500,7 @@ export const getHome = createServerFn({ method: "GET" }).handler(async (): Promi
 });
 
 export const getBrowse = createServerFn({ method: "GET" })
-  .inputValidator((d: { category: string | null; african: boolean }) => d)
+  .validator((d: { category: string | null; african: boolean }) => d)
   .handler(async ({ data }): Promise<Title[]> => {
     let q = publicClient().from("titles").select("*").eq("is_published", true);
     if (data.category) q = q.eq("category", data.category);
@@ -521,7 +521,7 @@ export const getBrowse = createServerFn({ method: "GET" })
 export type TitleDetail = { title: Title; episodes: Episode[]; related: Title[] } | null;
 
 export const getTitle = createServerFn({ method: "GET" })
-  .inputValidator((d: { id: string }) => d)
+  .validator((d: { id: string }) => d)
   .handler(async ({ data }): Promise<TitleDetail> => {
     if (data.id.startsWith("plum-series-")) {
       const title = (await getAllTermuxMovies()).find((movie) => movie.id === data.id);
@@ -561,7 +561,7 @@ export const getTitle = createServerFn({ method: "GET" })
   });
 
 export const searchTitles = createServerFn({ method: "GET" })
-  .inputValidator((d: { q: string }) => ({ q: String(d.q ?? "").slice(0, 80) }))
+  .validator((d: { q: string }) => ({ q: String(d.q ?? "").slice(0, 80) }))
   .handler(async ({ data }): Promise<Title[]> => {
     const term = data.q.trim().replace(/[%_,()]/g, " ");
     if (!term) return [];
@@ -602,7 +602,7 @@ export const listChannels = createServerFn({ method: "GET" }).handler(async (): 
 export type ChannelDetail = { channel: Channel; items: ChannelItem[]; others: Channel[] } | null;
 
 export const getChannel = createServerFn({ method: "GET" })
-  .inputValidator((d: { slug: string }) => d)
+  .validator((d: { slug: string }) => d)
   .handler(async ({ data }): Promise<ChannelDetail> => {
     const slug = data.slug.toLowerCase();
 
