@@ -1,0 +1,1 @@
+export function UnimportedMovies(_props:any){return <section className="rounded-xl border border-border p-4"><h3 className="font-semibold">Unimported movies</h3><p className="mt-1 text-sm text-muted-foreground">The unimported catalogue will be restored after the catalogue migration.</p></section>}

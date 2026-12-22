@@ -1,0 +1,1 @@
+export function ExternalSourceImport(_props:any){return <section className="rounded-xl border border-border p-4"><h3 className="font-semibold">External source import</h3><p className="mt-1 text-sm text-muted-foreground">External source import will be connected to PLUM storage.</p></section>}

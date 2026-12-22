@@ -1,0 +1,1 @@
+export function BulkMediaImport(_props:any){return <section className="rounded-xl border border-border p-4"><h3 className="font-semibold">Bulk media import</h3><p className="mt-1 text-sm text-muted-foreground">Bulk media import will be connected to the independent PLUM media storage.</p></section>}
