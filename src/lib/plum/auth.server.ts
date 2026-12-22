@@ -118,10 +118,10 @@ export async function getPlumSession() {
   if (!raw || !/^[a-f0-9]{64}$/.test(raw)) return null;
   const sql = getDb();
   const rows = await sql`
-    select u["id"], u.email, u.display_name, u["email_verified_at"],
-      exists(select 1 from public.plum_user_roles r where r["user_id"] = u["id"] and r.role = 'admin') as is_admin
-    from public.plum_sessions s join public.plum_users u on u["id"] = s["user_id"]
-    where s.token_hash = ${digest(raw)} and s.revoked_at is null and s.expires_at > now() and u["disabled_at"] is null
+    select u.id, u.email, u.display_name, u.email_verified_at,
+      exists(select 1 from public.plum_user_roles r where r["user_id"] = u.id and r.role = 'admin') as is_admin
+    from public.plum_sessions s join public.plum_users u on u.id = s["user_id"]
+    where s.token_hash = ${digest(raw)} and s.revoked_at is null and s.expires_at > now() and u.disabled_at is null
     limit 1
   `;
   if (!rows[0]) { deleteCookie(SESSION_COOKIE, { path: "/", secure: true, sameSite: "lax" }); return null; }
@@ -187,10 +187,10 @@ export async function finishGooglePlumOAuth(input: { code: string; state: string
     insert into public.plum_users (email, display_name, email_verified_at)
     values (${email}, ${(profile.name ?? "").slice(0, 80)}, now())
     on conflict (email_normalized) do update set
-      email_verified_at = coalesce(public.plum_users["email_verified_at"], now()),
+      email_verified_at = coalesce(public.plum_users.email_verified_at, now()),
       display_name = case when public.plum_users.display_name = '' then excluded.display_name else public.plum_users.display_name end,
       updated_at = now()
-    where public.plum_users["disabled_at"] is null
+    where public.plum_users.disabled_at is null
     returning id
   `;
   if (!rows[0]) throw new Error("This PLUM TV account is disabled.");
