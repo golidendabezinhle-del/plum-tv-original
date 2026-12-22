@@ -3,7 +3,6 @@ import { Bookmark, Compass, Crown, Download, Menu, Radio, Search, Settings, Shie
 import { useEffect, useState } from "react";
 import { Logo } from "./Logo";
 import { cn } from "@/lib/utils";
-import { supabase } from "@/integrations/supabase/client";
 import { SubscriptionCard } from "./SubscriptionCard";
 import { Dialog, DialogContent, DialogTrigger, DialogTitle } from "@/components/ui/dialog";
 
@@ -33,31 +32,7 @@ export function SiteHeader() {
     return () => window.removeEventListener("scroll", on);
   }, []);
 
-  useEffect(() => {
-    let mounted = true;
-    const checkRole = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        if (mounted) setIsAdmin(false);
-        return;
-      }
-      const { data } = await supabase.rpc("has_role", {
-        _user_id: user.id,
-        _role: "admin",
-      });
-      if (mounted) setIsAdmin(!!data);
-    };
 
-    void checkRole();
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
-      window.setTimeout(() => { void checkRole(); }, 0);
-    });
-
-    return () => {
-      mounted = false;
-      subscription.unsubscribe();
-    };
-  }, []);
 
   const closeMenu = () => setOpen(false);
   const iconButton =
