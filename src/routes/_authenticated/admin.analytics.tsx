@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Eye, Film, LogIn, Radio, RefreshCw, UserPlus, Users, PlayCircle } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { getPlumAdminAnalytics } from "@/lib/plum/playback.functions";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/plum/Media";
 import { parseAudienceReport, type AudienceReport } from "@/lib/plum/audience-report";
@@ -23,9 +23,7 @@ function AudienceDashboard() {
   const { data, isLoading, error, refetch, isFetching } = useQuery<AudienceReport>({
     queryKey: ["admin", "audience-counts"],
     queryFn: async () => {
-      const result = await supabase.rpc("get_admin_analytics");
-      if (result.error) throw result.error;
-      return parseAudienceReport(result.data);
+      return parseAudienceReport(await getPlumAdminAnalytics());
     },
     refetchInterval: 30_000,
     retry: 1,

@@ -8,7 +8,7 @@ import { VideoPlayer } from "@/components/plum/VideoPlayer";
 import { onAirAt, upcoming } from "@/lib/plum/schedule";
 import { useBack } from "@/lib/plum/use-back";
 import { cn } from "@/lib/utils";
-import { supabase } from "@/integrations/supabase/client";
+import { currentPlumSession } from "@/lib/plum/auth.functions";
 import { beginPlaybackTracking } from "@/lib/plum/playback-tracking";
 
 const channelQuery = (slug: string) =>
@@ -52,21 +52,10 @@ function usePlumAdmin() {
   const [isAdmin, setIsAdmin] = useState(false);
   useEffect(() => {
     let active = true;
-    const checkRole = async (userId?: string) => {
-      const id = userId ?? (await supabase.auth.getUser()).data.user?.id;
-      if (!id) {
-        if (active) setIsAdmin(false);
-        return;
-      }
-      const { data, error } = await supabase.rpc("has_role", { _user_id: id, _role: "admin" });
-      if (active) setIsAdmin(!error && data === true);
-    };
-    void checkRole();
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => { void checkRole(session?.user.id); });
-    return () => {
-      active = false;
-      subscription.unsubscribe();
-    };
+    const checkRole = () => { void currentPlumSession().then((session) => { if (active) setIsAdmin(session?.["is_admin"] === true); }).catch(() => { if (active) setIsAdmin(false); }); };
+    checkRole();
+    window.addEventListener("plum-auth-changed", checkRole);
+    return () => { active = false; window.removeEventListener("plum-auth-changed", checkRole); };
   }, []);
   return isAdmin;
 }

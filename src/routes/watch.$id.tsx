@@ -5,7 +5,7 @@ import { getTitle } from "@/lib/plum/catalog.functions";
 import { VideoPlayer } from "@/components/plum/VideoPlayer";
 import { getProgress, getProgressEntry, saveProgress } from "@/lib/plum/progress";
 import { useBack } from "@/lib/plum/use-back";
-import { supabase } from "@/integrations/supabase/client";
+import { recordPlumView } from "@/lib/plum/playback.functions";
 import { beginPlaybackTracking } from "@/lib/plum/playback-tracking";
 
 const titleQuery = (id: string) => queryOptions({ queryKey: ["title", id], queryFn: () => getTitle({ data: { id } }) });
@@ -76,8 +76,7 @@ function Watch() {
     playbackStop.current?.();
     playbackStop.current = beginPlaybackTracking("title", id);
     if (!id.startsWith("termux-") && !id.startsWith("plum-series-") && !id.startsWith("plum-import-")) {
-      void supabase.rpc("record_view", { _title_id: id }).then(({ error }) => {
-        if (error) { console.warn("PLUM TV play count unavailable:", error.message); return; }
+      void recordPlumView({ data: { titleId: id } }).then(() => {
         for (const key of [["title", id], ["home"], ["browse"], ["search"], ["admin", "titles"], ["admin", "audience-counts"]]) {
           void queryClient.invalidateQueries({ queryKey: key });
         }
