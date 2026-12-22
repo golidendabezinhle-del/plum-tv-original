@@ -1,0 +1,1 @@
+let last:unknown=null; export function captureLastError(error:unknown){last=error} export function consumeLastCapturedError(){const current=last;last=null;return current instanceof Error?current:null}
