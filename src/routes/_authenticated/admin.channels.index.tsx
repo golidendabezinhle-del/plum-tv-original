@@ -61,7 +61,7 @@ function ChannelsAdmin() {
         {!isLoading && !data?.length && <div className="rounded-lg border border-dashed border-border py-16 text-center text-muted-foreground">No channels yet.</div>}
         <ul className="divide-y divide-border rounded-lg border border-border">
           {data?.map((c) => {
-            const count = (c.channel_items as unknown as { count: number }[])[0]?.count ?? 0;
+            const count = c.item_count ?? 0;
             return (
               <li key={c.id} className="flex flex-wrap items-center gap-3 p-3">
                 <div className="flex h-12 w-20 items-center justify-center overflow-hidden rounded bg-charcoal">

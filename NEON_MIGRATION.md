@@ -1,26 +1,34 @@
 # PLUM TV — Neon migration
 
-The migration branch is deliberately isolated from `main`.
+The migration branch is isolated from `main`. The live PLUM TV deployment has not been switched.
 
-## Database connection
-- Set `DATABASE_URL` to the Neon pooled PostgreSQL connection string in the server runtime.
-- Set `PLUM_APP_URL` to `https://plum.aclclouds.online`.
-- Set `RESEND_API_KEY` and `PLUM_EMAIL_FROM` for email verification and password reset.
-- Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` for Google sign-in.
-- Set `PAYSTACK_SECRET_KEY` only after the Paystack merchant account is activated for ZAR.
-- Keep the URL server-side only. Never use a `VITE_` prefix or expose it to the browser.
-- The server connection is created lazily by `src/lib/db.server.ts`.
+## Implemented in this branch
+- Server-only Neon PostgreSQL connection through `DATABASE_URL`.
+- PLUM-owned email/password accounts, email verification, password reset and Google OAuth.
+- Optional phone-number sign-in using the same PLUM session system.
+- Admin access only for the designated email after verified authentication.
+- Neon-backed catalogue, episodes, channels, admin catalogue/channel management, My List, watch progress, playback analytics and private support messages.
+- R10 / R20 Paystack initialization and server-side transaction verification. Access activates only after Paystack reports a matching successful transaction.
+- A migration runner that applies PLUM SQL migrations 0002 and later, and deliberately skips the legacy Supabase-only migration 0000.
 
-## Identity foundation
-Apply `drizzle/migrations/0002_neon_identity.sql` to a new Neon database. It creates independent PLUM TV users, roles, sessions, email-verification tokens, and password-reset tokens. Session tokens are stored as hashes. The schema intentionally does not auto-promote the first registrant to administrator.
+## Required server environment
+- `DATABASE_URL`: Neon pooled PostgreSQL connection string.
+- `PLUM_APP_URL`: `https://plum.aclclouds.online`.
+- `RESEND_API_KEY` and `PLUM_EMAIL_FROM`: email verification and password reset.
+- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`: Google sign-in.
+- `PAYSTACK_SECRET_KEY`: only after the Paystack merchant account is activated for ZAR.
 
-## Remaining cutover work
-This is a staged migration, not a completed backend cutover. The existing application still imports Supabase and Lovable authentication in its routes and server functions. Before deployment:
-1. Port catalogue, episodes, channels, channel items, subscriptions, payments, viewing history, support inbox, and analytics tables and their query functions.
-2. Implement and test PLUM-owned sign-up, verified email login, session rotation/revocation, password reset, Google OAuth callback, and admin role checks.
-3. Replace all Supabase storage calls with the selected media-storage provider; Neon stores metadata and URLs, not video files.
-4. Remove Supabase/Lovable packages and environment variables only after every application call site has been migrated.
-5. Import and reconcile existing records without deleting the legacy source; verify counts and representative records.
-6. Run lint, tests, production build, and authentication/authorization checks before any deployment.
+Never put these values in source control or expose them with a `VITE_` prefix.
 
-Never put database credentials, OAuth secrets, Paystack secrets, or service credentials in source control.
+## Database setup
+Run `npm run db:migrate` with `DATABASE_URL` set. The runner creates `plum_schema_migrations`, applies numbered PLUM migrations once, and records each successful migration.
+
+## Remaining before production cutover
+1. Connect the Neon project and apply the migrations.
+2. Export the legacy catalogue, episodes, channels, account/subscription records and support data; import and reconcile them without deleting the source.
+3. Configure email, Google OAuth and Paystack credentials and verify their callbacks.
+4. Choose a proper object-storage provider for video and poster files. Neon stores records and URLs, not large media files. Direct external video URLs can be stored; direct file upload remains disabled until storage is connected.
+5. Test login, admin access, catalogue CRUD, channels, subscriptions, playback, support inbox and mobile APK.
+6. Run the production build and deploy only after the checks pass.
+
+The legacy Supabase project and its data remain untouched. No live deployment or database cutover has been performed.

@@ -1,5 +1,4 @@
-// @lovable.dev/vite-tanstack-config supplies the TanStack Start, React,
-// Tailwind, Nitro, and path-alias plugins used by PLUM TV.
+// Shared Vite configuration for the PLUM TV TanStack Start application.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 const isRailwayBuild = Boolean(process.env["RAILWAY_PROJECT_ID"]);
