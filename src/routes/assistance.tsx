@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { ArrowLeft, CheckCircle2, LockKeyhole, Send, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { sendPlumSupportMessage } from "@/lib/plum/support.functions";
+import { VIEWER_HELP_URL } from "@/lib/plum/viewer-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
