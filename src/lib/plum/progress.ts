@@ -1,5 +1,8 @@
 // Continue Watching is stored on the device only (no viewer accounts).
+import { savePlumWatchProgress } from "@/lib/plum/watch-history.functions";
+
 const KEY = "plumtv.progress.v1";
+const lastSync = new Map<string, number>();
 
 export type ProgressEntry = {
   titleId: string;
@@ -42,6 +45,13 @@ export function saveProgress(entry: Omit<ProgressEntry, "updatedAt">) {
     all[entry.titleId] = { ...entry, updatedAt: Date.now() };
   }
   writeAll(all);
+  if (typeof window !== "undefined" && /^[0-9a-f-]{36}$/i.test(entry.titleId)) {
+    const last = lastSync.get(entry.titleId) ?? 0;
+    if (Date.now() - last > 15000) {
+      lastSync.set(entry.titleId, Date.now());
+      void savePlumWatchProgress({ data: { titleId: entry.titleId, episodeId: entry.episodeId && /^[0-9a-f-]{36}$/i.test(entry.episodeId) ? entry.episodeId : null, position: Math.floor(entry.position), duration: Math.floor(entry.duration) } }).catch(() => {});
+    }
+  }
 }
 
 export function getProgress(titleId: string, episodeId?: string | undefined): number {
