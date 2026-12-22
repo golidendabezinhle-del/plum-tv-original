@@ -2,12 +2,11 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { ArrowLeft, CheckCircle2, LockKeyhole, Send, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { sendPlumSupportMessage } from "@/lib/plum/support.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PageShell } from "@/components/plum/PageShell";
-import { VIEWER_HELP_URL } from "@/lib/plum/viewer-auth";
 
 export const Route = createFileRoute("/assistance")({
   head: () => ({ meta: [
@@ -36,12 +35,7 @@ function AssistancePage() {
     setSending(true);
     setSendError("");
     try {
-      const { error } = await supabase.from("support_messages").insert({
-        sender_name: name.trim(),
-        sender_contact: contact.trim() || null,
-        message: message.trim(),
-      });
-      if (error) throw error;
+      await sendPlumSupportMessage({ data: { senderName: name.trim(), senderContact: contact.trim(), message: message.trim() } });
       setSent(true);
       setName("");
       setContact("");
