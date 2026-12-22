@@ -1,5 +1,5 @@
 {
-  "name": "tanstack_start_ts",
+  "name": "plum-tv",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -13,7 +13,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "start": "node .output/server/index.mjs",
-    "build:cloudflare": "CLOUDFLARE_BUILD=1 npm run build"
+    "build:cloudflare": "CLOUDFLARE_BUILD=1 npm run build",
+    "db:migrate": "node scripts/migrate-neon.mjs"
   },
   "overrides": {
     "rolldown": "1.2.4",

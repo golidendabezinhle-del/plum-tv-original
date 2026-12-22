@@ -4,6 +4,10 @@ The migration branch is deliberately isolated from `main`.
 
 ## Database connection
 - Set `DATABASE_URL` to the Neon pooled PostgreSQL connection string in the server runtime.
+- Set `PLUM_APP_URL` to `https://plum.aclclouds.online`.
+- Set `RESEND_API_KEY` and `PLUM_EMAIL_FROM` for email verification and password reset.
+- Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` for Google sign-in.
+- Set `PAYSTACK_SECRET_KEY` only after the Paystack merchant account is activated for ZAR.
 - Keep the URL server-side only. Never use a `VITE_` prefix or expose it to the browser.
 - The server connection is created lazily by `src/lib/db.server.ts`.
 
