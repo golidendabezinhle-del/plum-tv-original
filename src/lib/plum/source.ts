@@ -113,7 +113,7 @@ export function resolvePrumSportPlaybackUrl(dynamicUrl: string, databaseUrl: str
       /^(?:[a-z0-9-]+\.trycloudflare\.com|[a-z0-9-]+\.app\.lhr\.life)$/i.test(saved.hostname) &&
       saved.pathname === "/plum-screen/live.m3u8"
     ) {
-      return "https://plum-rtmp-hls-ingest-production.up.railway.app/hls/live/plumtv/index.m3u8";
+      return "https://plum-rtmp-hls-ingest-production.up.railway.app/hls/live/siya-studios/index.m3u8";
     }
     return saved.href;
   } catch {
