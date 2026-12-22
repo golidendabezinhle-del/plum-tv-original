@@ -182,7 +182,7 @@ export async function getAllTermuxMovies():Promise<Title[]>{
  const fallback=STATIC_IMPORTED_MOVIES;
  if(!TERMUX_MOVIE_SERVER_URL)return fallback;
  try{
-  const response=await fetch(`${TERMUX_MOVIE_SERVER_URL.replace(/\\/+$/,"")}/api/movies`,{headers:{Accept:"application/json"},signal:AbortSignal.timeout(7000),cache:"no-store"});
+  const response=await fetch(`${TERMUX_MOVIE_SERVER_URL.replace(/\/+$/,"")}/api/movies`,{headers:{Accept:"application/json"},signal:AbortSignal.timeout(7000),cache:"no-store"});
   if(!response.ok)return fallback;
   const payload=await response.json() as {movies?:Array<{id?:string;title?:string;year?:number;description?:string;genres?:string[];poster?:string;video?:string;category?:string}>};
   const expired=new Set(["the odyssey","the vanished","faces of death","bone cold","coffin 2","fatal affair","jeepers creepers reborn","ma","trick","the town that dreaded sundown","dasher","detective conan: one-eyed flashback","kingdom","labor day","fifty shades of grey","fifty shades darker"]);
