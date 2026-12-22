@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requirePlumAdmin } from "@/integrations/plum/auth-middleware";
+import { getDb } from "@/lib/db.server";
 import { classifySource, sniffMediaSignature, typeFromContentType, type SourceType } from "./source";
 import { getAllTermuxMovies } from "./catalog.functions";
 
@@ -16,11 +17,9 @@ export type ProbeResult = { type: SourceType; contentType: string | null; status
 
 /** Admin-only: check what a link actually serves so the player picks the right method. */
 export const probeVideoUrl = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requirePlumAdmin])
   .inputValidator((d: { url: string }) => ({ url: String(d.url ?? "").trim().slice(0, 8000) }))
-  .handler(async ({ data, context }): Promise<ProbeResult> => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
-    if (!isAdmin) throw new Error("Only the administrator can check links.");
+  .handler(async ({ data }): Promise<ProbeResult> => {
 
     let u: URL;
     try {
@@ -102,124 +101,20 @@ export const probeVideoUrl = createServerFn({ method: "POST" })
     }
   });
 
-
-export const saveStudioStream = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { url: string }) => ({ url: String(d.url ?? "").trim().slice(0, 2000) }))
-  .handler(async ({ data, context }) => {
-    const { data: isAdmin, error: roleError } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "admin",
-    });
-    if (roleError || !isAdmin) throw new Error("Administrator permission is required to publish prumSport Exclusive.");
-
-    let parsed: URL;
-    try {
-      parsed = new URL(data.url);
-    } catch {
-      throw new Error("Enter a valid HLS playlist address.");
-    }
-    if (!/^https?:$/.test(parsed.protocol) || !parsed.pathname.toLowerCase().endsWith(".m3u8") || isPrivateHost(parsed.hostname)) {
-      throw new Error("Use a public HTTP(S) HLS playlist address ending in .m3u8.");
-    }
-
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
-    try {
-      let response = await fetch(parsed.href, { method: "HEAD", redirect: "follow", signal: controller.signal });
-      if (!response.ok || !response.headers.get("content-type")) {
-        response = await fetch(parsed.href, { method: "GET", headers: { Range: "bytes=0-1023" }, redirect: "follow", signal: controller.signal });
-        await response.body?.cancel().catch(() => {});
-      }
-      const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
-      if (!response.ok && response.status !== 206) {
-        throw new Error(`The playlist returned HTTP ${response.status}. Check that your broadcaster is running and the address is current.`);
-      }
-      if (!contentType.includes("mpegurl") && !parsed.pathname.toLowerCase().endsWith(".m3u8")) {
-        throw new Error("The address did not return an HLS playlist.");
-      }
-    } catch (error) {
-      if (error instanceof Error && error.message.includes("HTTP ")) throw error;
-      throw new Error("PLUM could not reach that playlist. The broadcaster may be stopped or its temporary tunnel address may have expired.");
-    } finally {
-      clearTimeout(timeout);
-    }
-
-    const { data: channel, error: channelError } = await context.supabase
-      .from("channels")
-      .upsert({
-        name: "prumSport Exclusive",
-        slug: "prumsport-exclusive",
-        description: "Exclusive live sports broadcast powered by PLUM TV.",
-        is_realtime: true,
-        is_published: true,
-        sort_order: 8,
-      }, { onConflict: "slug" })
-      .select("id")
-      .single();
-    if (channelError || !channel) throw new Error(channelError?.message || "Could not create the PLUM TV Live channel.");
-
-    const { data: existing, error: existingError } = await context.supabase
-      .from("channel_items")
-      .select("id")
-      .eq("channel_id", channel.id)
-      .order("position")
-      .limit(1)
-      .maybeSingle();
-    if (existingError) throw new Error(existingError.message);
-
-    if (existing?.id) {
-      const { error } = await context.supabase
-        .from("channel_items")
-        .update({ title: "prumSport Exclusive", video_url: parsed.href, source_type: "hls", position: 0 })
-        .eq("id", existing.id);
-      if (error) throw new Error(error.message);
-    } else {
-      const { error } = await context.supabase
-        .from("channel_items")
-        .insert({ channel_id: channel.id, title: "prumSport Exclusive", video_url: parsed.href, source_type: "hls", position: 0 });
-      if (error) throw new Error(error.message);
-    }
-
-    return { channelId: channel.id, url: parsed.href };
-  });
-
-
-export const stopStudioStream = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { data: isAdmin, error: roleError } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "admin",
-    });
-    if (roleError || !isAdmin) throw new Error("Administrator permission is required to take prumSport Exclusive off air.");
-    const { data: channel, error: channelError } = await context.supabase
-      .from("channels")
-      .select("id")
-      .eq("slug", "prumsport-exclusive")
-      .maybeSingle();
-    if (channelError) throw new Error(channelError.message);
-    if (!channel) return { ok: true };
-    const { error } = await context.supabase.from("channel_items").delete().eq("channel_id", channel.id);
-    if (error) throw new Error(error.message);
-    return { ok: true };
-  });
-
-
-/** Admin-only list of movies from the connected Termux catalogue that are not in Supabase yet. */
-export const listTermuxUnimportedMovies = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { data: isAdmin, error: roleError } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId, _role: "admin",
-    });
-    if (roleError || !isAdmin) throw new Error("Only the administrator can view Termux imports.");
-    const [{ data: existing, error }, external] = await Promise.all([
-      context.supabase.from("titles").select("title"),
-      getAllTermuxMovies(),
-    ]);
-    if (error) throw new Error("Could not check existing PLUM titles.");
-    const known = new Set((existing ?? []).map((row) => row.title.trim().toLowerCase()));
-    return external.filter((movie) => movie.category === "movie" && movie.video_url &&
-      !known.has(movie.title.trim().toLowerCase()));
-  });
+export const saveStudioStream=createServerFn({method:"POST"}).middleware([requirePlumAdmin]).inputValidator((d:{url:string})=>({url:String(d.url??"").trim().slice(0,2000)})).handler(async({data})=>{
+ let parsed:URL;try{parsed=new URL(data.url)}catch{throw new Error("Enter a valid HLS playlist address.")}
+ if(!/^https?:$/.test(parsed.protocol)||!parsed.pathname.toLowerCase().endsWith(".m3u8")||isPrivateHost(parsed.hostname))throw new Error("Use a public HTTP(S) HLS playlist address ending in .m3u8.");
+ const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),8000);
+ try{let response=await fetch(parsed.href,{method:"HEAD",redirect:"follow",signal:controller.signal});if(!response.ok||!response.headers.get("content-type")){response=await fetch(parsed.href,{method:"GET",headers:{Range:"bytes=0-1023"},redirect:"follow",signal:controller.signal});await response.body?.cancel().catch(()=>{})}const contentType=response.headers.get("content-type")?.toLowerCase()??"";if(!response.ok&&response.status!==206)throw new Error(`The playlist returned HTTP ${response.status}. Check the broadcaster is running.`);if(!contentType.includes("mpegurl")&&!parsed.pathname.toLowerCase().endsWith(".m3u8"))throw new Error("The address did not return an HLS playlist.");}catch(error){if(error instanceof Error&&error.message.includes("HTTP "))throw error;throw new Error("PLUM could not reach that playlist. The broadcaster may be stopped or its temporary tunnel expired.")}finally{clearTimeout(timeout)}
+ const sql=getDb();const rows=await sql`insert into public.plum_channels (name,slug,description,is_realtime,is_published,sort_order) values ('prumSport Exclusive','prumsport-exclusive','Exclusive live sports broadcast powered by PLUM TV.',true,true,8) on conflict(slug) do update set name=excluded.name,description=excluded.description,is_realtime=true,is_published=true,sort_order=8 returning id`;
+ const channelId=rows[0]?.id as string|undefined;if(!channelId)throw new Error("Could not create the PLUM TV live channel.");
+ await sql`delete from public.plum_channel_items where channel_id=${channelId}::uuid`;
+ await sql`insert into public.plum_channel_items (channel_id,title,video_url,source_type,position) values (${channelId}::uuid,'prumSport Exclusive',${parsed.href},'hls',0)`;
+ return {channelId,url:parsed.href};
+});
+export const stopStudioStream=createServerFn({method:"POST"}).middleware([requirePlumAdmin]).handler(async()=>{
+ const sql=getDb();const rows=await sql`select id from public.plum_channels where slug='prumsport-exclusive' limit 1`;if(!rows[0])return {ok:true};await sql`delete from public.plum_channel_items where channel_id=${rows[0]["id"]}::uuid`;return {ok:true};
+});
+export const listTermuxUnimportedMovies=createServerFn({method:"GET"}).middleware([requirePlumAdmin]).handler(async()=>{
+ const [existing,external]=await Promise.all([getDb()`select title from public.plum_titles`,getAllTermuxMovies()]);const known=new Set(existing.map(row=>String(row["title"]??"").trim().toLowerCase()));return external.filter(movie=>movie.category==="movie"&&movie.video_url&&!known.has(movie.title.trim().toLowerCase()));
+});
