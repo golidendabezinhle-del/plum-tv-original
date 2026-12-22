@@ -174,15 +174,6 @@ function mergeChannels(dbChannels: Channel[]): Channel[] {
   });
 }
 
-function mergeChannels(dbChannels:Channel[]):Channel[]{
- const ordered=[...dbChannels].sort((a,b)=>a.sort_order-b.sort_order||a.created_at.localeCompare(b.created_at));
- const seen=new Set<string>();
- const unique=ordered.filter(channel=>{const slug=channel.slug.trim().toLowerCase();if(!slug||!isValidChannelSlug(slug)||seen.has(slug))return false;seen.add(slug);return true});
- const existing=new Set(unique.map(c=>c.slug.toLowerCase()));
- const fallback=BUILTIN_CHANNELS.filter(b=>!existing.has(b.channel.slug.toLowerCase())).map(b=>b.channel);
- const rank=new Map(["amc-thrillers","sportsgrid-live","red-bull-tv","bein-sports-xtra"].map((slug,index)=>[slug,index]));
- return [...unique,...fallback].sort((a,b)=>(rank.get(a.slug.toLowerCase())??999)-(rank.get(b.slug.toLowerCase())??999)||a.sort_order-b.sort_order||a.created_at.localeCompare(b.created_at));
-}
 function withoutPublicViews<T extends {views:number}>(title:T):T{return {...title,views:0}}
 function withoutPublicViewsList<T extends {views:number}>(items:T[]):T[]{return items.map(withoutPublicViews)}
 export async function getAllTermuxMovies():Promise<Title[]>{return []}
