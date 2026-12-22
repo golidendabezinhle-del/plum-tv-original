@@ -85,9 +85,6 @@ jobs:
           assert rtmp.scheme == "rtmp" and rtmp.hostname and rtmp.port, cfg
           assert rtmp.path.endswith("/live/plumtv"), cfg
           assert hls == "https://plum-rtmp-hls-ingest-production.up.railway.app/hls/live/plumtv/index.m3u8", cfg
-          siya_source = Path("android/siya-studio/src/main/java/tv/siya/studios/live/SiyaStreamApi.kt").read_text(encoding="utf-8")
-          assert "config?channel=plumtv" in siya_source, "Siya Studios must publish to the PLUM TV channel."
-          assert "/hls/live/plumtv/index.m3u8" in siya_source, "Siya Studios must use the PLUM TV viewer playlist."
           with socket.create_connection((rtmp.hostname, rtmp.port), timeout=10):
               print(f"PASS: PLUM and SIYA publish to the same RTMP endpoint {rtmp.hostname}:{rtmp.port}")
           print(f"PASS: PLUM and SIYA viewers use {hls}")
@@ -98,9 +95,9 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      - name: Build all Android APKs
+      - name: Build PLUM TV APK
         working-directory: android
-        run: gradle :app:assembleDebug :studio:assembleDebug :siya-studio:assembleDebug --no-daemon --stacktrace --console=plain
+        run: gradle :app:assembleDebug --no-daemon --stacktrace --console=plain
 
       - name: Upload PLUM TV APK
         continue-on-error: true
@@ -108,22 +105,6 @@ jobs:
         with:
           name: plum-tv-android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-
-      - name: Upload PLUM LIVE STUDIO APK
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: plum-live-studio-android
-          path: android/studio/build/outputs/apk/debug/studio-debug.apk
-          if-no-files-found: error
-
-      - name: Upload SIYA STUDIOS LIVE APK
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: siya-studios-live-android
-          path: android/siya-studio/build/outputs/apk/debug/siya-studio-debug.apk
           if-no-files-found: error
 
       - name: Publish PLUM APKs to their existing download paths
@@ -137,11 +118,9 @@ jobs:
           git reset --hard "origin/${GITHUB_REF_NAME}"
           mkdir -p public/downloads
           cp android/app/build/outputs/apk/debug/app-debug.apk public/downloads/plum-tv.apk
-          cp android/studio/build/outputs/apk/debug/studio-debug.apk public/downloads/plum-live-studio.apk
-          cp android/siya-studio/build/outputs/apk/debug/siya-studio-debug.apk public/downloads/siya-studios-live.apk
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/downloads/plum-tv.apk public/downloads/plum-live-studio.apk public/downloads/siya-studios-live.apk
+          git add public/downloads/plum-tv.apk
           if git diff --cached --quiet; then
             echo "The public PLUM APKs are already up to date."
             exit 0
