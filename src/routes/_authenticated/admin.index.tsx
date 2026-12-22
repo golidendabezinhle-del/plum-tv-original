@@ -4,7 +4,7 @@ import { Pencil, Plus, Search, Star, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { listAdminTitles, updateAdminTitle, deleteAdminTitle } from "@/lib/plum/admin-catalog.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -62,9 +62,7 @@ function ContentList() {
   const { data, isLoading, error } = useQuery({
     queryKey: adminTitlesKey,
     queryFn: async () => {
-      const { data, error } = await supabase.from("titles").select("*").order("created_at", { ascending: false });
-      if (error) throw error;
-      return data;
+      return listAdminTitles();
     },
   });
   const [q, setQ] = useState("");
@@ -94,8 +92,7 @@ function ContentList() {
 
   const update = useMutation({
     mutationFn: async ({ id, patch }: { id: string; patch: Partial<Title> }) => {
-      const { error } = await supabase.from("titles").update(patch).eq("id", id);
-      if (error) throw error;
+      await updateAdminTitle({ data: { id, patch } });
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: adminTitlesKey });
@@ -105,10 +102,7 @@ function ContentList() {
   });
   const repairMetadata = useMutation({
     mutationFn: async () => {
-      const { data: rows, error } = await supabase
-        .from("titles")
-        .select("id,title,category,description,release_year,genres,poster_url,backdrop_url");
-      if (error) throw error;
+      const rows = await listAdminTitles();
       let updated = 0;
       let lookedUp = 0;
       let unmatched = 0;
@@ -148,8 +142,7 @@ function ContentList() {
           if (outcome.needsLookup) lookedUp += 1;
           if (outcome.needsLookup && !outcome.matched && Object.keys(outcome.patch).length === 0) unmatched += 1;
           if (Object.keys(outcome.patch).length === 0) continue;
-          const { error: updateError } = await supabase.from("titles").update(outcome.patch).eq("id", outcome.id);
-          if (updateError) throw updateError;
+          await updateAdminTitle({ data: { id: outcome.id, patch: outcome.patch } });
           updated += 1;
         }
       }
@@ -172,8 +165,7 @@ function ContentList() {
 
   const remove = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("titles").delete().eq("id", id);
-      if (error) throw error;
+      await deleteAdminTitle({ data: { id } });
     },
     onSuccess: () => {
       toast.success("Deleted");
