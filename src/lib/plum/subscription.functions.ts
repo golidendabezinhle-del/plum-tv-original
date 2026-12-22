@@ -2,7 +2,7 @@ import {createServerFn} from "@tanstack/react-start";
 import {z} from "zod";
 import {getDb} from "@/lib/db.server";
 import {getPlumSession} from "./auth.server";
-import {requirePlumAuth} from "@/integrations/plum/auth-middleware";
+import {requirePlumAuth} from "@/integrations/plum/auth-middleware";import {getAllTermuxMovies} from "./catalog.functions";
 
 const plans={R10_14D:{amount:1000,days:14,label:"14 days"},R20_30D:{amount:2000,days:30,label:"30 days"}} as const;
 function paystackSecret(){const key=process.env["PAYSTACK_SECRET_KEY"];if(!key)throw new Error("PLUM payments are not activated yet. Payment processing is not configured.");return key}
@@ -23,6 +23,12 @@ export const verifyPlumPayment=createServerFn({method:"POST"}).middleware([requi
  const valid=response.ok&&payload.status===true&&payload.data?.status==="success"&&payload.data.amount===Number(payment["amount_cents"])&&payload.data.currency===payment["currency"]&&payload.data.reference===data.reference;if(!valid)throw new Error(payload.message??"Paystack has not confirmed this payment. Your subscription remains inactive.");
  const sql=getDb();await sql.begin(async tx=>{await tx`update public.plum_subscriptions set status='expired' where user_id=${userId}::uuid and status='active'`;await tx`update public.plum_payments set status='verified',verified_at=now(),provider_response=${JSON.stringify(payload)}::jsonb where id=${payment["id"]}::uuid`;await tx`update public.plum_subscriptions set status='active',starts_at=now(),ends_at=now()+${plan.days}*interval '1 day',payment_reference=${data.reference} where id=${payment["subscription_id"]}::uuid`;});return {verified:true,endsInDays:plan.days};
 });
-export const canAccessPlumTitle=createServerFn({method:"GET"}).inputValidator((v:unknown)=>z.object({titleId:z.string().uuid()}).parse(v)).handler(async({data})=>{
- const rows=await getDb()`select release_year from public.plum_titles where id=${data.titleId}::uuid and is_published=true limit 1`;if(!rows[0])return false;if(Number(rows[0]["release_year"]??0)<2025)return true;const session=await getPlumSession();if(!session)return false;const active=await getDb()`select id from public.plum_subscriptions where user_id=${session["id"]}::uuid and status='active' and ends_at>now() limit 1`;return Boolean(active[0]);
+export const canAccessPlumTitle=createServerFn({method:"GET"}).inputValidator((v:unknown)=>z.object({titleId:z.string().min(1).max(200)}).parse(v)).handler(async({data})=>{
+ let releaseYear=0;
+ if(/^[0-9a-f-]{36}$/i.test(data.titleId)){const rows=await getDb()`select release_year from public.plum_titles where id=${data.titleId}::uuid and is_published=true limit 1`;if(!rows[0])return false;releaseYear=Number(rows[0]["release_year"]??0);}
+ else if(data.titleId.startsWith("termux-")){const item=(await getAllTermuxMovies()).find(t=>t.id===data.titleId);if(!item)return false;releaseYear=item.release_year??0;}
+ else return false;
+ if(releaseYear<2025)return true;
+ const session=await getPlumSession();if(!session)return false;
+ const active=await getDb()`select id from public.plum_subscriptions where user_id=${session["id"]}::uuid and status='active' and ends_at>now() limit 1`;return Boolean(active[0]);
 });
