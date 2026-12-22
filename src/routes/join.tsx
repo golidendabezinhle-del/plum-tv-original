@@ -1,15 +1,13 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowLeft, CheckCircle2, Facebook, Mail, Phone, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Mail, ShieldCheck, Sparkles } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { registerPlum, loginPlum, currentPlumSession, startGooglePlum } from "@/lib/plum/auth.functions";
 import { Logo } from "@/components/plum/Logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { lovable } from "@/integrations/lovable";
 import { GoogleSignInButton } from "@/components/plum/GoogleSignInButton";
-import { ViewerPhoneAccess } from "@/components/plum/ViewerPhoneAccess";
 
 export const Route = createFileRoute("/join")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -32,45 +30,26 @@ function JoinPage() {
   const { ref } = Route.useSearch();
   const navigate = useNavigate();
   const [mode, setMode] = useState<"signup" | "signin">("signup");
-  const [method, setMethod] = useState<"email" | "phone">("phone");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
-    const restore = async () => {
-      const { data } = await supabase.auth.getUser();
-      if (active && data.user) void navigate({ to: "/", replace: true });
-    };
-    void restore();
-    const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN" && session) window.setTimeout(() => { if (active) void restore(); }, 0);
-    });
-    return () => { active = false; data.subscription.unsubscribe(); };
+    void currentPlumSession().then((session) => {
+      if (active && session) void navigate({ to: "/", replace: true });
+    }).catch(() => {});
+    return () => { active = false; };
   }, [navigate]);
 
-  const runOAuth = async (provider: "google" | "facebook") => {
+  const runOAuth = async () => {
     setBusy(true);
     try {
       if (ref) sessionStorage.setItem("plum-referral-pending", ref);
-      if (provider === "google") {
-        const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: `${window.location.origin}/join` });
-        if (result.error) throw result.error;
-        if (result.redirected) return;
-        const { data, error } = await supabase.auth.getUser();
-        if (error || !data.user) throw error ?? new Error("Google sign-in did not complete. Please try again.");
-        await navigate({ to: "/", replace: true });
-        setBusy(false);
-        return;
-      }
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider,
-        options: { redirectTo: window.location.origin },
-      });
-      if (error) throw error;
+      const result = await startGooglePlum();
+      window.location.assign(result.url);
     } catch (error) {
-      toast.error((error as Error).message || "This sign-in option is not enabled yet.");
+      toast.error(error instanceof Error ? error.message : "Google sign-in is not available yet.");
       setBusy(false);
     }
   };
@@ -80,29 +59,15 @@ function JoinPage() {
     setBusy(true);
     try {
       if (mode === "signup") {
-        const { data, error } = await supabase.auth.signUp({
-          email: email.trim(),
-          password,
-          options: {
-            emailRedirectTo: window.location.origin,
-            data: ref ? { referral_code: ref } : {},
-          },
-        });
-        if (error) throw error;
-        if (data.session) {
-          toast.success("Your PLUM TV account is ready.");
-          navigate({ to: "/" });
-        } else {
-          toast.success("Check your email to confirm your account.");
-        }
+        await registerPlum({ data: { email: email.trim(), password } });
+        toast.success("Check your email for the PLUM TV verification link.");
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-        if (error) throw error;
+        await loginPlum({ data: { email: email.trim(), password } });
         toast.success("Welcome back to PLUM TV.");
-        navigate({ to: "/" });
+        await navigate({ to: "/", replace: true });
       }
     } catch (error) {
-      toast.error((error as Error).message || "Account request failed.");
+      toast.error(error instanceof Error ? error.message : "Account request failed.");
     } finally {
       setBusy(false);
     }
@@ -160,24 +125,16 @@ function JoinPage() {
             </div>
 
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              <GoogleSignInButton disabled={busy} onClick={() => void runOAuth("google")} />
-              <Button type="button" variant="outline" className="h-11 rounded-xl" disabled={busy} onClick={() => void runOAuth("facebook")}><Facebook className="mr-2 h-4 w-4"/> Facebook</Button>
+              <GoogleSignInButton disabled={busy} onClick={() => void runOAuth()} />
             </div>
             <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border"/><span>OR CONTINUE WITH</span><span className="h-px flex-1 bg-border"/></div>
 
-            <div className="mb-4 grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => {setMethod("email");}} className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold ${method === "email" ? "border-primary bg-primary/10 text-foreground" : "border-border text-muted-foreground"}`}><Mail className="h-4 w-4"/> Email</button>
-              <button type="button" onClick={() => {setMethod("phone");}} className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold ${method === "phone" ? "border-primary bg-primary/10 text-foreground" : "border-border text-muted-foreground"}`}><Phone className="h-4 w-4"/> Phone</button>
-            </div>
-
-            {method === "email" ? (
-              <form onSubmit={submitEmail} className="space-y-4">
-                <div className="space-y-1.5"><Label htmlFor="member-email">Email address</Label><Input id="member-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="h-11 rounded-xl"/></div>
-                <div className="space-y-1.5"><Label htmlFor="member-password">Password</Label><Input id="member-password" type="password" minLength={8} autoComplete={mode === "signup" ? "new-password" : "current-password"} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" className="h-11 rounded-xl"/></div>
-                <Button type="submit" className="h-11 w-full rounded-xl font-bold" disabled={busy}>{busy ? "Please wait…" : mode === "signup" ? "Create free account" : "Sign in"}</Button>
-              </form>
-            ) : <ViewerPhoneAccess signup={mode === "signup"} />}
-            <p className="mt-5 text-center text-xs leading-5 text-muted-foreground">Phone accounts use your own secret password, without SMS or a Google popup. Administrator access stays separate.</p>
+            <form onSubmit={submitEmail} className="space-y-4">
+              <div className="space-y-1.5"><Label htmlFor="member-email">Email address</Label><Input id="member-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="h-11 rounded-xl"/></div>
+              <div className="space-y-1.5"><Label htmlFor="member-password">Password</Label><Input id="member-password" type="password" minLength={10} autoComplete={mode === "signup" ? "new-password" : "current-password"} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 10 characters" className="h-11 rounded-xl"/></div>
+              <Button type="submit" className="h-11 w-full rounded-xl font-bold" disabled={busy}>{busy ? "Please wait…" : mode === "signup" ? "Create account" : "Sign in"}</Button>
+            </form>
+            <p className="mt-5 text-center text-xs leading-5 text-muted-foreground">PLUM TV verifies email addresses before activating accounts. Google sign-in uses your verified Google email.</p>
             <div className="mt-6 flex items-center justify-center gap-2 border-t border-border/60 pt-5 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4"/> Secure account sign-in</div>
           </section>
         </div>
