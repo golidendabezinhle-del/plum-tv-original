@@ -1,9 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ShieldCheck, Sparkles, CheckCircle2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { loginPlum, currentPlumSession, logoutPlum, startGooglePlum } from "@/lib/plum/auth.functions";
 import { Logo } from "@/components/plum/Logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,78 +31,47 @@ function AuthPage() {
   const { redirect } = Route.useSearch();
   const navigate = useNavigate();
 
-  const { data: adminExists, isLoading } = useQuery({
-    queryKey: ["admin-exists"],
-    queryFn: async () => {
-      const { data } = await supabase.rpc("admin_exists");
-      return !!data;
-    },
-  });
-
   const [email, setEmail] = useState("sibandanondumiso10@gmail.com");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
-  const setup = adminExists === false;
+  const setup = false;
 
   useEffect(() => {
     let active = true;
-    const restore = async () => {
-      const { data } = await supabase.auth.getUser();
+    void currentPlumSession().then((session) => {
       if (!active) return;
-      if (data.user) {
-        void navigate({ href: safeSignInPath(redirect), replace: true });
-        return;
-      }
-      setCheckingSession(false);
-    };
-    void restore().catch(() => { if (active) setCheckingSession(false); });
-    const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN" && session) window.setTimeout(() => { if (active) void restore(); }, 0);
-    });
-    return () => { active = false; data.subscription.unsubscribe(); };
+      if (session?.is_admin === true) void navigate({ href: safeSignInPath(redirect), replace: true });
+      else setCheckingSession(false);
+    }).catch(() => { if (active) setCheckingSession(false); });
+    return () => { active = false; };
   }, [navigate, redirect]);
 
   const signInGoogle = async () => {
     setBusy(true);
     try {
-      const callback = new URL("/auth", window.location.origin);
-      callback.searchParams.set("redirect", safeSignInPath(redirect));
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: callback.href,
-          queryParams: { prompt: "select_account" },
-        },
-      });
-      if (error) throw error;
-      // Supabase starts the browser redirect. The /auth page restores the session on return.
+      const result = await startGooglePlum();
+      window.location.assign(result.url);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Google sign-in failed. Please try again.");
-    } finally { setBusy(false); }
+      toast.error(error instanceof Error ? error.message : "Google sign-in is not available yet.");
+      setBusy(false);
+    }
   };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     try {
-      if (setup) {
-        const { data, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: { emailRedirectTo: `${window.location.origin}/auth` },
-        });
-        if (error) throw error;
-        if (data.session) navigate({ href: safeSignInPath(redirect) });
-        else setSent(true);
-      } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-        navigate({ href: safeSignInPath(redirect) });
+      await loginPlum({ data: { email, password } });
+      const session = await currentPlumSession();
+      if (session?.is_admin !== true) {
+        await logoutPlum();
+        throw new Error("This account does not have administrator access.");
       }
+      await navigate({ href: safeSignInPath(redirect), replace: true });
     } catch (err) {
-      toast.error((err as Error).message || "Sign in failed");
+      toast.error(err instanceof Error ? err.message : "Sign in failed");
     } finally {
       setBusy(false);
     }
@@ -160,7 +128,7 @@ function AuthPage() {
                 </div>
               </div>
 
-              <GoogleSignInButton disabled={busy || isLoading} onClick={() => void signInGoogle()} />
+              <GoogleSignInButton disabled={busy} onClick={() => void signInGoogle()} />
               <p className="text-center text-xs text-muted-foreground">Use the Google account that already has administrator access.</p>
               <div className="space-y-1.5">
                 <Label htmlFor="email" className="text-xs">Admin Email</Label>
