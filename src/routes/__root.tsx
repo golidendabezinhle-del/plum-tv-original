@@ -13,10 +13,6 @@ import { Download, X } from "lucide-react";
 
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
-import { installSpatialNav } from "@/lib/plum/spatial-nav";
-import { supabase } from "@/integrations/supabase/client";
-import { SignInTracker } from "@/components/plum/SignInTracker";
-import { ADMIN_VISIBILITY_QUERY_KEY } from "@/hooks/use-admin-visibility";
 
 function NotFoundComponent() {
   return (
@@ -177,7 +173,14 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
 
-  useEffect(() => installSpatialNav(), []);
+  useEffect(() => {
+    const onAuthChanged = () => {
+      router.invalidate();
+      void queryClient.invalidateQueries();
+    };
+    window.addEventListener("plum-auth-changed", onAuthChanged);
+    return () => window.removeEventListener("plum-auth-changed", onAuthChanged);
+  }, [router, queryClient]);
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
@@ -185,34 +188,11 @@ function RootComponent() {
     }
   }, []);
 
-  useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (
-        event !== "SIGNED_IN" &&
-        event !== "SIGNED_OUT" &&
-        event !== "USER_UPDATED"
-      ) {
-        return;
-      }
 
-      if (event === "SIGNED_OUT") {
-        queryClient.setQueryData(ADMIN_VISIBILITY_QUERY_KEY, false);
-      }
-
-      router.invalidate();
-
-      if (event !== "SIGNED_OUT") {
-        queryClient.invalidateQueries();
-      }
-    });
-
-    return () => data.subscription.unsubscribe();
-  }, [router, queryClient]);
 
   return (
     <QueryClientProvider client={queryClient}>
       <InstallBanner />
-      <SignInTracker />
       <Outlet />
       <Toaster theme="dark" position="top-center" />
     </QueryClientProvider>
