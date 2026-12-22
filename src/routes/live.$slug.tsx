@@ -157,10 +157,10 @@ function ScheduledChannelPage() {
   const { data } = useSuspenseQuery(channelQuery(slug));
   const { channel, items, others } = data!;
 
-  // PRISM LIVE publishes to the Railway RTMP receiver at live/plumtv.
+  // PRISM LIVE publishes to the Railway RTMP receiver at live/siya-studios.
   // PLUM TV reads the matching HLS feed through its same-origin proxy.
   const isPrumSport = slug.toLowerCase() === "prumsport-exclusive";
-  const prumSportStreamUrl = "https://plum-rtmp-hls-ingest-production.up.railway.app/hls/live/plumtv/index.m3u8";
+  const prumSportStreamUrl = "https://plum-rtmp-hls-ingest-production.up.railway.app/hls/live/siya-studios/index.m3u8";
 
   const anchorMs = useMemo(() => {
     const t = Date.parse((channel as any).schedule_started_at || channel.created_at || "2026-01-01T00:00:00Z");
