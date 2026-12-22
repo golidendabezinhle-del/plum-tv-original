@@ -42,7 +42,7 @@ function MyListPage() {
     return () => { active = false; };
   }, []);
   const save = async (title: Title) => {
-    if (signedIn) {
+    if (signedIn && /^[0-9a-f-]{36}$/i.test(title.id)) {
       try { await toggleMyPlumList({ data: { titleId: title.id } }); setSaved(await getMyPlumList()); }
       catch (error) { toast.error(error instanceof Error ? error.message : "Could not update My List."); }
       return;

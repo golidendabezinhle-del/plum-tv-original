@@ -16,7 +16,7 @@ export const Route = createFileRoute("/watch/$id")({
   loader: async ({ context, params }) => {
     const d = await context.queryClient.ensureQueryData(titleQuery(params.id));
     if (!d) throw notFound();
-    if (d.title.category === "movie" && (d.title.release_year ?? 0) >= 2025) {
+    if (d.title.category === "movie" && (d.title.release_year ?? 0) >= 2025 && /^[0-9a-f-]{36}$/i.test(params.id)) {
       const allowed = await canAccessPlumTitle({ data: { titleId: params.id } });
       if (!allowed) throw redirect({ to: "/subscription" });
     }
