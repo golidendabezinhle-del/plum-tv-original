@@ -11,7 +11,7 @@ export function installSpatialNav(): () => void {
     });
     if (!items.length) return;
     const current = items.indexOf(active as HTMLElement);
-    const origin = current >= 0 ? items[current].getBoundingClientRect() : null;
+    const currentItem = current >= 0 ? items[current] : undefined; const origin = currentItem?.getBoundingClientRect() ?? null;
     const candidates = items.filter((item) => item !== active).map((item) => {
       const rect = item.getBoundingClientRect();
       const x = rect.left + rect.width / 2;

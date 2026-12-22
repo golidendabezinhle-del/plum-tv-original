@@ -9,6 +9,6 @@ export const requirePlumAuth = createMiddleware({ type: "function" }).server(asy
 
 export const requirePlumAdmin = createMiddleware({ type: "function" }).server(async ({ next }) => {
   const session = await getPlumSession();
-  if (!session || session.is_admin !== true) throw new Error("Administrator access is required.");
+  if (!session || session["is_admin"] !== true) throw new Error("Administrator access is required.");
   return next({ context: { plumUser: session } });
 });

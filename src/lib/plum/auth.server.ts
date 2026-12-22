@@ -48,7 +48,7 @@ function secureCookieOptions() {
   return { httpOnly: true, secure: true, sameSite: "lax" as const, path: "/", maxAge: SESSION_SECONDS };
 }
 
-export async function registerPlumAccount(input: { email: string; password: string; displayName?: string }) {
+export async function registerPlumAccount(input: { email: string; password: string; displayName?: string | undefined }) {
   setResponseHeader("Cache-Control", "no-store");
   const email = input.email.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) throw new Error("Enter a valid email address.");
@@ -62,7 +62,7 @@ export async function registerPlumAccount(input: { email: string; password: stri
     returning id
   `;
   if (!rows[0]) throw new Error("An account with that email already exists.");
-  const userId = rows[0].id as string;
+  const userId = rows[0]["id"] as string;
   await sql`insert into public.plum_email_verification_tokens (user_id, token_hash, expires_at)
     values (${userId}, ${digest(verifyToken)}, now() + interval '30 minutes')`;
   const link = new URL("/verify-email", baseUrl());
@@ -87,7 +87,7 @@ export async function verifyPlumEmail(rawToken: string) {
     returning user_id
   `;
   if (!rows[0]) throw new Error("This verification link is invalid or expired.");
-  const userId = rows[0].user_id as string;
+  const userId = rows[0]["user_id"] as string;
   await sql`update public.plum_users set email_verified_at = coalesce(email_verified_at, now()), updated_at = now() where id = ${userId}::uuid`;
   await sql`insert into public.plum_user_roles (user_id, role)
     select id, 'admin' from public.plum_users
@@ -102,12 +102,12 @@ export async function signInPlumAccount(input: { email: string; password: string
   const sql = getDb();
   const rows = await sql`select id, password_hash, email_verified_at, disabled_at from public.plum_users where email_normalized = ${email} limit 1`;
   const user = rows[0];
-  const valid = await verifyPassword(input.password, (user?.password_hash as string | null) ?? null);
-  if (!user || !valid || user.disabled_at) throw new Error("Email or password is incorrect.");
-  if (!user.email_verified_at) throw new Error("Please verify your email before signing in.");
+  const valid = await verifyPassword(input.password, (user?["password_hash"] as string | null) ?? null);
+  if (!user || !valid || user["disabled_at"]) throw new Error("Email or password is incorrect.");
+  if (!user["email_verified_at"]) throw new Error("Please verify your email before signing in.");
   const sessionToken = token();
   await sql`insert into public.plum_sessions (user_id, token_hash, expires_at, user_agent)
-    values (${user.id}::uuid, ${digest(sessionToken)}, now() + interval '30 days', ${(getRequestHeader("user-agent") ?? "").slice(0, 500)})`;
+    values (${user["id"]}::uuid, ${digest(sessionToken)}, now() + interval '30 days', ${(getRequestHeader("user-agent") ?? "").slice(0, 500)})`;
   setCookie(SESSION_COOKIE, sessionToken, secureCookieOptions());
   return { signedIn: true };
 }
@@ -118,10 +118,10 @@ export async function getPlumSession() {
   if (!raw || !/^[a-f0-9]{64}$/.test(raw)) return null;
   const sql = getDb();
   const rows = await sql`
-    select u.id, u.email, u.display_name, u.email_verified_at,
-      exists(select 1 from public.plum_user_roles r where r.user_id = u.id and r.role = 'admin') as is_admin
-    from public.plum_sessions s join public.plum_users u on u.id = s.user_id
-    where s.token_hash = ${digest(raw)} and s.revoked_at is null and s.expires_at > now() and u.disabled_at is null
+    select u["id"], u.email, u.display_name, u["email_verified_at"],
+      exists(select 1 from public.plum_user_roles r where r["user_id"] = u["id"] and r.role = 'admin') as is_admin
+    from public.plum_sessions s join public.plum_users u on u["id"] = s["user_id"]
+    where s.token_hash = ${digest(raw)} and s.revoked_at is null and s.expires_at > now() and u["disabled_at"] is null
     limit 1
   `;
   if (!rows[0]) { deleteCookie(SESSION_COOKIE, { path: "/", secure: true, sameSite: "lax" }); return null; }
@@ -187,14 +187,14 @@ export async function finishGooglePlumOAuth(input: { code: string; state: string
     insert into public.plum_users (email, display_name, email_verified_at)
     values (${email}, ${(profile.name ?? "").slice(0, 80)}, now())
     on conflict (email_normalized) do update set
-      email_verified_at = coalesce(public.plum_users.email_verified_at, now()),
+      email_verified_at = coalesce(public.plum_users["email_verified_at"], now()),
       display_name = case when public.plum_users.display_name = '' then excluded.display_name else public.plum_users.display_name end,
       updated_at = now()
-    where public.plum_users.disabled_at is null
+    where public.plum_users["disabled_at"] is null
     returning id
   `;
   if (!rows[0]) throw new Error("This PLUM TV account is disabled.");
-  const userId = rows[0].id as string;
+  const userId = rows[0]["id"] as string;
   if (email === ADMIN_EMAIL) {
     await sql`insert into public.plum_user_roles (user_id, role) values (${userId}::uuid, 'admin') on conflict do nothing`;
   }
@@ -213,7 +213,7 @@ export async function requestPlumPasswordReset(emailInput: string) {
   if (!rows[0]) return { accepted: true };
   const raw = token();
   await sql`insert into public.plum_password_reset_tokens (user_id, token_hash, expires_at)
-    values (${rows[0].id}::uuid, ${digest(raw)}, now() + interval '30 minutes')`;
+    values (${rows[0]["id"]}::uuid, ${digest(raw)}, now() + interval '30 minutes')`;
   const link = new URL("/reset-password", baseUrl());
   link.searchParams.set("token", raw);
   await sendMail(email, "Reset your PLUM TV password", `<p><a href="${link.href}">Choose a new PLUM TV password</a></p><p>This link expires in 30 minutes.</p>`);
@@ -229,7 +229,7 @@ export async function resetPlumPassword(input: { token: string; password: string
     where token_hash = ${digest(input.token)} and consumed_at is null and expires_at > now()
     returning user_id`;
   if (!rows[0]) throw new Error("This reset link is invalid or expired.");
-  await sql`update public.plum_users set password_hash = ${hash}, updated_at = now() where id = ${rows[0].user_id}::uuid`;
-  await sql`update public.plum_sessions set revoked_at = now() where user_id = ${rows[0].user_id}::uuid and revoked_at is null`;
+  await sql`update public.plum_users set password_hash = ${hash}, updated_at = now() where id = ${rows[0]["user_id"]}::uuid`;
+  await sql`update public.plum_sessions set revoked_at = now() where user_id = ${rows[0]["user_id"]}::uuid and revoked_at is null`;
   return { passwordChanged: true };
 }
