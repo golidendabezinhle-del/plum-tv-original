@@ -42,7 +42,7 @@ function AuthPage() {
     let active = true;
     void currentPlumSession().then((session) => {
       if (!active) return;
-      if (session?.is_admin === true) void navigate({ href: safeSignInPath(redirect), replace: true });
+      if (session?.['is_admin'] === true) void navigate({ href: safeSignInPath(redirect), replace: true });
       else setCheckingSession(false);
     }).catch(() => { if (active) setCheckingSession(false); });
     return () => { active = false; };
@@ -65,7 +65,7 @@ function AuthPage() {
     try {
       await loginPlum({ data: { email, password } });
       const session = await currentPlumSession();
-      if (session?.is_admin !== true) {
+      if (session?.['is_admin'] !== true) {
         await logoutPlum();
         throw new Error("This account does not have administrator access.");
       }
@@ -158,7 +158,7 @@ function AuthPage() {
                 />
               </div>
 
-              <Button type="submit" className="w-full rounded-full font-semibold" disabled={busy || isLoading}>
+              <Button type="submit" className="w-full rounded-full font-semibold" disabled={busy}>
                 {busy ? "Signing in…" : setup ? "Create Administrator" : "Sign In to Admin"}
               </Button>
               <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">

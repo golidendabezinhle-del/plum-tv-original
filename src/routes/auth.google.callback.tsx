@@ -3,9 +3,9 @@ import { finishGooglePlum } from "@/lib/plum/auth.functions";
 
 export const Route = createFileRoute("/auth/google/callback")({
   validateSearch: (search: Record<string, unknown>) => ({
-    code: typeof search.code === "string" ? search.code : "",
-    state: typeof search.state === "string" ? search.state : "",
-    error: typeof search.error === "string" ? search.error : "",
+    code: typeof search["code"] === "string" ? search["code"] : "",
+    state: typeof search["state"] === "string" ? search["state"] : "",
+    error: typeof search["error"] === "string" ? search["error"] : "",
   }),
   loader: async ({ location }) => {
     const search = new URLSearchParams(location.search);

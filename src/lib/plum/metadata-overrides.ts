@@ -2,6 +2,11 @@ export type MetadataOverride = {
   title?: string;
   poster_url?: string;
   forcePoster?: boolean;
+  description?: string;
+  forceDescription?: boolean;
+  release_year?: number;
+  genres?: string[];
+  backdrop_url?: string;
 };
 
 export const METADATA_OVERRIDES: Record<string, MetadataOverride> = {
