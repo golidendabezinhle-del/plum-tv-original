@@ -102,7 +102,7 @@ export async function signInPlumAccount(input: { email: string; password: string
   const sql = getDb();
   const rows = await sql`select id, password_hash, email_verified_at, disabled_at from public.plum_users where email_normalized = ${email} limit 1`;
   const user = rows[0];
-  const valid = await verifyPassword(input.password, (user?["password_hash"] as string | null) ?? null);
+  const valid = await verifyPassword(input.password, (user?.["password_hash"] as string | null) ?? null);
   if (!user || !valid || user["disabled_at"]) throw new Error("Email or password is incorrect.");
   if (!user["email_verified_at"]) throw new Error("Please verify your email before signing in.");
   const sessionToken = token();
