@@ -17,6 +17,7 @@ The migration branch is isolated from `main`. The live PLUM TV deployment has no
 - `RESEND_API_KEY` and `PLUM_EMAIL_FROM`: email verification and password reset.
 - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`: Google sign-in.
 - `PAYSTACK_SECRET_KEY`: only after the Paystack merchant account is activated for ZAR.
+- `PLUM_MOVIE_SERVER_URL` (optional): active Termux movie-feed base URL ending before `/api/movies`.
 
 Never put these values in source control or expose them with a `VITE_` prefix.
 
