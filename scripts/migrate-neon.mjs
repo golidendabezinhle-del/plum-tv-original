@@ -8,7 +8,8 @@ if (!url) {
   console.error("DATABASE_URL is required. Set it to the PLUM TV Neon PostgreSQL connection string.");
   process.exit(1);
 }
-const sql = postgres(url, { ssl: "require", max: 1, prepare: false, connect_timeout: 15 });
+const ssl = process.env.DATABASE_SSL === "disable" ? false : "require";
+const sql = postgres(url, { ssl, max: 1, prepare: false, connect_timeout: 15 });
 const directory = fileURLToPath(new URL("../drizzle/migrations/", import.meta.url));
 try {
   await sql`create table if not exists public.plum_schema_migrations (name text primary key, applied_at timestamptz not null default now())`;
