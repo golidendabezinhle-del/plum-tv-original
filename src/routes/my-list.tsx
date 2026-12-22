@@ -7,6 +7,9 @@ import type { Title } from "@/lib/plum/types";
 import { PageShell } from "@/components/plum/PageShell";
 import { Img, EmptyState } from "@/components/plum/Media";
 import { Link } from "@tanstack/react-router";
+import { toast } from "sonner";
+import { currentPlumSession } from "@/lib/plum/auth.functions";
+import { getMyPlumList, toggleMyPlumList } from "@/lib/plum/my-list.functions";
 
 const homeQuery = queryOptions({ queryKey: ["home"], queryFn: () => getHome(), staleTime: 60_000 });
 const KEY = "plumtv.my-list.v1";
@@ -20,13 +23,30 @@ function MyListPage() {
     return Array.from(new Map(all.map((item) => [item.id, item])).values());
   }, [data]);
   const [saved, setSaved] = useState<Title[]>([]);
+  const [signedIn, setSignedIn] = useState(false);
   useEffect(() => {
-    try {
-      const parsed: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-      if (Array.isArray(parsed)) setSaved(parsed.filter((item): item is Title => !!item && typeof item.id === "string" && typeof item.title === "string"));
-    } catch { setSaved([]); }
+    let active = true;
+    void currentPlumSession().then(async (session) => {
+      if (!active) return;
+      if (session) {
+        setSignedIn(true);
+        try { const items = await getMyPlumList(); if (active) setSaved(items); }
+        catch (error) { if (active) toast.error(error instanceof Error ? error.message : "Could not load your saved list."); }
+      } else {
+        try {
+          const parsed: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+          if (active && Array.isArray(parsed)) setSaved(parsed.filter((item): item is Title => !!item && typeof item.id === "string" && typeof item.title === "string"));
+        } catch { if (active) setSaved([]); }
+      }
+    }).catch(() => {});
+    return () => { active = false; };
   }, []);
-  const save = (title: Title) => {
+  const save = async (title: Title) => {
+    if (signedIn) {
+      try { await toggleMyPlumList({ data: { titleId: title.id } }); setSaved(await getMyPlumList()); }
+      catch (error) { toast.error(error instanceof Error ? error.message : "Could not update My List."); }
+      return;
+    }
     setSaved((current) => {
       const next = current.some((item) => item.id === title.id) ? current.filter((item) => item.id !== title.id) : [...current, title];
       localStorage.setItem(KEY, JSON.stringify(next));
@@ -36,8 +56,8 @@ function MyListPage() {
   return (
     <PageShell>
       <div className="mx-auto max-w-7xl px-4 py-8 md:px-8">
-        <div className="mb-7 flex items-center gap-3"><Bookmark className="h-7 w-7" /><div><h1 className="font-display text-4xl md:text-5xl">My List</h1><p className="text-sm text-muted-foreground">Your saved movies and series on this device.</p></div></div>
-        {saved.length ? <div className="mb-10 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">{saved.map((title) => <article key={title.id} className="min-w-0"><Link to="/title/$id" params={{ id: title.id }} className="block overflow-hidden rounded-xl border border-border bg-card"><div className="relative aspect-[2/3]"><Img src={title.poster_url ?? title.backdrop_url} alt={title.title} className="absolute inset-0 h-full w-full" /></div><p className="truncate p-2 text-sm font-semibold">{title.title}</p></Link><button type="button" onClick={() => save(title)} className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-border px-2 py-2 text-xs"><BookmarkCheck className="h-4 w-4" /> Remove</button></article>)}</div> : <EmptyState title="Your list is empty" body="Add a movie or series below to keep it here for later." />}
+        <div className="mb-7 flex items-center gap-3"><Bookmark className="h-7 w-7" /><div><h1 className="font-display text-4xl md:text-5xl">My List</h1><p className="text-sm text-muted-foreground">{signedIn ? "Your saved movies and series, synced to your PLUM account." : "Your saved movies and series on this device. Sign in to sync your list."}</p></div></div>
+        {saved.length ? <div className="mb-10 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">{saved.map((title) => <article key={title.id} className="min-w-0"><Link to="/title/$id" params={{ id: title.id }} className="block overflow-hidden rounded-xl border border-border bg-card"><div className="relative aspect-[2/3]"><Img src={title.poster_url ?? title.backdrop_url} alt={title.title} className="absolute inset-0 h-full w-full" /></div><p className="truncate p-2 text-sm font-semibold">{title.title}</p></Link><button type="button" onClick={() => void save(title)} className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-border px-2 py-2 text-xs"><BookmarkCheck className="h-4 w-4" /> Remove</button></article>)}</div> : <EmptyState title="Your list is empty" body="Add a movie or series below to keep it here for later." />}
         <h2 className="mb-4 font-display text-2xl">Add something to your list</h2>
         {catalogue.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">{catalogue.map((title) => { const exists = saved.some((item) => item.id === title.id); return <article key={title.id} className="min-w-0"><Link to="/title/$id" params={{ id: title.id }} className="block overflow-hidden rounded-xl border border-border bg-card"><div className="relative aspect-[2/3]"><Img src={title.poster_url ?? title.backdrop_url} alt={title.title} className="absolute inset-0 h-full w-full" /></div><p className="truncate p-2 text-sm font-semibold">{title.title}</p></Link><button type="button" onClick={() => save(title)} className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-border px-2 py-2 text-xs">{exists ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}{exists ? "Saved · Remove" : "Add to My List"}</button></article>; })}</div> : <EmptyState title="No titles available" body="Titles will appear here when the catalogue is available." />}
       </div>
