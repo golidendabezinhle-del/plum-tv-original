@@ -181,11 +181,12 @@ export async function getAllTermuxMovies():Promise<Title[]>{return []}
 export type HomeData={featured:Title[];trending:Title[];recent:Title[];popularMovies:Title[];african:Title[];series:Title[];drama:Title[];sports:Title[];shorts:Title[];featuredSoaps:Title[];channels:Channel[]};
 export const getHome=createServerFn({method:"GET"}).handler(async():Promise<HomeData>=>{
  const db=getDb();
- const [titles,channelRows]=await Promise.all([
+ const [titles,channelRows,termuxRows]=await Promise.all([
   db`select * from public.plum_titles where is_published=true order by created_at desc limit 600`,
-  db`select * from public.plum_channels where is_published=true order by sort_order,created_at`
+  db`select * from public.plum_channels where is_published=true order by sort_order,created_at`,
+  getAllTermuxMovies()
  ]);
- const all=applyMetadataOverrides(titles as unknown as Title[]);
+ const all=applyMetadataOverrides(mergeExternalMovies(titles as unknown as Title[],termuxRows));
  const views=[...all].sort((a,b)=>b.views-a.views);
  const take=(items:Title[])=>items.slice(0,24);
  return {featured:withoutPublicViewsList(all.filter(t=>t.is_featured).slice(0,8)),trending:withoutPublicViewsList(take(views.filter(t=>t.views>0))),recent:withoutPublicViewsList(take(all)),popularMovies:withoutPublicViewsList(take(views.filter(t=>t.category==="movie"))),african:withoutPublicViewsList(take(all.filter(t=>t.is_african))),series:withoutPublicViewsList(take(all.filter(t=>t.category==="series"))),drama:withoutPublicViewsList(take(all.filter(t=>t.category==="drama"))),sports:withoutPublicViewsList(take(all.filter(t=>t.category==="sports"))),shorts:withoutPublicViewsList(take(all.filter(t=>t.category==="shorts"))),featuredSoaps:withoutPublicViewsList(take(all.filter(t=>t.category==="series"&&t.is_featured))),channels:mergeChannels(channelRows as unknown as Channel[])};
@@ -194,11 +195,13 @@ export const getHome=createServerFn({method:"GET"}).handler(async():Promise<Home
 export const getBrowse=createServerFn({method:"GET"}).inputValidator((d:{category:string|null;african:boolean})=>d).handler(async({data}):Promise<Title[]>=>{
  const db=getDb();
  const rows=data.category&&data.african?await db`select * from public.plum_titles where is_published=true and category=${data.category} and is_african=true order by created_at desc limit 500`:data.category?await db`select * from public.plum_titles where is_published=true and category=${data.category} order by created_at desc limit 500`:data.african?await db`select * from public.plum_titles where is_published=true and is_african=true order by created_at desc limit 500`:await db`select * from public.plum_titles where is_published=true order by created_at desc limit 500`;
- return withoutPublicViewsList(applyMetadataOverrides(rows as unknown as Title[]));
+ const external=(await getAllTermuxMovies()).filter(t=>(!data.category||t.category===data.category)&&(!data.african||t.is_african));
+ return withoutPublicViewsList(applyMetadataOverrides(mergeExternalMovies(rows as unknown as Title[],external)));
 });
 
 export type TitleDetail={title:Title;episodes:Episode[];related:Title[]}|null;
 export const getTitle=createServerFn({method:"GET"}).inputValidator((d:{id:string})=>d).handler(async({data}):Promise<TitleDetail>=>{
+ if(data.id.startsWith("termux-")){const list=await getAllTermuxMovies();const title=list.find(t=>t.id===data.id);return title?{title:withoutPublicViews(title),episodes:[],related:withoutPublicViewsList(list.filter(t=>t.id!==title.id).slice(0,18))}:null;}
  if(!/^[0-9a-f-]{36}$/i.test(data.id))return null;
  const db=getDb();const rows=await db`select * from public.plum_titles where id=${data.id}::uuid and is_published=true limit 1`;if(!rows[0])return null;
  const title=applyMetadataOverride(rows[0] as unknown as Title);
@@ -208,8 +211,9 @@ export const getTitle=createServerFn({method:"GET"}).inputValidator((d:{id:strin
 
 export const searchTitles=createServerFn({method:"GET"}).inputValidator((d:{q:string})=>({q:String(d.q??"").slice(0,80)})).handler(async({data}):Promise<Title[]>=>{
  const term=data.q.trim();if(!term)return[];const pattern=`%${term.replace(/[\\%_,()]/g," ")}%`;
- const rows=await getDb()`select * from public.plum_titles where is_published=true and (title ilike ${pattern} or description ilike ${pattern}) order by views desc,created_at desc limit 100`;
- return withoutPublicViewsList(applyMetadataOverrides(rows as unknown as Title[]));
+ const [rows,external]=await Promise.all([getDb()`select * from public.plum_titles where is_published=true and (title ilike ${pattern} or description ilike ${pattern}) order by views desc,created_at desc limit 100`,getAllTermuxMovies()]);
+ const matches=external.filter(t=>t.title.toLowerCase().includes(term.toLowerCase())||t.description.toLowerCase().includes(term.toLowerCase()));
+ return withoutPublicViewsList(applyMetadataOverrides(mergeExternalMovies(rows as unknown as Title[],matches)));
 });
 
 export const listChannels=createServerFn({method:"GET"}).handler(async():Promise<Channel[]>=>{
