@@ -3,6 +3,7 @@ import {getDb} from "@/lib/db.server";
 import type {Channel,ChannelItem,Episode,Title} from "./types";
 import {isValidChannelSlug} from "./channel-utils";
 import {applyMetadataOverride,applyMetadataOverrides} from "./metadata-overrides";
+import {STATIC_IMPORTED_MOVIES} from "./static-imported-movies";
 
 export const BUILTIN_CHANNELS: { channel: Channel; streamUrl: string }[] = [
   {
@@ -176,7 +177,26 @@ function mergeChannels(dbChannels: Channel[]): Channel[] {
 
 function withoutPublicViews<T extends {views:number}>(title:T):T{return {...title,views:0}}
 function withoutPublicViewsList<T extends {views:number}>(items:T[]):T[]{return items.map(withoutPublicViews)}
-export async function getAllTermuxMovies():Promise<Title[]>{return []}
+const TERMUX_MOVIE_SERVER_URL=process.env["PLUM_MOVIE_SERVER_URL"]??"";
+export async function getAllTermuxMovies():Promise<Title[]>{
+ const fallback=STATIC_IMPORTED_MOVIES;
+ if(!TERMUX_MOVIE_SERVER_URL)return fallback;
+ try{
+  const response=await fetch(`${TERMUX_MOVIE_SERVER_URL.replace(/\\/+$/,"")}/api/movies`,{headers:{Accept:"application/json"},signal:AbortSignal.timeout(7000),cache:"no-store"});
+  if(!response.ok)return fallback;
+  const payload=await response.json() as {movies?:Array<{id?:string;title?:string;year?:number;description?:string;genres?:string[];poster?:string;video?:string;category?:string}>};
+  const expired=new Set(["the odyssey","the vanished","faces of death","bone cold","coffin 2","fatal affair","jeepers creepers reborn","ma","trick","the town that dreaded sundown","dasher","detective conan: one-eyed flashback","kingdom","labor day","fifty shades of grey","fifty shades darker"]);
+  const live=(payload.movies??[]).filter(movie=>movie.title).map(movie=>{const now=new Date().toISOString();const id=`termux-${String(movie.id||movie.title).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")}`;return{id,title:movie.title!,description:movie.description??"",category:movie.category||"movie",genres:movie.genres??[],release_year:movie.year??null,poster_url:movie.poster??null,backdrop_url:movie.poster??null,video_url:movie.video&&!expired.has(movie.title!.trim().toLowerCase())?movie.video:null,subtitle_url:null,source_type:null,is_african:false,is_featured:false,is_published:true,views:0,created_at:now,updated_at:now} as Title});
+  const urls=new Set(live.map(movie=>movie.video_url).filter((url):url is string=>Boolean(url)));
+  return [...fallback.filter(movie=>!movie.video_url||!urls.has(movie.video_url)),...live];
+ }catch(error){console.warn("PLUM Termux movie server unavailable:",error);return fallback;}
+}
+function mergeExternalMovies(database:Title[],external:Title[]):Title[]{
+ const byTitle=new Map(external.map(movie=>[movie.title.trim().toLowerCase(),movie]));
+ const enriched=database.map(movie=>{const extra=byTitle.get(movie.title.trim().toLowerCase());return extra?{...movie,description:movie.description||extra.description,video_url:movie.video_url||extra.video_url||null,poster_url:movie.poster_url||extra.poster_url,backdrop_url:movie.backdrop_url||extra.backdrop_url}:movie});
+ const existing=new Set(enriched.map(movie=>movie.title.trim().toLowerCase()));
+ return [...enriched,...external.filter(movie=>!existing.has(movie.title.trim().toLowerCase()))].sort((a,b)=>b.created_at.localeCompare(a.created_at));
+}
 
 export type HomeData={featured:Title[];trending:Title[];recent:Title[];popularMovies:Title[];african:Title[];series:Title[];drama:Title[];sports:Title[];shorts:Title[];featuredSoaps:Title[];channels:Channel[]};
 export const getHome=createServerFn({method:"GET"}).handler(async():Promise<HomeData>=>{
