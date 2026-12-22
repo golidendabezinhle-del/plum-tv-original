@@ -120,8 +120,8 @@ function ContentList() {
           if (override) {
             if (override.title && row.title !== override.title) patch.title = override.title;
             if ((override.forceDescription || !row.description?.trim() || /^watch .+ on plum tv\.?$/i.test(row.description.trim())) && override.description) patch.description = override.description;
-            if (row.release_year === null && override.release_year !== null) patch.release_year = override.release_year;
-            const mergedGenres = [...new Set([...(row.genres ?? []), ...override.genres])];
+            if (row.release_year === null && override.release_year !== undefined && override.release_year !== null) patch.release_year = override.release_year;
+            const mergedGenres = [...new Set([...(row.genres ?? []), ...(override.genres ?? [])])];
             if (mergedGenres.length !== (row.genres ?? []).length) patch.genres = mergedGenres;
             if ((!row.poster_url?.trim() || override.forcePoster) && override.poster_url) patch.poster_url = override.poster_url;
             if ((!row.backdrop_url?.trim() || override.forcePoster) && override.backdrop_url) patch.backdrop_url = override.backdrop_url;
