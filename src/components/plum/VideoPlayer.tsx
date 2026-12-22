@@ -22,7 +22,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type HlsType from "hls.js";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { saveRecordedProgram } from "@/lib/plum/recording.functions";
 import { uploadMedia } from "@/lib/plum/upload";
 import { classifySource, type SourceType } from "@/lib/plum/source";
 import { formatTime } from "@/lib/plum/format";
@@ -587,32 +587,9 @@ export function VideoPlayer(props: Props) {
           const safeBase = episodeName.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 60) || "recorded-program";
           const file = new File([blob], `${safeBase}-${Date.now()}.webm`, { type: blob.type || "video/webm" });
           const videoUrl = await uploadMedia("videos", file, setRecordingProgress);
-          storagePath = videoUrl.replace(/^\/media\/videos\//, "");
-          const { data: newTitle, error: titleError } = await supabase.from("titles").insert({
-            title: episodeName,
-            description: `Recorded from ${channelName}. Pending administrator approval.`,
-            category: "series",
-            poster_url: poster ?? null,
-            is_published: false,
-            is_featured: false,
-          }).select("id").single();
-          if (titleError || !newTitle) throw titleError || new Error("Could not create the pending episode title.");
-          titleId = newTitle.id;
-          const { error: episodeError } = await supabase.from("episodes").insert({
-            title_id: titleId,
-            season: 1,
-            episode_number: 1,
-            name: episodeName,
-            description: `Recorded from ${channelName}. Review and publish this title in PLUM TV Admin.`,
-            video_url: videoUrl,
-            source_type: "video",
-            thumbnail_url: poster ?? null,
-          });
-          if (episodeError) throw episodeError;
+          await saveRecordedProgram({ data: { title: episodeName, channelName, posterUrl: poster ?? null, videoUrl } });
           toast.success("Recording uploaded as a draft episode. Approve it in Admin → Content to publish.");
         } catch (error) {
-          if (titleId) await supabase.from("titles").delete().eq("id", titleId);
-          if (storagePath) await supabase.storage.from("videos").remove([storagePath]);
           toast.error(error instanceof Error ? error.message : "Could not save the recording.");
         } finally {
           setRecordingState("idle");
