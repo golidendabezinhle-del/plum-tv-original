@@ -32,3 +32,12 @@ export const resetPlum = createServerFn({ method: "POST" }).inputValidator((v: u
   const auth = await import("./auth.server");
   return auth.resetPlumPassword(data);
 });
+
+export const startGooglePlum = createServerFn({ method: "POST" }).handler(async () => {
+  const auth = await import("./auth.server");
+  return auth.startGooglePlumOAuth();
+});
+export const finishGooglePlum = createServerFn({ method: "POST" }).inputValidator((v: unknown) => z.object({ code: z.string().min(1), state: z.string().min(1) }).parse(v)).handler(async ({ data }) => {
+  const auth = await import("./auth.server");
+  return auth.finishGooglePlumOAuth(data);
+});

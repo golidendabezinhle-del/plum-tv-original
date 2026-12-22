@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db.server";
 
 const scrypt = promisify(scryptCallback);
 const SESSION_COOKIE = "plum_session";
+const GOOGLE_STATE_COOKIE = "plum_google_state";
 const SESSION_SECONDS = 60 * 60 * 24 * 30;
 const ADMIN_EMAIL = "sibandanondumiso10@gmail.com";
 
@@ -136,6 +137,72 @@ export async function signOutPlumAccount() {
   deleteCookie(SESSION_COOKIE, { path: "/", secure: true, sameSite: "lax" });
   setResponseHeader("Cache-Control", "no-store");
   return { signedOut: true };
+}
+
+
+export async function startGooglePlumOAuth() {
+  const clientId = process.env["GOOGLE_CLIENT_ID"];
+  if (!clientId) throw new Error("Google sign-in is not configured for PLUM TV yet.");
+  const state = token();
+  setCookie(GOOGLE_STATE_COOKIE, state, { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 600 });
+  const callback = new URL("/auth/google/callback", baseUrl()).href;
+  const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  url.searchParams.set("client_id", clientId);
+  url.searchParams.set("redirect_uri", callback);
+  url.searchParams.set("response_type", "code");
+  url.searchParams.set("scope", "openid email profile");
+  url.searchParams.set("state", state);
+  url.searchParams.set("prompt", "select_account");
+  return { url: url.href };
+}
+
+export async function finishGooglePlumOAuth(input: { code: string; state: string }) {
+  setResponseHeader("Cache-Control", "no-store");
+  const expectedState = getCookie(GOOGLE_STATE_COOKIE);
+  deleteCookie(GOOGLE_STATE_COOKIE, { path: "/", secure: true, sameSite: "lax" });
+  if (!expectedState || !input.state || input.state !== expectedState) throw new Error("Google sign-in state check failed. Please try again.");
+  const clientId = process.env["GOOGLE_CLIENT_ID"];
+  const clientSecret = process.env["GOOGLE_CLIENT_SECRET"];
+  if (!clientId || !clientSecret) throw new Error("Google sign-in is not configured for PLUM TV yet.");
+  const callback = new URL("/auth/google/callback", baseUrl()).href;
+  const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ code: input.code, client_id: clientId, client_secret: clientSecret, redirect_uri: callback, grant_type: "authorization_code" }),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!tokenResponse.ok) throw new Error("Google could not complete sign-in. Please try again.");
+  const tokenPayload = await tokenResponse.json() as { access_token?: string; token_type?: string };
+  if (!tokenPayload.access_token || tokenPayload.token_type?.toLowerCase() !== "bearer") throw new Error("Google returned an invalid sign-in response.");
+  const profileResponse = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
+    headers: { Authorization: `Bearer ${tokenPayload.access_token}` },
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!profileResponse.ok) throw new Error("PLUM could not verify your Google account.");
+  const profile = await profileResponse.json() as { sub?: string; email?: string; email_verified?: boolean; name?: string };
+  if (!profile.sub || !profile.email || profile.email_verified !== true) throw new Error("Use a Google account with a verified email address.");
+  const email = profile.email.trim().toLowerCase();
+  const sql = getDb();
+  const rows = await sql`
+    insert into public.plum_users (email, display_name, email_verified_at)
+    values (${email}, ${(profile.name ?? "").slice(0, 80)}, now())
+    on conflict (email_normalized) do update set
+      email_verified_at = coalesce(public.plum_users.email_verified_at, now()),
+      display_name = case when public.plum_users.display_name = '' then excluded.display_name else public.plum_users.display_name end,
+      updated_at = now()
+    where public.plum_users.disabled_at is null
+    returning id
+  `;
+  if (!rows[0]) throw new Error("This PLUM TV account is disabled.");
+  const userId = rows[0].id as string;
+  if (email === ADMIN_EMAIL) {
+    await sql`insert into public.plum_user_roles (user_id, role) values (${userId}::uuid, 'admin') on conflict do nothing`;
+  }
+  const sessionToken = token();
+  await sql`insert into public.plum_sessions (user_id, token_hash, expires_at, user_agent)
+    values (${userId}::uuid, ${digest(sessionToken)}, now() + interval '30 days', ${(getRequestHeader("user-agent") ?? "").slice(0, 500)})`;
+  setCookie(SESSION_COOKIE, sessionToken, secureCookieOptions());
+  return { signedIn: true };
 }
 
 export async function requestPlumPasswordReset(emailInput: string) {
