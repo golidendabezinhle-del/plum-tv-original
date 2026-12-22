@@ -1,4 +1,4 @@
-import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect, useNavigate } from "@tanstack/react-router";
 import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getTitle } from "@/lib/plum/catalog.functions";
@@ -6,6 +6,7 @@ import { VideoPlayer } from "@/components/plum/VideoPlayer";
 import { getProgress, getProgressEntry, saveProgress } from "@/lib/plum/progress";
 import { useBack } from "@/lib/plum/use-back";
 import { recordPlumView } from "@/lib/plum/playback.functions";
+import { canAccessPlumTitle } from "@/lib/plum/subscription.functions";
 import { beginPlaybackTracking } from "@/lib/plum/playback-tracking";
 
 const titleQuery = (id: string) => queryOptions({ queryKey: ["title", id], queryFn: () => getTitle({ data: { id } }) });
@@ -15,6 +16,10 @@ export const Route = createFileRoute("/watch/$id")({
   loader: async ({ context, params }) => {
     const d = await context.queryClient.ensureQueryData(titleQuery(params.id));
     if (!d) throw notFound();
+    if (d.title.category === "movie" && (d.title.release_year ?? 0) >= 2025) {
+      const allowed = await canAccessPlumTitle({ data: { titleId: params.id } });
+      if (!allowed) throw redirect({ to: "/subscription" });
+    }
     return { name: d.title.title };
   },
   head: ({ loaderData }) => ({
