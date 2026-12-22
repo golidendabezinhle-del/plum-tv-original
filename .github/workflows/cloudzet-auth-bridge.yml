@@ -1,0 +1,30 @@
+name: PLUM TV Cloudzet auth handoff build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [cloudzet-auth-handoff-2026-12-22]
+
+permissions:
+  contents: read
+
+jobs:
+  web-build:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: https://fraetryjwrsdvmxupxve.supabase.co
+      SUPABASE_PUBLISHABLE_KEY: sb_publishable_jfJJbbYC2RK3iD5dMIooSA_0DGtf0oJ
+      VITE_SUPABASE_URL: https://fraetryjwrsdvmxupxve.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_jfJJbbYC2RK3iD5dMIooSA_0DGtf0oJ
+      VITE_CLOUDZET_API_URL: https://plum-tv-cloudzet-2-0.vercel.app
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install PLUM TV dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build PLUM TV website
+        run: npm run build
