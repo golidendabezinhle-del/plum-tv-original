@@ -40,6 +40,8 @@ jobs:
       - name: Run tests
         run: bun run test
       - name: Type-check
+        if: always()
         run: bunx tsc --noEmit
       - name: Build web application
+        if: always()
         run: bun run build
