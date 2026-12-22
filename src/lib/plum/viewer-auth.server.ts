@@ -1,38 +1,11 @@
-import { createClient } from "@supabase/supabase-js";
-import type { Database } from "@/integrations/supabase/types";
-import { deleteCookie, getCookie, setCookie, setResponseHeader } from "@tanstack/react-start/server";
-import { z } from "zod";
-import { viewerIdentity } from "./viewer-auth";
-
-const COOKIE = "plum-viewer-session";
-function client() {
-  const url = process.env["SUPABASE_URL"]!;
-  const key = process.env["SUPABASE_PUBLISHABLE_KEY"]!;
-  return createClient<Database>(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: { fetch: (input, init) => {
-      const headers = new Headers(init?.headers);
-      if (key.startsWith("sb_") && headers.get("Authorization") === `Bearer ${key}`) headers.delete("Authorization");
-      headers.set("apikey", key);
-      return fetch(input, { ...init, headers });
-    } },
-  });
+import {createHash,randomBytes,scrypt as scryptCallback,timingSafeEqual} from "node:crypto";import {promisify} from "node:util";import {deleteCookie,getCookie,setCookie,setResponseHeader,getRequestHeader} from "@tanstack/react-start/server";import {getDb} from "@/lib/db.server";import {viewerIdentity} from "./viewer-auth";
+const scrypt=promisify(scryptCallback);const COOKIE="plum_session";const digest=(v:string)=>createHash("sha256").update(v).digest();
+async function hashSecret(secret:string){const salt=randomBytes(16);const key=await scrypt(secret,salt,64) as Buffer;return `scrypt$${salt.toString("hex")}$${key.toString("hex")}`}
+async function verifySecret(secret:string,stored:string|null){if(!stored)return false;const [scheme,salt,key]=stored.split("$");if(scheme!=="scrypt"||!salt||!key)return false;const expected=Buffer.from(key,"hex");const actual=await scrypt(secret,Buffer.from(salt,"hex"),expected.length) as Buffer;return expected.length===actual.length&&timingSafeEqual(expected,actual)}
+export async function authenticateViewer(input:{phone:string;secret:string;signup:boolean}){setResponseHeader("Cache-Control","no-store");const sql=getDb();if(input.signup){const hash=await hashSecret(input.secret);const rows=await sql`insert into public.plum_users(email,phone_e164,phone_password_hash,display_name) values(null,${input.phone},${hash},'') on conflict(phone_e164) do nothing returning id`;if(!rows[0])throw new Error("An account already exists for this phone number. Sign in instead.");const token=randomBytes(32).toString("hex");await sql`insert into public.plum_sessions(user_id,token_hash,expires_at,user_agent) values(${rows[0]["id"]}::uuid,${digest(token)},now()+interval '30 days',${(getRequestHeader("user-agent")??"").slice(0,500)})`;setCookie(COOKIE,token,{httpOnly:true,secure:true,sameSite:"lax",path:"/",maxAge:60*60*24*30});return{phone:input.phone}}
+ const rows=await sql`select id,phone_password_hash,disabled_at from public.plum_users where phone_e164=${input.phone} limit 1`;const user=rows[0];if(!user||user["disabled_at"]||!await verifySecret(input.secret,(user["phone_password_hash"] as string|null)??null))throw new Error("Phone number or secret is incorrect.");
+ const token=randomBytes(32).toString("hex");await sql`insert into public.plum_sessions(user_id,token_hash,expires_at,user_agent) values(${user["id"]}::uuid,${digest(token)},now()+interval '30 days',${(getRequestHeader("user-agent")??"").slice(0,500)})`;setCookie(COOKIE,token,{httpOnly:true,secure:true,sameSite:"lax",path:"/",maxAge:60*60*24*30});return{phone:input.phone}
 }
-export async function authenticateViewer(input: {phone: string; secret: string; signup: boolean}) {
-  setResponseHeader("Cache-Control", "no-store");
-  const { data, error } = await client().rpc("viewer_authenticate", { _phone: input.phone, _secret: input.secret, _signup: input.signup });
-  if (error) throw new Error("Sign-in is unavailable. Please try again.");
-  const result = z.object({ error: z.string().optional(), token: z.string().regex(/^[a-f0-9]{64}$/).optional(), phone: z.string().optional() }).parse(data);
-  if (result.error || !result.token || !result.phone) throw new Error(result.error ?? "Unable to sign in.");
-  setCookie(COOKIE, result.token, { httpOnly: true, secure: true, sameSite: "none", path: "/", maxAge: 60 * 60 * 24 * 30 });
-  return { phone: result.phone };
-}
-export async function readViewer(logout = false) {
-  setResponseHeader("Cache-Control", "no-store");
-  const token = getCookie(COOKIE);
-  if (!token) return null;
-  const { data, error } = await client().rpc("viewer_session", { _token: token, _logout: logout });
-  if (error) throw new Error("Unable to check your saved sign-in. Please try again.");
-  if (logout || !data) deleteCookie(COOKIE, { path: "/", secure: true, sameSite: "none" });
-  return viewerIdentity.parse(data);
+export async function readViewer(logout=false){setResponseHeader("Cache-Control","no-store");const token=getCookie(COOKIE);if(!token||!/^[a-f0-9]{64}$/.test(token))return null;const sql=getDb();if(logout){await sql`update public.plum_sessions set revoked_at=now() where token_hash=${digest(token)} and revoked_at is null`;deleteCookie(COOKIE,{path:"/",secure:true,sameSite:"lax"});return null}
+ const rows=await sql`select u.phone_e164 from public.plum_sessions s join public.plum_users u on u.id=s.user_id where s.token_hash=${digest(token)} and s.revoked_at is null and s.expires_at>now() and u.disabled_at is null limit 1`;if(!rows[0]){deleteCookie(COOKIE,{path:"/",secure:true,sameSite:"lax"});return null}return viewerIdentity.parse({phone:rows[0]["phone_e164"]});
 }

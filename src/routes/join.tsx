@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, CheckCircle2, Mail, ShieldCheck, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { registerPlum, loginPlum, currentPlumSession, startGooglePlum } from "@/lib/plum/auth.functions";
+import { ViewerPhoneAccess } from "@/components/plum/ViewerPhoneAccess";
 import { Logo } from "@/components/plum/Logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -135,6 +136,7 @@ function JoinPage() {
               <Button type="submit" className="h-11 w-full rounded-xl font-bold" disabled={busy}>{busy ? "Please wait…" : mode === "signup" ? "Create account" : "Sign in"}</Button>
             </form>
             <div className="mt-5 flex items-center justify-between gap-3 text-xs text-muted-foreground"><span>PLUM TV verifies your email before activation.</span><Link to="/forgot-password" className="shrink-0 text-primary underline">Forgot password?</Link></div>
+            <details className="mt-5"><summary className="cursor-pointer text-center text-sm text-muted-foreground">Use phone number instead</summary><ViewerPhoneAccess onSuccess={() => void navigate({to:"/",replace:true})}/></details>
             <div className="mt-6 flex items-center justify-center gap-2 border-t border-border/60 pt-5 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4"/> Secure account sign-in</div>
           </section>
         </div>
