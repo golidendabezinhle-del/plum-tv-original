@@ -134,7 +134,7 @@ function JoinPage() {
               <div className="space-y-1.5"><Label htmlFor="member-password">Password</Label><Input id="member-password" type="password" minLength={10} autoComplete={mode === "signup" ? "new-password" : "current-password"} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 10 characters" className="h-11 rounded-xl"/></div>
               <Button type="submit" className="h-11 w-full rounded-xl font-bold" disabled={busy}>{busy ? "Please wait…" : mode === "signup" ? "Create account" : "Sign in"}</Button>
             </form>
-            <p className="mt-5 text-center text-xs leading-5 text-muted-foreground">PLUM TV verifies email addresses before activating accounts. Google sign-in uses your verified Google email.</p>
+            <div className="mt-5 flex items-center justify-between gap-3 text-xs text-muted-foreground"><span>PLUM TV verifies your email before activation.</span><Link to="/forgot-password" className="shrink-0 text-primary underline">Forgot password?</Link></div>
             <div className="mt-6 flex items-center justify-center gap-2 border-t border-border/60 pt-5 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4"/> Secure account sign-in</div>
           </section>
         </div>
