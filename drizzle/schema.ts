@@ -14,7 +14,7 @@ export const plumUsers = pgTable("plum_users", {
   disabledAt: timestamp("disabled_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-}, (table) => [uniqueIndex("plum_users_email_normalized_unique").on(table.emailNormalized)]);
+}, (table) => [uniqueIndex("plum_users_email_normalized_unique").on(table.emailNormalized), uniqueIndex("plum_users_phone_e164_unique").on(table.phoneE164)]);
 
 export const plumUserRoles = pgTable("plum_user_roles", {
   userId: uuid("user_id").notNull().references(() => plumUsers.id, { onDelete: "cascade" }),
