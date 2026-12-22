@@ -278,7 +278,7 @@ export function VideoPlayer(props: Props) {
         }
         const hls = new Hls({
           enableWorker: true,
-          xhrSetup: (xhr) => { xhr.withCredentials = true; },
+          // Public channel feeds must use anonymous CORS requests; credentialed requests\n          // are rejected by most public HLS/CDN origins and prevent manifests/segments loading.\n          xhrSetup: (xhr) => { xhr.withCredentials = false; },
           startPosition: startAt > (broadcast ? 1 : 5) ? startAt : -1,
           capLevelToPlayerSize: true,
           // Mobile-data-friendly defaults: keep a short buffer and cap auto quality at 480p where available.
@@ -913,7 +913,7 @@ export function VideoPlayer(props: Props) {
         data-own-arrows
       >
         <video
-          crossOrigin="use-credentials"
+          crossOrigin="anonymous"
           ref={videoRef}
           className="absolute inset-0 h-full w-full bg-black object-contain"
           style={{ filter: `brightness(${brightness})` }}
