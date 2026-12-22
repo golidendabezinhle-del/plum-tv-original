@@ -1,5 +1,5 @@
 import { createServerFn } from '@tanstack/react-start';
-import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { requirePlumAdmin } from '@/integrations/plum/auth-middleware';
 
 type CinemetaMeta = {
   id?: string; name?: string; title?: string; type?: string; releaseInfo?: string;
@@ -53,14 +53,12 @@ async function cinemeta(path: string): Promise<CinemetaMeta | CinemetaMeta[] | n
 }
 
 export const lookupTitleMetadata = createServerFn({ method: 'POST' })
-  .middleware([requireSupabaseAuth])
+  .middleware([requirePlumAdmin])
   .inputValidator((data: unknown) => {
     if (!data || typeof data !== 'object' || !('url' in data)) throw new Error('A content link is required.');
     return { url: inputUrl((data as { url: unknown }).url) };
   })
-  .handler(async ({ data, context }) => {
-    const role = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' });
-    if (role.error || !role.data) throw new Error('Only the administrator can look up content metadata.');
+  .handler(async ({ data }) => {
 
     const imdbId = data.url.match(/\b(tt\d{5,})\b/i)?.[1];
     if (imdbId) {
