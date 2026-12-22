@@ -33,7 +33,7 @@ function CloudzetAuthHandoff() {
       }
 
       setMessage("Verifying your account with Cloudzet…");
-      const cloudzetApiBase = (import.meta.env.VITE_CLOUDZET_API_URL || "https://plum-tv-cloudzet-2-0.vercel.app").replace(/\\/+$/, "");
+      const cloudzetApiBase = import.meta.env.VITE_CLOUDZET_API_URL || "https://plum-tv-cloudzet-2-0.vercel.app";
       const response = await fetch(
         `${cloudzetApiBase}/api/auth/plum/complete`,
         {
