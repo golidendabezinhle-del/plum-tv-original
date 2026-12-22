@@ -8,7 +8,6 @@ import { VideoPlayer } from "@/components/plum/VideoPlayer";
 import { onAirAt, upcoming } from "@/lib/plum/schedule";
 import { useBack } from "@/lib/plum/use-back";
 import { cn } from "@/lib/utils";
-import { supabase } from "@/integrations/supabase/client";
 import { beginPlaybackTracking } from "@/lib/plum/playback-tracking";
 
 const channelQuery = (slug: string) =>
@@ -49,26 +48,9 @@ export const Route = createFileRoute("/live/$slug")({
 });
 
 function usePlumAdmin() {
-  const [isAdmin, setIsAdmin] = useState(false);
-  useEffect(() => {
-    let active = true;
-    const checkRole = async (userId?: string) => {
-      const id = userId ?? (await supabase.auth.getUser()).data.user?.id;
-      if (!id) {
-        if (active) setIsAdmin(false);
-        return;
-      }
-      const { data, error } = await supabase.rpc("has_role", { _user_id: id, _role: "admin" });
-      if (active) setIsAdmin(!error && data === true);
-    };
-    void checkRole();
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => { void checkRole(session?.user.id); });
-    return () => {
-      active = false;
-      subscription.unsubscribe();
-    };
-  }, []);
-  return isAdmin;
+  // Fail closed until the trusted PLUM TV → Cloudzet admin-session bridge is connected.
+  // Live playback must never initialise the retired Supabase client.
+  return false;
 }
 
 function formatClock(ms: number) {
