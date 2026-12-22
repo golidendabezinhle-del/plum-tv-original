@@ -1,6 +1,4 @@
 import { createServerFn } from "@tanstack/react-start";
-import { createClient } from "@supabase/supabase-js";
-import type { Database } from "@/integrations/supabase/types";
 import type { Channel, ChannelItem, Episode, Title } from "./types";
 import { STATIC_IMPORTED_MOVIES } from "./static-imported-movies";
 import { isBrowserPlayableSourceUrl } from "./source";
@@ -186,21 +184,6 @@ function withoutPublicViewsList<T extends { views: number }>(titles: T[]): T[] {
   return titles.map(withoutPublicViews);
 }
 
-function publicClient() {
-  const url = process.env["SUPABASE_URL"]!;
-  const key = process.env["SUPABASE_PUBLISHABLE_KEY"]!;
-  return createClient<Database>(url, key, {
-    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-    global: {
-      fetch: (input, init) => {
-        const h = new Headers(init?.headers);
-        if (key.startsWith("sb_") && h.get("Authorization") === `Bearer ${key}`) h.delete("Authorization");
-        h.set("apikey", key);
-        return fetch(input, { ...init, headers: h });
-      },
-    },
-  });
-}
 
 type PlumCloudItem = {
   id: string;
@@ -470,7 +453,7 @@ export type HomeData = {
 };
 
 export const getHome = createServerFn({ method: "GET" }).handler(async (): Promise<HomeData> => {
-  // The home screen must keep working without the retired Supabase backend.
+  // The home screen must keep working without any legacy database backend.
   // Cloudzet is the online catalogue source; the Termux/SD-card import remains
   // the local fallback, and built-in live channels remain available.
   const [externalMovies, cloudItems] = await Promise.all([
@@ -499,17 +482,9 @@ export const getHome = createServerFn({ method: "GET" }).handler(async (): Promi
 export const getBrowse = createServerFn({ method: "GET" })
   .validator((d: { category: string | null; african: boolean }) => d)
   .handler(async ({ data }): Promise<Title[]> => {
-    let q = publicClient().from("titles").select("*").eq("is_published", true);
-    if (data.category) q = q.eq("category", data.category);
-    if (data.african) q = q.eq("is_african", true);
-    const [{ data: rows, error }, externalMovies, cloudItems] = await Promise.all([
-      q.order("created_at", { ascending: false }).limit(500),
-      getAllTermuxMovies(),
-      getPlumCloudItems(),
-    ]);
-    if (error && !externalMovies.length && !cloudItems.length) throw new Error("Could not load this category.");
+    const [externalMovies, cloudItems] = await Promise.all([getAllTermuxMovies(), getPlumCloudItems()]);
     const cloudTitles = cloudItems.filter((item) => item.item_type !== "episode").map(plumCloudTitle);
-    return withoutPublicViewsList(applyMetadataOverrides(mergeExternalMovies(rows ?? [], [...externalMovies, ...cloudTitles])).filter((title) =>
+    return withoutPublicViewsList(applyMetadataOverrides(mergeExternalMovies([], [...externalMovies, ...cloudTitles])).filter((title) =>
       (data.category ? title.category === data.category : true) &&
       (data.african ? title.is_african : true)
     ));
@@ -528,33 +503,11 @@ export const getTitle = createServerFn({ method: "GET" })
       const title = (await getAllTermuxMovies()).find((movie) => movie.id === data.id);
       return title ? { title: withoutPublicViews(title), episodes: [], related: [] } : null;
     }
-    if (!/^[0-9a-f-]{36}$/i.test(data.id)) return null;
     const cloudItems = await getPlumCloudItems();
     const cloudItem = cloudItems.find((item) => item.id === data.id && item.item_type !== "episode");
-    if (cloudItem) {
-      const title = plumCloudTitle(cloudItem);
-      return {
-        title: withoutPublicViews(title),
-        episodes: cloudItem.item_type === "series" ? plumCloudEpisodes(cloudItems, cloudItem.id) : [],
-        related: [],
-      };
-    }
-    const sb = publicClient();
-    const { data: title } = await sb.from("titles").select("*").eq("id", data.id).maybeSingle();
-    if (!title) return null;
-    const enrichedTitle = withoutPublicViews(removeExpiredVideoLink(applyMetadataOverride(enrichFromStaticImport(title))));
-    const [{ data: episodes }, { data: related }] = await Promise.all([
-      sb.from("episodes").select("*").eq("title_id", title.id).order("season").order("episode_number"),
-      sb
-        .from("titles")
-        .select("*")
-        .eq("is_published", true)
-        .eq("category", enrichedTitle.category)
-        .neq("id", enrichedTitle.id)
-        .order("views", { ascending: false })
-        .limit(18),
-    ]);
-    return { title: enrichedTitle, episodes: episodes ?? [], related: withoutPublicViewsList(applyMetadataOverrides(related ?? [])) };
+    if (!cloudItem) return null;
+    const title = plumCloudTitle(cloudItem);
+    return { title: withoutPublicViews(title), episodes: cloudItem.item_type === "series" ? plumCloudEpisodes(cloudItems, cloudItem.id) : [], related: [] };
   });
 
 export const searchTitles = createServerFn({ method: "GET" })
@@ -562,39 +515,15 @@ export const searchTitles = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<Title[]> => {
     const term = data.q.trim().replace(/[%_,()]/g, " ");
     if (!term) return [];
-    const [{ data: rows, error }, externalMovies, cloudItems] = await Promise.all([
-      publicClient()
-        .from("titles")
-        .select("*")
-        .eq("is_published", true)
-        .or(`title.ilike.%${term}%,description.ilike.%${term}%`)
-        .order("views", { ascending: false })
-        .limit(60),
-      getAllTermuxMovies(),
-      getPlumCloudItems(),
-    ]);
-    if (error && !externalMovies.length && !cloudItems.length) throw new Error("Search is unavailable right now.");
+    const [externalMovies, cloudItems] = await Promise.all([getAllTermuxMovies(), getPlumCloudItems()]);
     const cloudTitles = cloudItems.filter((item) => item.item_type !== "episode").map(plumCloudTitle);
     const matches = [...externalMovies, ...cloudTitles].filter((movie) =>
       `${movie.title} ${movie.description}`.toLowerCase().includes(term.toLowerCase())
     );
-    return withoutPublicViewsList(applyMetadataOverrides(mergeExternalMovies(rows ?? [], matches)));
+    return withoutPublicViewsList(applyMetadataOverrides(mergeExternalMovies([], matches)));
   });
 
-export const listChannels = createServerFn({ method: "GET" }).handler(async (): Promise<Channel[]> => {
-  const { data, error } = await publicClient()
-    .from("channels")
-    .select("*")
-    .eq("is_published", true)
-    .order("sort_order")
-    .order("created_at");
-  if (error) {
-    // Built-in channels remain visible even if the database is temporarily unavailable.
-    console.error("listChannels database query failed; showing built-in channels", error);
-    return mergeChannels([]);
-  }
-  return mergeChannels(data ?? []);
-});
+export const listChannels = createServerFn({ method: "GET" }).handler(async (): Promise<Channel[]> => mergeChannels([]));
 
 export type ChannelDetail = { channel: Channel; items: ChannelItem[]; others: Channel[] } | null;
 
@@ -625,51 +554,8 @@ export const getChannel = createServerFn({ method: "GET" })
       };
     }
 
-    const sb = publicClient();
-    const { data: channel } = await sb.from("channels").select("*").ilike("slug", slug).order("created_at", { ascending: true }).limit(1).maybeSingle();
-
-    if (channel) {
-      const [{ data: items }, { data: others }] = await Promise.all([
-        sb.from("channel_items").select("*").eq("channel_id", channel.id).order("position"),
-        sb.from("channels").select("*").eq("is_published", true).neq("id", channel.id).order("sort_order"),
-      ]);
-      // Drop RTMP publish addresses accidentally saved as viewer URLs; browsers only play HTTP(S) MP4/HLS.
-      const channelItems = (items ?? []).filter((item) => isBrowserPlayableSourceUrl(item.video_url));
-      // Keep the built-in PLUM screen-broadcast channel playable even when an older
-      // Supabase row exists without channel_items. The live HLS URL is resolved
-      // client-side from Edge Config because the phone's Quick Tunnel hostname rotates.
-      const builtin = BUILTIN_CHANNELS.find((b) => b.channel.slug.toLowerCase() === slug);
-      const recoveredItems: ChannelItem[] = channelItems.length
-        ? channelItems
-        : builtin?.streamUrl
-          ? [{
-              id: `item-${builtin.channel.id}`,
-              channel_id: channel.id,
-              title: `${builtin.channel.name} (Built-in Live Fallback)`,
-              video_url: builtin.streamUrl,
-              duration_seconds: null,
-              position: 0,
-              source_type: "hls",
-              created_at: channel.created_at,
-            }]
-          : builtin?.channel.slug === "prumsport-exclusive"
-            ? [{
-                id: `item-${builtin.channel.id}`,
-                channel_id: channel.id,
-                title: "prumSport Exclusive (Live Broadcast)",
-                video_url: "",
-                duration_seconds: null,
-                position: 0,
-                source_type: "hls",
-                created_at: channel.created_at,
-              }]
-            : [];
-      return { channel, items: recoveredItems, others: mergeChannels(others ?? []).filter((c) => c.id !== channel.id) };
-    }
-
     const builtin = BUILTIN_CHANNELS.find((b) => b.channel.slug.toLowerCase() === slug);
     if (!builtin) return null;
-
     const streamItem: ChannelItem = {
       id: `item-${builtin.channel.id}`,
       channel_id: builtin.channel.id,
@@ -680,13 +566,5 @@ export const getChannel = createServerFn({ method: "GET" })
       source_type: "hls",
       created_at: builtin.channel.created_at,
     };
-
-    const { data: dbOthers } = await sb.from("channels").select("*").eq("is_published", true).order("sort_order");
-    const allOthers = mergeChannels(dbOthers ?? []).filter((c) => c.slug.toLowerCase() !== slug);
-
-    return {
-      channel: builtin.channel,
-      items: builtin.streamUrl ? [streamItem] : [],
-      others: allOthers,
-    };
+    return { channel: builtin.channel, items: builtin.streamUrl ? [streamItem] : [], others: mergeChannels([]).filter((c) => c.slug.toLowerCase() !== slug) };
   });
