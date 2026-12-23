@@ -321,6 +321,11 @@ class MainActivity : ComponentActivity() {
             }
         })
 
+        // Make the APK feel like a dedicated streaming app: prevent WebView's
+        // long-press text selection and the browser-style copy/paste action menu.
+        webView.isLongClickable = false
+        webView.setOnLongClickListener { true }
+
         webView.isFocusable = true
         webView.isFocusableInTouchMode = true
         webView.requestFocus(View.FOCUS_DOWN)
