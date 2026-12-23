@@ -56,6 +56,11 @@ export function classifySource(raw: string | null | undefined, appOrigin: string
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return { type: "invalid", url };
 
+  // VCDN's hosted player is an iframe, not a raw video file.
+  if (parsed.hostname === "embed.vcdn.me" && parsed.pathname.split("/").filter(Boolean).length >= 1) {
+    return { type: "embed", url: parsed.href };
+  }
+
   const sameOrigin = parsed.origin === new URL(appOrigin).origin;
   const live = parsed.pathname.match(/^\/live\/([^/]+)\/?$/);
   if (sameOrigin && live?.[1]) return { type: "internal", url, slug: decodeURIComponent(live[1]) };
