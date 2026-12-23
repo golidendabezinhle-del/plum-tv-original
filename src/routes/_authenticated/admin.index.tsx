@@ -24,9 +24,6 @@ import { Img, Spinner } from "@/components/plum/Media";
 import { CATEGORIES, CATEGORY_LABEL, type Category, type Title } from "@/lib/plum/types";
 import { cn } from "@/lib/utils";
 import { BulkMediaImport } from "@/components/plum/admin/BulkMediaImport";
-import { BulkEpisodeImport } from "@/components/plum/admin/BulkEpisodeImport";
-import { UnimportedMovies } from "@/components/plum/admin/UnimportedMovies";
-import { ExternalSourceImport } from "@/components/plum/admin/ExternalSourceImport";
 import { METADATA_OVERRIDES } from "@/lib/plum/metadata-overrides";
 import { lookupTitleMetadata } from "@/lib/plum/metadata-lookup.functions";
 
@@ -196,12 +193,6 @@ function ContentList() {
           </Button>
         </div>
       </div>
-
-      <UnimportedMovies />
-
-      <ExternalSourceImport />
-
-      <BulkEpisodeImport />
 
       <BulkMediaImport />
 
