@@ -16,6 +16,8 @@ export async function adminAccess(input:{mode:"setup"|"login";email:string;pin:s
  setResponseHeader("Cache-Control","no-store");if(input.email.trim().toLowerCase()!==ADMIN_EMAIL)throw new Error("This email is not the designated PLUM TV administrator.");
  const sql=getDb();
  if(input.mode==="setup"){
+  const setupCode=process.env["PLUM_ADMIN_SETUP_CODE"];
+  if(!setupCode||!input.setupCode||input.setupCode!==setupCode)throw new Error("Enter the private first-time administrator setup code.");
   if(!input.recoveryAnswer||input.recoveryAnswer.trim().length<2||input.recoveryAnswer.length>120)throw new Error("Enter your recovery answer.");
   const ph=await hashSecret(input.pin),ah=await hashSecret(cleanAnswer(input.recoveryAnswer));
   const id=await sql.begin(async(tx:any)=>{
