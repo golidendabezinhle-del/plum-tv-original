@@ -161,7 +161,7 @@ function mergeChannels(dbChannels: Channel[]): Channel[] {
   });
   const existingSlugs = new Set(uniqueDatabase.map((channel) => channel.slug.toLowerCase()));
   const filtered = BUILTIN_CHANNELS
-    .filter((builtin) => !existingSlugs.has(builtin.channel.slug.toLowerCase()))
+    .filter((builtin) => !existingSlugs.has(builtin.channel.slug.toLowerCase()) && Boolean(builtin.streamUrl.trim()))
     .map((builtin) => builtin.channel);
   const featuredOrder = ["amc-thrillers", "sportsgrid-live", "red-bull-tv", "bein-sports-xtra"];
   const featuredRank = new Map(featuredOrder.map((slug, index) => [slug, index]));
