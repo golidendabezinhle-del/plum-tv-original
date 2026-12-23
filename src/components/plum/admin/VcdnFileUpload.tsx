@@ -31,29 +31,19 @@ export function VcdnFileUpload() {
     setProgress(0);
     try {
       const { token } = await getToken({ data: {} });
-      // @vcdn/browser@0.1.4 exports VcdnBrowserClient (not VcdnUploader).
-      // Its API accepts apiKey/baseUrl and reports byte-based progress.
-      const { VcdnBrowserClient } = await import("@vcdn/browser");
-      const client = new VcdnBrowserClient({
-        apiKey: token,
-        baseUrl: "https://cdn.vcdn.me",
-      });
-      const uploaded = await client.uploadFile(file, {
-        resume: true,
-        init: {
-          title: cleanTitle,
-          quality: "1080p",
-          ladderProfile: "full",
-        },
-        onProgress: ({ loaded, total }) => {
-          setProgress(total > 0 ? Math.max(0, Math.min(100, Math.round((loaded / total) * 100))) : 0);
+      // Use VCDN's documented browser SDK interface and public upload token.
+      const { VcdnUploader } = await import("@vcdn/browser");
+      const uploader = new VcdnUploader({ token });
+      const uploaded = await uploader.upload(file, {
+        title: cleanTitle,
+        onProgress: (percent) => {
+          setProgress(Math.max(0, Math.min(100, Math.round(percent))));
         },
       });
-      if (!uploaded.videoId) {
-        throw new Error("VCDN finished the upload but did not return a video ID. No catalogue entry was created.");
+      const embedUrl = uploaded.embedUrl;
+      if (!embedUrl || !/^https:\/\/embed\.vcdn\.me\//i.test(embedUrl)) {
+        throw new Error("VCDN did not return a valid player link. The upload may not have completed.");
       }
-      // The 0.1.4 SDK completion type returns videoId/status, not embedUrl.
-      const embedUrl = `https://embed.vcdn.me/${encodeURIComponent(uploaded.videoId)}`;
       await addToCatalog({
         data: {
           title: cleanTitle,
