@@ -39,7 +39,7 @@ function NotFoundComponent() {
 }
 
 function ErrorComponent({ reset }: ErrorComponentProps) {
-  const router = useRouter();
+  const router = useRouter();\n  const [showSplash, setShowSplash] = useState(true);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -169,7 +169,7 @@ function InstallBanner() {
   );
 }
 
-function RootComponent() {
+function PlumSplash() {\n  return (\n    <div className="plum-splash" role="status" aria-label="Loading PLUM TV">\n      <div className="plum-splash-mark">P</div>\n      <div className="plum-splash-wordmark">PLUM TV</div>\n      <div className="plum-splash-tagline">MOVIES <span>•</span> SERIES <span>•</span> LIVE TV</div>\n      <div className="plum-splash-loader"><span /></div>\n      <p className="plum-splash-credit">BROUGHT TO YOU BY SIYA STUDIOS</p>\n    </div>\n  );\n}\n\nfunction RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
 
