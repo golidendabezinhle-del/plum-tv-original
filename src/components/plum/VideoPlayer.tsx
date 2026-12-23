@@ -10,6 +10,7 @@ import {
   RotateCcw,
   RotateCw,
   Share2,
+  Download,
   Settings,
   SkipForward,
   Smartphone,
@@ -26,6 +27,7 @@ import { saveRecordedProgram } from "@/lib/plum/recording.functions";
 import { uploadMedia } from "@/lib/plum/upload";
 import { classifySource, type SourceType } from "@/lib/plum/source";
 import { formatTime } from "@/lib/plum/format";
+import { downloadOfflineVideo } from "@/lib/plum/offline";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -650,6 +652,26 @@ export function VideoPlayer(props: Props) {
     }
   }, [shareUrl, title]);
 
+  const downloadCurrent = useCallback(async () => {
+    if (mode !== "video") {
+      toast.error("Offline downloads need a direct MP4, M4V, WebM or MOV video. Live/HLS streams cannot be saved this way.");
+      return;
+    }
+    const url = new URL(info.url, window.location.origin).toString();
+    try {
+      const native = (window as Window & { PlumNative?: { downloadVideo?: (url: string, title: string, subtitle: string) => string } }).PlumNative;
+      if (typeof native?.downloadVideo === "function") {
+        native.downloadVideo(url, title, subtitle ?? "");
+        toast.success("Download added. Check My Downloads for progress.");
+        return;
+      }
+      await downloadOfflineVideo(url, title, subtitle);
+      toast.success("Saved on this device for offline viewing.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not download this video.");
+    }
+  }, [mode, info.url, title, subtitle]);
+
   const seekBy = useCallback(
     (d: number) => {
       const v = videoRef.current;
@@ -1124,6 +1146,11 @@ export function VideoPlayer(props: Props) {
 
             <div className="ml-auto flex items-center gap-1 md:gap-2">
               <button type="button" className={iconBtn} onClick={shareContent} aria-label="Share this content"><Share2 className="h-6 w-6" /></button>
+              {!realtime && !broadcast && mode === "video" && (
+                <button type="button" className={iconBtn} onClick={() => void downloadCurrent()} aria-label="Download for offline viewing">
+                  <Download className="h-6 w-6" />
+                </button>
+              )}
               <BrightnessControl value={brightness} onChange={setBrightness} open={showBright} setOpen={setShowBright} btn={iconBtn} />
 
               <DropdownMenu>
