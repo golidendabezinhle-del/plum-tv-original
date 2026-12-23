@@ -191,11 +191,17 @@ export async function getAllTermuxMovies():Promise<Title[]>{
   return [...fallback.filter(movie=>!movie.video_url||!urls.has(movie.video_url)),...live];
  }catch(error){console.warn("PLUM Termux movie server unavailable:",error);return fallback;}
 }
+function createdAtTimestamp(value: unknown): number {
+ if (value instanceof Date) return value.getTime();
+ if (typeof value === "number") return value;
+ const parsed = Date.parse(String(value ?? ""));
+ return Number.isFinite(parsed) ? parsed : 0;
+}
 function mergeExternalMovies(database:Title[],external:Title[]):Title[]{
  const byTitle=new Map(external.map(movie=>[movie.title.trim().toLowerCase(),movie]));
  const enriched=database.map(movie=>{const extra=byTitle.get(movie.title.trim().toLowerCase());return extra?{...movie,description:movie.description||extra.description,video_url:movie.video_url||extra.video_url||null,poster_url:movie.poster_url||extra.poster_url,backdrop_url:movie.backdrop_url||extra.backdrop_url}:movie});
  const existing=new Set(enriched.map(movie=>movie.title.trim().toLowerCase()));
- return [...enriched,...external.filter(movie=>!existing.has(movie.title.trim().toLowerCase()))].sort((a,b)=>b.created_at.localeCompare(a.created_at));
+ return [...enriched,...external.filter(movie=>!existing.has(movie.title.trim().toLowerCase()))].sort((a,b)=>createdAtTimestamp(b.created_at)-createdAtTimestamp(a.created_at));
 }
 
 export type HomeData={featured:Title[];trending:Title[];recent:Title[];popularMovies:Title[];african:Title[];series:Title[];drama:Title[];sports:Title[];shorts:Title[];featuredSoaps:Title[];channels:Channel[]};
