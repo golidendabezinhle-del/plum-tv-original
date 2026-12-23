@@ -1,235 +1,54 @@
-import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
-import { promisify } from "node:util";
-import { getCookie, getRequestHeader, setCookie, deleteCookie, setResponseHeader } from "@tanstack/react-start/server";
-import { getDb } from "@/lib/db.server";
-
-const scrypt = promisify(scryptCallback);
-const SESSION_COOKIE = "plum_session";
-const GOOGLE_STATE_COOKIE = "plum_google_state";
-const SESSION_SECONDS = 60 * 60 * 24 * 30;
-const ADMIN_EMAIL = "sibandanondumiso10@gmail.com";
-
-function digest(value: string) { return createHash("sha256").update(value).digest(); }
-function token() { return randomBytes(32).toString("hex"); }
-async function passwordHash(password: string) {
-  if (password.length < 10 || Buffer.byteLength(password, "utf8") > 1024) throw new Error("Use a password of at least 10 characters.");
-  const salt = randomBytes(16);
-  const derived = await scrypt(password, salt, 64) as Buffer;
-  return `scrypt$${salt.toString("hex")}$${derived.toString("hex")}`;
-}
-async function verifyPassword(password: string, stored: string | null) {
-  if (!stored) return false;
-  const [scheme, saltHex, hashHex] = stored.split("$");
-  if (scheme !== "scrypt" || !saltHex || !hashHex) return false;
-  const expected = Buffer.from(hashHex, "hex");
-  const actual = await scrypt(password, Buffer.from(saltHex, "hex"), expected.length) as Buffer;
-  return expected.length === actual.length && timingSafeEqual(expected, actual);
-}
-async function sendMail(to: string, subject: string, html: string) {
-  const key = process.env["RESEND_API_KEY"];
-  const from = process.env["PLUM_EMAIL_FROM"];
-  if (!key || !from) throw new Error("PLUM email delivery is not configured yet.");
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from, to: [to], subject, html }),
-    signal: AbortSignal.timeout(15000),
+import {createHash,randomBytes,scrypt as scryptCallback,timingSafeEqual} from "node:crypto";
+import {promisify} from "node:util";
+import {deleteCookie,getCookie,getRequestHeader,setCookie,setResponseHeader} from "@tanstack/react-start/server";
+import {getDb} from "@/lib/db.server";
+const scrypt=promisify(scryptCallback),COOKIE="plum_session",ADMIN_EMAIL="sibandanondumiso10@gmail.com",QUESTION="What was the name of your first school?";
+const digest=(v:string)=>createHash("sha256").update(v).digest(),makeToken=()=>randomBytes(32).toString("hex");
+async function hashSecret(v:string){const salt=randomBytes(16),key=await scrypt(v,salt,64) as Buffer;return `scrypt$${salt.toString("hex")}$${key.toString("hex")}`}
+async function verifySecret(v:string,stored:string|null){if(!stored)return false;const [scheme,salt,key]=stored.split("$");if(scheme!=="scrypt"||!salt||!key)return false;const expected=Buffer.from(key,"hex"),actual=await scrypt(v,Buffer.from(salt,"hex"),expected.length) as Buffer;return expected.length===actual.length&&timingSafeEqual(expected,actual)}
+const cleanAnswer=(v:string)=>v.normalize("NFKC").trim().replace(/\s+/g," ").toLocaleLowerCase("en-ZA");
+function setSession(t:string){setCookie(COOKIE,t,{httpOnly:true,secure:true,sameSite:"lax",path:"/",maxAge:2592000})}
+async function issueSession(sql:any,id:string){const t=makeToken();await sql`insert into public.plum_sessions(user_id,token_hash,expires_at,user_agent) values(${id}::uuid,${digest(t)},now()+interval '30 days',${(getRequestHeader("user-agent")??"").slice(0,500)})`;setSession(t)}
+async function assertNotLocked(u:any){if(u?.pin_locked_until&&new Date(String(u.pin_locked_until)).getTime()>Date.now())throw new Error("Too many attempts. Please wait 15 minutes and try again.")}
+async function failed(sql:any,id:string){await sql`update public.plum_users set failed_pin_attempts=failed_pin_attempts+1,pin_locked_until=case when failed_pin_attempts>=4 then now()+interval '15 minutes' else pin_locked_until end where id=${id}::uuid`}
+async function clear(sql:any,id:string){await sql`update public.plum_users set failed_pin_attempts=0,pin_locked_until=null where id=${id}::uuid`}
+export async function adminAccess(input:{mode:"setup"|"login";email:string;pin:string;recoveryAnswer?:string}){
+ setResponseHeader("Cache-Control","no-store");if(input.email.trim().toLowerCase()!==ADMIN_EMAIL)throw new Error("This email is not the designated PLUM TV administrator.");
+ const sql=getDb();
+ if(input.mode==="setup"){
+  if(!input.recoveryAnswer||input.recoveryAnswer.trim().length<2||input.recoveryAnswer.length>120)throw new Error("Enter your recovery answer.");
+  const ph=await hashSecret(input.pin),ah=await hashSecret(cleanAnswer(input.recoveryAnswer));
+  const id=await sql.begin(async(tx:any)=>{
+   await tx`select pg_advisory_xact_lock(hashtext('plum-tv-first-admin-setup'))`;
+   const admins=await tx`select count(*)::int as n from public.plum_user_roles where role='admin'`;
+   if(Number(admins[0]?.n??0)>0)throw new Error("Administrator setup is already complete. Please sign in.");
+   const existing=await tx`select id,disabled_at from public.plum_users where email_normalized=${ADMIN_EMAIL} limit 1`;
+   if(existing[0]?.disabled_at)throw new Error("This administrator account is disabled.");
+   let uid:string;
+   if(existing[0]){uid=String(existing[0].id);await tx`update public.plum_users set admin_pin_hash=${ph},recovery_answer_hash=${ah},email_verified_at=coalesce(email_verified_at,now()),updated_at=now() where id=${uid}::uuid`}
+   else{const rows=await tx`insert into public.plum_users(email,display_name,email_verified_at,admin_pin_hash,recovery_answer_hash) values(${ADMIN_EMAIL},'PLUM TV Administrator',now(),${ph},${ah}) returning id`;uid=String(rows[0].id)}
+   await tx`insert into public.plum_user_roles(user_id,role) values(${uid}::uuid,'admin') on conflict do nothing`;return uid;
   });
-  if (!response.ok) throw new Error("PLUM could not send the email. Please try again later.");
+  await issueSession(sql,id);return{signedIn:true,setupComplete:true};
+ }
+ const rows=await sql`select id,admin_pin_hash,disabled_at,failed_pin_attempts,pin_locked_until from public.plum_users where email_normalized=${ADMIN_EMAIL} limit 1`,u=rows[0];
+ if(!u||u.disabled_at)throw new Error("Administrator account is not set up yet. Choose First-time admin setup.");
+ await assertNotLocked(u);const role=await sql`select 1 from public.plum_user_roles where user_id=${u.id}::uuid and role='admin' limit 1`;
+ if(!role[0]||!await verifySecret(input.pin,(u.admin_pin_hash as string|null)??null)){await failed(sql,String(u.id));throw new Error("Administrator email or PIN is incorrect.")}
+ await clear(sql,String(u.id));await issueSession(sql,String(u.id));return{signedIn:true,setupComplete:true};
 }
-function baseUrl() {
-  const value = process.env["PLUM_APP_URL"];
-  if (!value) throw new Error("PLUM_APP_URL is not configured.");
-  const url = new URL(value);
-  if (url.protocol !== "https:") throw new Error("PLUM_APP_URL must use HTTPS.");
-  return url.origin;
+export async function recoverAdminPin(input:{email:string;recoveryAnswer:string;newPin:string}){
+ setResponseHeader("Cache-Control","no-store");if(input.email.trim().toLowerCase()!==ADMIN_EMAIL)throw new Error("Recovery details are incorrect.");
+ const sql=getDb(),rows=await sql`select id,recovery_answer_hash,disabled_at,failed_pin_attempts,pin_locked_until from public.plum_users where email_normalized=${ADMIN_EMAIL} limit 1`,u=rows[0];
+ if(!u||u.disabled_at)throw new Error("Recovery details are incorrect.");await assertNotLocked(u);
+ const role=await sql`select 1 from public.plum_user_roles where user_id=${u.id}::uuid and role='admin' limit 1`;
+ if(!role[0]||!await verifySecret(cleanAnswer(input.recoveryAnswer),(u.recovery_answer_hash as string|null)??null)){await failed(sql,String(u.id));throw new Error("Recovery details are incorrect.")}
+ const ph=await hashSecret(input.newPin);await sql`update public.plum_users set admin_pin_hash=${ph},failed_pin_attempts=0,pin_locked_until=null,updated_at=now() where id=${u.id}::uuid`;
+ await sql`update public.plum_sessions set revoked_at=now() where user_id=${u.id}::uuid and revoked_at is null`;await issueSession(sql,String(u.id));return{pinReset:true};
 }
-function secureCookieOptions() {
-  return { httpOnly: true, secure: true, sameSite: "lax" as const, path: "/", maxAge: SESSION_SECONDS };
+export async function getPlumSession(){
+ setResponseHeader("Cache-Control","no-store");const raw=getCookie(COOKIE);if(!raw||!/^[a-f0-9]{64}$/.test(raw))return null;
+ const sql=getDb(),rows=await sql`select u.id,u.email,u.display_name,true as is_admin from public.plum_sessions s join public.plum_users u on u.id=s.user_id join public.plum_user_roles r on r.user_id=u.id and r.role='admin' where s.token_hash=${digest(raw)} and s.revoked_at is null and s.expires_at>now() and u.disabled_at is null limit 1`;
+ if(!rows[0]){deleteCookie(COOKIE,{path:"/",secure:true,sameSite:"lax"});return null}await sql`update public.plum_sessions set last_seen_at=now() where token_hash=${digest(raw)}`;return rows[0];
 }
-
-export async function registerPlumAccount(input: { email: string; password: string; displayName?: string | undefined }) {
-  setResponseHeader("Cache-Control", "no-store");
-  const email = input.email.trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) throw new Error("Enter a valid email address.");
-  const hash = await passwordHash(input.password);
-  const verifyToken = token();
-  const sql = getDb();
-  const rows = await sql`
-    insert into public.plum_users (email, password_hash, display_name)
-    values (${email}, ${hash}, ${(input.displayName ?? "").trim().slice(0, 80)})
-    on conflict (email_normalized) do nothing
-    returning id
-  `;
-  if (!rows[0]) throw new Error("An account with that email already exists.");
-  const userId = rows[0]["id"] as string;
-  await sql`insert into public.plum_email_verification_tokens (user_id, token_hash, expires_at)
-    values (${userId}, ${digest(verifyToken)}, now() + interval '30 minutes')`;
-  const link = new URL("/verify-email", baseUrl());
-  link.searchParams.set("token", verifyToken);
-  try {
-    await sendMail(email, "Verify your PLUM TV account", `<p>Welcome to PLUM TV.</p><p><a href="${link.href}">Verify your email address</a></p><p>This link expires in 30 minutes.</p>`);
-  } catch (error) {
-    await sql`delete from public.plum_users where id = ${userId}::uuid`;
-    throw error;
-  }
-  return { verificationSent: true };
-}
-
-export async function verifyPlumEmail(rawToken: string) {
-  setResponseHeader("Cache-Control", "no-store");
-  if (!/^[a-f0-9]{64}$/.test(rawToken)) throw new Error("This verification link is invalid or expired.");
-  const sql = getDb();
-  const rows = await sql`
-    update public.plum_email_verification_tokens
-    set consumed_at = now()
-    where token_hash = ${digest(rawToken)} and consumed_at is null and expires_at > now()
-    returning user_id
-  `;
-  if (!rows[0]) throw new Error("This verification link is invalid or expired.");
-  const userId = rows[0]["user_id"] as string;
-  await sql`update public.plum_users set email_verified_at = coalesce(email_verified_at, now()), updated_at = now() where id = ${userId}::uuid`;
-  await sql`insert into public.plum_user_roles (user_id, role)
-    select id, 'admin' from public.plum_users
-    where id = ${userId}::uuid and email_normalized = ${ADMIN_EMAIL} and email_verified_at is not null
-    on conflict do nothing`;
-  return { verified: true };
-}
-
-export async function signInPlumAccount(input: { email: string; password: string }) {
-  setResponseHeader("Cache-Control", "no-store");
-  const email = input.email.trim().toLowerCase();
-  const sql = getDb();
-  const rows = await sql`select id, password_hash, email_verified_at, disabled_at from public.plum_users where email_normalized = ${email} limit 1`;
-  const user = rows[0];
-  const valid = await verifyPassword(input.password, (user?.["password_hash"] as string | null) ?? null);
-  if (!user || !valid || user["disabled_at"]) throw new Error("Email or password is incorrect.");
-  if (!user["email_verified_at"]) throw new Error("Please verify your email before signing in.");
-  const sessionToken = token();
-  await sql`insert into public.plum_sessions (user_id, token_hash, expires_at, user_agent)
-    values (${user["id"]}::uuid, ${digest(sessionToken)}, now() + interval '30 days', ${(getRequestHeader("user-agent") ?? "").slice(0, 500)})`;
-  setCookie(SESSION_COOKIE, sessionToken, secureCookieOptions());
-  return { signedIn: true };
-}
-
-export async function getPlumSession() {
-  setResponseHeader("Cache-Control", "no-store");
-  const raw = getCookie(SESSION_COOKIE);
-  if (!raw || !/^[a-f0-9]{64}$/.test(raw)) return null;
-  const sql = getDb();
-  const rows = await sql`
-    select u.id, u.email, u.display_name, u.email_verified_at,
-      exists(select 1 from public.plum_user_roles r where r["user_id"] = u.id and r.role = 'admin') as is_admin
-    from public.plum_sessions s join public.plum_users u on u.id = s["user_id"]
-    where s.token_hash = ${digest(raw)} and s.revoked_at is null and s.expires_at > now() and u.disabled_at is null
-    limit 1
-  `;
-  if (!rows[0]) { deleteCookie(SESSION_COOKIE, { path: "/", secure: true, sameSite: "lax" }); return null; }
-  await sql`update public.plum_sessions set last_seen_at = now() where token_hash = ${digest(raw)}`;
-  return rows[0];
-}
-
-export async function signOutPlumAccount() {
-  const raw = getCookie(SESSION_COOKIE);
-  if (raw && /^[a-f0-9]{64}$/.test(raw)) {
-    await getDb()`update public.plum_sessions set revoked_at = now() where token_hash = ${digest(raw)} and revoked_at is null`;
-  }
-  deleteCookie(SESSION_COOKIE, { path: "/", secure: true, sameSite: "lax" });
-  setResponseHeader("Cache-Control", "no-store");
-  return { signedOut: true };
-}
-
-
-export async function startGooglePlumOAuth() {
-  const clientId = process.env["GOOGLE_CLIENT_ID"];
-  if (!clientId) throw new Error("Google sign-in is not configured for PLUM TV yet.");
-  const state = token();
-  setCookie(GOOGLE_STATE_COOKIE, state, { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 600 });
-  const callback = new URL("/auth/google/callback", baseUrl()).href;
-  const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
-  url.searchParams.set("client_id", clientId);
-  url.searchParams.set("redirect_uri", callback);
-  url.searchParams.set("response_type", "code");
-  url.searchParams.set("scope", "openid email profile");
-  url.searchParams.set("state", state);
-  url.searchParams.set("prompt", "select_account");
-  return { url: url.href };
-}
-
-export async function finishGooglePlumOAuth(input: { code: string; state: string }) {
-  setResponseHeader("Cache-Control", "no-store");
-  const expectedState = getCookie(GOOGLE_STATE_COOKIE);
-  deleteCookie(GOOGLE_STATE_COOKIE, { path: "/", secure: true, sameSite: "lax" });
-  if (!expectedState || !input.state || input.state !== expectedState) throw new Error("Google sign-in state check failed. Please try again.");
-  const clientId = process.env["GOOGLE_CLIENT_ID"];
-  const clientSecret = process.env["GOOGLE_CLIENT_SECRET"];
-  if (!clientId || !clientSecret) throw new Error("Google sign-in is not configured for PLUM TV yet.");
-  const callback = new URL("/auth/google/callback", baseUrl()).href;
-  const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ code: input.code, client_id: clientId, client_secret: clientSecret, redirect_uri: callback, grant_type: "authorization_code" }),
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!tokenResponse.ok) throw new Error("Google could not complete sign-in. Please try again.");
-  const tokenPayload = await tokenResponse.json() as { access_token?: string; token_type?: string };
-  if (!tokenPayload.access_token || tokenPayload.token_type?.toLowerCase() !== "bearer") throw new Error("Google returned an invalid sign-in response.");
-  const profileResponse = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
-    headers: { Authorization: `Bearer ${tokenPayload.access_token}` },
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!profileResponse.ok) throw new Error("PLUM could not verify your Google account.");
-  const profile = await profileResponse.json() as { sub?: string; email?: string; email_verified?: boolean; name?: string };
-  if (!profile.sub || !profile.email || profile.email_verified !== true) throw new Error("Use a Google account with a verified email address.");
-  const email = profile.email.trim().toLowerCase();
-  const sql = getDb();
-  const rows = await sql`
-    insert into public.plum_users (email, display_name, email_verified_at)
-    values (${email}, ${(profile.name ?? "").slice(0, 80)}, now())
-    on conflict (email_normalized) do update set
-      email_verified_at = coalesce(public.plum_users.email_verified_at, now()),
-      display_name = case when public.plum_users.display_name = '' then excluded.display_name else public.plum_users.display_name end,
-      updated_at = now()
-    where public.plum_users.disabled_at is null
-    returning id
-  `;
-  if (!rows[0]) throw new Error("This PLUM TV account is disabled.");
-  const userId = rows[0]["id"] as string;
-  if (email === ADMIN_EMAIL) {
-    await sql`insert into public.plum_user_roles (user_id, role) values (${userId}::uuid, 'admin') on conflict do nothing`;
-  }
-  const sessionToken = token();
-  await sql`insert into public.plum_sessions (user_id, token_hash, expires_at, user_agent)
-    values (${userId}::uuid, ${digest(sessionToken)}, now() + interval '30 days', ${(getRequestHeader("user-agent") ?? "").slice(0, 500)})`;
-  setCookie(SESSION_COOKIE, sessionToken, secureCookieOptions());
-  return { signedIn: true };
-}
-
-export async function requestPlumPasswordReset(emailInput: string) {
-  setResponseHeader("Cache-Control", "no-store");
-  const email = emailInput.trim().toLowerCase();
-  const sql = getDb();
-  const rows = await sql`select id from public.plum_users where email_normalized = ${email} and email_verified_at is not null and disabled_at is null limit 1`;
-  if (!rows[0]) return { accepted: true };
-  const raw = token();
-  await sql`insert into public.plum_password_reset_tokens (user_id, token_hash, expires_at)
-    values (${rows[0]["id"]}::uuid, ${digest(raw)}, now() + interval '30 minutes')`;
-  const link = new URL("/reset-password", baseUrl());
-  link.searchParams.set("token", raw);
-  await sendMail(email, "Reset your PLUM TV password", `<p><a href="${link.href}">Choose a new PLUM TV password</a></p><p>This link expires in 30 minutes.</p>`);
-  return { accepted: true };
-}
-
-export async function resetPlumPassword(input: { token: string; password: string }) {
-  setResponseHeader("Cache-Control", "no-store");
-  if (!/^[a-f0-9]{64}$/.test(input.token)) throw new Error("This reset link is invalid or expired.");
-  const hash = await passwordHash(input.password);
-  const sql = getDb();
-  const rows = await sql`update public.plum_password_reset_tokens set consumed_at = now()
-    where token_hash = ${digest(input.token)} and consumed_at is null and expires_at > now()
-    returning user_id`;
-  if (!rows[0]) throw new Error("This reset link is invalid or expired.");
-  await sql`update public.plum_users set password_hash = ${hash}, updated_at = now() where id = ${rows[0]["user_id"]}::uuid`;
-  await sql`update public.plum_sessions set revoked_at = now() where user_id = ${rows[0]["user_id"]}::uuid and revoked_at is null`;
-  return { passwordChanged: true };
-}
+export async function signOutPlumAccount(){const raw=getCookie(COOKIE);if(raw&&/^[a-f0-9]{64}$/.test(raw))await getDb()`update public.plum_sessions set revoked_at=now() where token_hash=${digest(raw)} and revoked_at is null`;deleteCookie(COOKIE,{path:"/",secure:true,sameSite:"lax"});setResponseHeader("Cache-Control","no-store");return{signedOut:true}}
