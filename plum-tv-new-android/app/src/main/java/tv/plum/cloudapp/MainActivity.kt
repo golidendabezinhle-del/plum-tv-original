@@ -13,9 +13,9 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import android.view.Gravity
 import android.view.View
-import androidx.activity.ComponentActivity
+import android.app.Activity
 
-class MainActivity : ComponentActivity() {
+class MainActivity : Activity() {
     private lateinit var web: WebView
     private val site = "https://plum.cloud-plus.aclclouds.online/"
     private val apk = "https://plum.cloud-plus.aclclouds.online/downloads/plum-tv-new.apk"
