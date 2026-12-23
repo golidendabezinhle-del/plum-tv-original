@@ -3,8 +3,8 @@ import { requirePlumAdmin } from '@/integrations/plum/auth-middleware';
 
 type CinemetaMeta = {
   id?: string; name?: string; title?: string; type?: string; releaseInfo?: string;
-  year?: number; description?: string; poster?: string; background?: string;
-  genres?: string[]; imdbRating?: string;
+  year?: number | string; description?: string; poster?: string; background?: string;
+  genres?: string[]; genre?: string[]; imdbRating?: string;
 };
 
 function inputUrl(value: unknown): string {
@@ -41,11 +41,32 @@ function norm(value: string) { return value.toLowerCase().normalize('NFKD').repl
 
 async function cinemeta(path: string): Promise<CinemetaMeta | CinemetaMeta[] | null> {
   const response = await fetch(`https://v3-cinemeta.strem.io/${path}`, {
-    headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(12000),
+    headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15000),
   });
   if (!response.ok) return null;
   const data = await response.json() as { meta?: CinemetaMeta; metas?: CinemetaMeta[] };
   return data.meta || data.metas || null;
+}
+
+async function detailedMeta(meta: CinemetaMeta): Promise<CinemetaMeta> {
+  if (!meta.id || !meta.type || !['movie', 'series'].includes(meta.type)) return meta;
+  try {
+    const details = await cinemeta(`meta/${meta.type}/${encodeURIComponent(meta.id)}.json`);
+    if (details && !Array.isArray(details)) {
+      return {
+        ...meta,
+        ...details,
+        name: details.name || meta.name,
+        title: details.title || meta.title,
+        description: details.description || meta.description,
+        releaseInfo: details.releaseInfo || meta.releaseInfo,
+        poster: details.poster || meta.poster,
+        background: details.background || meta.background,
+        genres: details.genres || details.genre || meta.genres || meta.genre || [],
+      };
+    }
+  } catch { /* return the search result if the detail service is unavailable */ }
+  return { ...meta, genres: meta.genres || meta.genre || [] };
 }
 
 export const lookupTitleMetadata = createServerFn({ method: 'POST' })
@@ -62,7 +83,7 @@ export const lookupTitleMetadata = createServerFn({ method: 'POST' })
       for (const type of ['movie', 'series']) {
         try {
           const meta = await cinemeta(`meta/${type}/${imdbId}.json`);
-          if (meta && !Array.isArray(meta)) return { meta, matchedBy: 'IMDb ID' };
+          if (meta && !Array.isArray(meta)) return { meta: await detailedMeta(meta), matchedBy: 'IMDb ID' };
         } catch { /* try the other type */ }
       }
       return { meta: null, matchedBy: null };
@@ -92,5 +113,5 @@ export const lookupTitleMetadata = createServerFn({ method: 'POST' })
     if (!best || (second && second.score === best.score && norm(best.meta.name || best.meta.title || '') !== norm(second.meta.name || second.meta.title || ''))) {
       return { meta: null, matchedBy: null };
     }
-    return { meta: best.meta, matchedBy: best.score === 1 ? 'Exact title' : 'Title match' };
+    return { meta: await detailedMeta(best.meta), matchedBy: best.score === 1 ? 'Exact title' : 'Title match' };
   });
