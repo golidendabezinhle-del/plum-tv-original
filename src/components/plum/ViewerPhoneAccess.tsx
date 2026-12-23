@@ -27,7 +27,7 @@ export function ViewerPhoneAccess({onSuccess}:{onSuccess?:()=>void}){
     </div>
     <div className="space-y-1">
       <Label htmlFor="viewer-pin">6-digit PIN</Label>
-      <Input id="viewer-pin" type="password" inputMode="numeric" autoComplete={signup?"new-password":"current-password"} pattern="[0-9]{6}" maxLength={6} minLength={6} placeholder="Enter your 6-digit PIN" value={pin} onChange={e=>setPin(e.target.value.replace(/\\D/g,"").slice(0,6))} required/>
+      <Input id="viewer-pin" type="password" inputMode="numeric" autoComplete={signup?"new-password":"current-password"} pattern="[0-9]{6}" maxLength={6} minLength={6} placeholder="Enter your 6-digit PIN" value={pin} onChange={e=>setPin(e.target.value.replace(/\D/g,"").slice(0,6))} required/>
     </div>
     <Button type="submit" className="w-full" disabled={busy||pin.length!==6}>{busy?"Please wait…":signup?"Create account":"Sign in"}</Button>
     <button type="button" className="w-full text-xs text-primary underline" onClick={()=>setSignup(v=>!v)}>{signup?"I already have an account":"Create a new account"}</button>
