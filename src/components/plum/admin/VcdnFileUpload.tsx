@@ -31,15 +31,29 @@ export function VcdnFileUpload() {
     setProgress(0);
     try {
       const { token } = await getToken({ data: {} });
-      const { VcdnUploader } = await import("@vcdn/browser");
-      const uploader = new VcdnUploader({ token });
-      const uploaded = await uploader.upload(file, {
-        onProgress: (percent) => {
-          setProgress(Math.max(0, Math.min(100, Math.round(percent))));
+      // @vcdn/browser@0.1.4 exports VcdnBrowserClient (not VcdnUploader).
+      // Its API accepts apiKey/baseUrl and reports byte-based progress.
+      const { VcdnBrowserClient } = await import("@vcdn/browser");
+      const client = new VcdnBrowserClient({
+        apiKey: token,
+        baseUrl: "https://cdn.vcdn.me",
+      });
+      const uploaded = await client.uploadFile(file, {
+        resume: true,
+        init: {
+          title: cleanTitle,
+          quality: "1080p",
+          ladderProfile: "full",
+        },
+        onProgress: ({ loaded, total }) => {
+          setProgress(total > 0 ? Math.max(0, Math.min(100, Math.round((loaded / total) * 100))) : 0);
         },
       });
-      if (!uploaded.embedUrl) throw new Error("VCDN completed the upload without returning a player URL.");
-      const embedUrl = uploaded.embedUrl;
+      if (!uploaded.videoId) {
+        throw new Error("VCDN finished the upload but did not return a video ID. No catalogue entry was created.");
+      }
+      // The 0.1.4 SDK completion type returns videoId/status, not embedUrl.
+      const embedUrl = `https://embed.vcdn.me/${encodeURIComponent(uploaded.videoId)}`;
       await addToCatalog({
         data: {
           title: cleanTitle,
@@ -56,7 +70,8 @@ export function VcdnFileUpload() {
       toast.success("Video uploaded to VCDN and added to the PLUM catalogue.");
       void queryClient.invalidateQueries();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "VCDN upload failed. No catalogue entry was created.");
+      const message = error instanceof Error ? error.message : "VCDN upload failed. No catalogue entry was created.";
+      toast.error(message);
       void queryClient.invalidateQueries();
     } finally {
       setBusy(false);
