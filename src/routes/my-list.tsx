@@ -14,7 +14,8 @@ import { getMyPlumList, toggleMyPlumList } from "@/lib/plum/my-list.functions";
 const homeQuery = queryOptions({ queryKey: ["home"], queryFn: () => getHome(), staleTime: 60_000 });
 const KEY = "plumtv.my-list.v1";
 
-const EMPTY_HOME = { featured: [], trending: [], recent: [], popularMovies: [], african: [], series: [], drama: [], sports: [], shorts: [], featuredSoaps: [], channels: [] } as Awaited<ReturnType<typeof getHome>>;\nexport const Route = createFileRoute("/my-list")({ loader: async ({ context }) => { try { return await context.queryClient.ensureQueryData(homeQuery); } catch (error) { console.error("PLUM My List catalogue loader failed:", error); return context.queryClient.setQueryData(homeQuery.queryKey, EMPTY_HOME); } }, component: MyListPage });
+const EMPTY_HOME = { featured: [], trending: [], recent: [], popularMovies: [], african: [], series: [], drama: [], sports: [], shorts: [], featuredSoaps: [], channels: [] } as Awaited<ReturnType<typeof getHome>>;
+export const Route = createFileRoute("/my-list")({ loader: async ({ context }) => { try { return await context.queryClient.ensureQueryData(homeQuery); } catch (error) { console.error("PLUM My List catalogue loader failed:", error); return context.queryClient.setQueryData(homeQuery.queryKey, EMPTY_HOME); } }, component: MyListPage });
 
 function MyListPage() {
   const { data } = useSuspenseQuery(homeQuery);
