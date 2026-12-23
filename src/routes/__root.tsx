@@ -38,8 +38,14 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ reset }: ErrorComponentProps) {
+function ErrorComponent({ reset, error }: ErrorComponentProps) {
   const router = useRouter();
+  const isAdminRoute = router.state.location.pathname.startsWith("/admin");
+  const diagnostic = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+
+  useEffect(() => {
+    console.error("PLUM TV route loading error:", error);
+  }, [error]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -50,6 +56,12 @@ function ErrorComponent({ reset }: ErrorComponentProps) {
         <p className="mt-2 text-sm text-muted-foreground">
           Something went wrong on our end. You can try refreshing or head back home.
         </p>
+        {isAdminRoute && (
+          <details className="mt-4 rounded-md border border-border p-3 text-left">
+            <summary className="cursor-pointer text-sm font-medium">Technical error details</summary>
+            <pre className="mt-2 whitespace-pre-wrap break-words text-xs text-muted-foreground">{diagnostic}</pre>
+          </details>
+        )}
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
