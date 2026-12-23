@@ -46,13 +46,14 @@ export function PageShell({children,padTop=true}:{children:React.ReactNode;padTo
         <nav aria-label="Main navigation" className="plum-site-nav flex w-full items-center gap-1 overflow-x-auto whitespace-nowrap text-[13px] font-semibold sm:w-auto sm:flex-1 sm:justify-end md:gap-2">
           <Link to="/" activeOptions={{exact:true}}>Home</Link>
           <Link to="/explore">Explore</Link>
+          <Link to="/search" search={{q:""}}>Search</Link>
           <Link to="/live">Live TV</Link>
           <Link to="/my-list">My List</Link>
           <Link to="/downloads">Downloads</Link>
-          <Link to={session?.is_admin===true ? "/admin" : "/auth"} className="plum-nav-admin">Admin</Link>
+          {session?.is_admin===true&&<Link to="/admin" className="plum-nav-admin">Admin</Link>}
           {session?.is_admin===true&&<Link to="/admin/support">Support inbox</Link>}
           {session
-            ? <button type="button" onClick={()=>void signOut()} className="plum-nav-action">Sign out</button>
+            ? <button type="button" onClick={()=>void signOut()} className="plum-nav-action" aria-label="Sign out of PLUM TV">Sign out</button>
             : <Link to="/join" search={{ref:undefined}} className="plum-nav-action">Sign in</Link>}
         </nav>
       </div>
