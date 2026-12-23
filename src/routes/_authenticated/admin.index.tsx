@@ -187,7 +187,7 @@ function ContentList() {
             {repairMetadata.isPending ? "Repairing metadata…" : "Repair missing metadata"}
           </Button>
           <Button asChild>
-            <Link to="/admin/upload"><Plus className="h-4 w-4" /> Upload content</Link>
+            <a href="/admin/upload" className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"><Plus className="h-4 w-4" /> Upload content</a>
           </Button>
         </div>
       </div>
