@@ -2,6 +2,7 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { getBrowse } from "@/lib/plum/catalog.functions";
+import { STATIC_IMPORTED_MOVIES } from "@/lib/plum/static-imported-movies";
 import { BROWSE, isBrowseKey, type BrowseKey } from "@/lib/plum/types";
 import { PageShell } from "@/components/plum/PageShell";
 import { EmptyState, TitleGrid } from "@/components/plum/Media";
@@ -39,9 +40,17 @@ function Browse() {
   const { category } = Route.useParams();
   const key = category as BrowseKey;
   const { data } = useSuspenseQuery(browseQuery(key));
+  // Keep the browse catalogue visible even if a server-function response is empty.
+  // Merge the public static import batch with Neon results without duplicating titles.
+  const fallback = STATIC_IMPORTED_MOVIES.filter((title) =>
+    (!BROWSE[key].category || title.category === BROWSE[key].category) &&
+    (!BROWSE[key].african || title.is_african),
+  );
+  const byTitle = new Set(data.map((title) => title.title.trim().toLowerCase()));
+  const visibleData = [...data, ...fallback.filter((title) => !byTitle.has(title.title.trim().toLowerCase()))];
   const [genre, setGenre] = useState<string | null>(null);
-  const genres = useMemo(() => [...new Set(data.flatMap((t) => t.genres))].sort(), [data]);
-  const list = genre ? data.filter((t) => t.genres.includes(genre)) : data;
+  const genres = useMemo(() => [...new Set(visibleData.flatMap((t) => t.genres))].sort(), [visibleData]);
+  const list = genre ? visibleData.filter((t) => t.genres.includes(genre)) : visibleData;
 
   return (
     <PageShell>
