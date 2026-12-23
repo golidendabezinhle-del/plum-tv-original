@@ -8,8 +8,6 @@ type CinemetaMeta = {
 };
 
 function inputUrl(value: unknown): string {
-  // Signed CDN links can contain long path tokens. Keep the same 8 KB limit
-  // used by the direct video importer and never trim or rebuild the URL.
   if (typeof value !== 'string' || value.length > 8000) throw new Error('Paste a valid content link (maximum 8 KB).');
   let url: URL;
   try { url = new URL(value.trim()); } catch { throw new Error('Paste a valid HTTP or HTTPS content link.'); }
@@ -21,15 +19,8 @@ function decodePathSegment(value: string): string {
   try { return decodeURIComponent(value); } catch { return value; }
 }
 
-function queryFromUrl(raw: string): string {
-  const url = new URL(raw);
-  const param = url.searchParams.get('title') || url.searchParams.get('q');
-  const imdb = url.pathname.match(/\b(tt\d{5,})\b/i)?.[1];
-  if (imdb) return '';
-  // Signed media providers commonly put the real filename after a nested
-  // /video/.../video.mp4/ path. Use the final path segment, not the token.
-  const slug = decodePathSegment(url.pathname.split('/').filter(Boolean).pop() || '');
-  return (param || slug)
+function cleanQuery(value: string): string {
+  return value
     .replace(/\.(mp4|mkv|webm|m3u8|mov|avi|m4v)$/i, '')
     .replace(/[._+\-]+/g, ' ')
     .replace(/\b(19|20|21)\d{2}\b/g, ' ')
@@ -37,15 +28,20 @@ function queryFromUrl(raw: string): string {
     .replace(/\s+/g, ' ').trim();
 }
 
-function norm(value: string) { return value.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, ' ').trim(); }
-function yearOf(meta: CinemetaMeta): number | undefined {
-  const found = String(meta.releaseInfo || meta.year || '').match(/\b(18|19|20|21)\d{2}\b/)?.[0];
-  return found ? Number(found) : undefined;
+function queryFromUrl(raw: string): string {
+  const url = new URL(raw);
+  const param = url.searchParams.get('title') || url.searchParams.get('q');
+  const imdb = url.pathname.match(/\b(tt\d{5,})\b/i)?.[1];
+  if (imdb) return '';
+  const slug = decodePathSegment(url.pathname.split('/').filter(Boolean).pop() || '');
+  return cleanQuery(param || slug);
 }
+
+function norm(value: string) { return value.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, ' ').trim(); }
 
 async function cinemeta(path: string): Promise<CinemetaMeta | CinemetaMeta[] | null> {
   const response = await fetch(`https://v3-cinemeta.strem.io/${path}`, {
-    headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(10000),
+    headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(12000),
   });
   if (!response.ok) return null;
   const data = await response.json() as { meta?: CinemetaMeta; metas?: CinemetaMeta[] };
@@ -56,10 +52,11 @@ export const lookupTitleMetadata = createServerFn({ method: 'POST' })
   .middleware([requirePlumAdmin])
   .inputValidator((data: unknown) => {
     if (!data || typeof data !== 'object' || !('url' in data)) throw new Error('A content link is required.');
-    return { url: inputUrl((data as { url: unknown }).url) };
+    const input = data as { url: unknown; title?: unknown };
+    const title = typeof input.title === 'string' ? cleanQuery(input.title.trim().slice(0, 240)) : '';
+    return { url: inputUrl(input.url), title };
   })
   .handler(async ({ data }) => {
-
     const imdbId = data.url.match(/\b(tt\d{5,})\b/i)?.[1];
     if (imdbId) {
       for (const type of ['movie', 'series']) {
@@ -71,8 +68,8 @@ export const lookupTitleMetadata = createServerFn({ method: 'POST' })
       return { meta: null, matchedBy: null };
     }
 
-    const query = queryFromUrl(data.url);
-    if (query.length < 2) return { meta: null, matchedBy: null };
+    const query = data.title || queryFromUrl(data.url);
+    if (query.length < 2) return { meta: null, matchedBy: null, needsTitle: true };
     const wanted = norm(query);
     const words = wanted.split(' ').filter(Boolean);
     const matches: { meta: CinemetaMeta; score: number }[] = [];
@@ -92,7 +89,7 @@ export const lookupTitleMetadata = createServerFn({ method: 'POST' })
     matches.sort((a, b) => b.score - a.score);
     const best = matches[0];
     const second = matches[1];
-    if (!best || (second && second.score === best.score && norm(best.meta.name || '') !== norm(second.meta.name || ''))) {
+    if (!best || (second && second.score === best.score && norm(best.meta.name || best.meta.title || '') !== norm(second.meta.name || second.meta.title || ''))) {
       return { meta: null, matchedBy: null };
     }
     return { meta: best.meta, matchedBy: best.score === 1 ? 'Exact title' : 'Title match' };
