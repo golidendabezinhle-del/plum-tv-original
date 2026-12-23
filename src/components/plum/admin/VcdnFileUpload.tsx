@@ -42,7 +42,7 @@ export function VcdnFileUpload() {
         },
       });
       if (!uploaded.videoId) throw new Error("VCDN completed the upload without returning a video ID.");
-      const embedUrl = `https://embed.vcdn.me/${encodeURIComponent(uploaded.videoId)}`;
+      const embedUrl = `https://embed.vcdn.me/embed/${encodeURIComponent(uploaded.videoId)}`;
       await addToCatalog({
         data: {
           title: cleanTitle,
