@@ -248,8 +248,15 @@ export const getChannel=createServerFn({method:"GET"}).inputValidator((d:{slug:s
  const channel=(rows[0] as unknown as Channel|undefined)??builtin?.channel;if(!channel)return null;
  let items:ChannelItem[]=[];
  if(slug==="prumsport-exclusive"){items=[{id:"item-prumsport-exclusive",channel_id:channel.id,title:"Siya Studios LIVE",video_url:"https://plum-rtmp-hls-ingest-production.up.railway.app/hls/live/plumtv/index.m3u8",duration_seconds:null,position:0,source_type:"hls",created_at:channel.created_at}];}
- else if(rows[0]){const found=await db`select * from public.plum_channel_items where channel_id=${channel.id}::uuid order by position`;items=found as unknown as ChannelItem[];}
- if(!items.length&&builtin?.streamUrl){items=[{id:`item-${channel.id}`,channel_id:channel.id,title:channel.name,video_url:builtin.streamUrl,duration_seconds:null,position:0,source_type:"hls",created_at:channel.created_at}];}
+ else if(builtin?.streamUrl){
+  // Built-in public channels use the maintained, known HLS endpoint. Old
+  // database imports may contain expired or obsolete stream URLs; never let
+  // those stale playlist rows override the current built-in feed.
+  items=[{id:`item-${channel.id}`,channel_id:channel.id,title:channel.name,video_url:builtin.streamUrl,duration_seconds:null,position:0,source_type:"hls",created_at:channel.created_at}];
+ } else if(rows[0]){
+  const found=await db`select * from public.plum_channel_items where channel_id=${channel.id}::uuid order by position`;
+  items=found as unknown as ChannelItem[];
+ }
  const others=mergeChannels((await db`select * from public.plum_channels where is_published=true and lower(slug)<>${slug} order by sort_order,created_at`) as unknown as Channel[]).filter(c=>c.slug.toLowerCase()!==slug);
  return {channel,items,others};
 });
