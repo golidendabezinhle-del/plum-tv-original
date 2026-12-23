@@ -10,6 +10,7 @@ import {
   RotateCcw,
   RotateCw,
   Share2,
+  Download,
   Settings,
   SkipForward,
   Smartphone,
@@ -26,6 +27,7 @@ import { saveRecordedProgram } from "@/lib/plum/recording.functions";
 import { uploadMedia } from "@/lib/plum/upload";
 import { classifySource, type SourceType } from "@/lib/plum/source";
 import { formatTime } from "@/lib/plum/format";
+import { downloadOfflineVideo } from "@/lib/plum/offline";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -152,6 +154,8 @@ export function VideoPlayer(props: Props) {
   }, [broadcast, startAt, info.url]);
 
   const [playerMode, setPlayerMode] = useState<1 | 2>(1);
+  const [playbackRate, setPlaybackRate] = useState(1);
+  const playbackRateRef = useRef(1);
   const [playing, setPlaying] = useState(false);
   const [waiting, setWaiting] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -260,8 +264,8 @@ export function VideoPlayer(props: Props) {
 
     const start = () => {
       // Keep normal playback speed without overriding the viewer's saved volume or mute choice.
-      v.defaultPlaybackRate = 1;
-      v.playbackRate = 1;
+      v.defaultPlaybackRate = playbackRateRef.current;
+      v.playbackRate = playbackRateRef.current;
       v.preservesPitch = true;
       v.play().then(
         () => setNeedsTap(false),
@@ -410,11 +414,11 @@ export function VideoPlayer(props: Props) {
       }
     };
     const onRateChange = () => {
-      if (v.playbackRate !== 1) v.playbackRate = 1;
-      if (v.defaultPlaybackRate !== 1) v.defaultPlaybackRate = 1;
+      const rate = Number.isFinite(v.playbackRate) ? v.playbackRate : 1;
+      playbackRateRef.current = rate;
+      setPlaybackRate(rate);
     };
     const onPlay = () => {
-      onRateChange();
       setPlaying(true);
       // Like real TV: after a pause you rejoin what's on air now
       if (livePosition && isFinite(v.duration)) {
@@ -649,6 +653,26 @@ export function VideoPlayer(props: Props) {
       }
     }
   }, [shareUrl, title]);
+
+  const downloadCurrent = useCallback(async () => {
+    if (mode !== "video") {
+      toast.error("Offline downloads need a direct MP4, M4V, WebM or MOV video. Live/HLS streams cannot be saved this way.");
+      return;
+    }
+    const url = new URL(info.url, window.location.origin).toString();
+    try {
+      const native = (window as Window & { PlumNative?: { downloadVideo?: (url: string, title: string, subtitle: string) => string } }).PlumNative;
+      if (typeof native?.downloadVideo === "function") {
+        native.downloadVideo(url, title, subtitle ?? "");
+        toast.success("Download added. Check My Downloads for progress.");
+        return;
+      }
+      await downloadOfflineVideo(url, title, subtitle);
+      toast.success("Saved on this device for offline viewing.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not download this video.");
+    }
+  }, [mode, info.url, title, subtitle]);
 
   const seekBy = useCallback(
     (d: number) => {
@@ -1124,6 +1148,11 @@ export function VideoPlayer(props: Props) {
 
             <div className="ml-auto flex items-center gap-1 md:gap-2">
               <button type="button" className={iconBtn} onClick={shareContent} aria-label="Share this content"><Share2 className="h-6 w-6" /></button>
+              {!realtime && !broadcast && mode === "video" && (
+                <button type="button" className={iconBtn} onClick={() => void downloadCurrent()} aria-label="Download for offline viewing">
+                  <Download className="h-6 w-6" />
+                </button>
+              )}
               <BrightnessControl value={brightness} onChange={setBrightness} open={showBright} setOpen={setShowBright} btn={iconBtn} />
 
               <DropdownMenu>
@@ -1134,6 +1163,22 @@ export function VideoPlayer(props: Props) {
                     <DropdownMenuLabel>Playback</DropdownMenuLabel>
                     <DropdownMenuItem onSelect={() => setPlayerMode(1)}>{playerMode === 1 ? "✓ " : ""}PLUM player</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setPlayerMode(2)}>{playerMode === 2 ? "✓ " : ""}Device player</DropdownMenuItem>
+                    {!realtime && !broadcast && (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuLabel>Playback speed</DropdownMenuLabel>
+                        {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((rate) => (
+                          <DropdownMenuItem key={rate} onSelect={() => {
+                            playbackRateRef.current = rate;
+                            setPlaybackRate(rate);
+                            if (videoRef.current) {
+                              videoRef.current.defaultPlaybackRate = rate;
+                              videoRef.current.playbackRate = rate;
+                            }
+                          }}>{playbackRate === rate ? "✓ " : ""}{rate === 1 ? "Normal" : `${rate}x`}</DropdownMenuItem>
+                        ))}
+                      </>
+                    )}
                     {(levels.length > 0 || tracks.length > 0 || onAutoNextChange) && <DropdownMenuSeparator />}
                     {levels.length > 0 && (
                       <>

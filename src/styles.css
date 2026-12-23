@@ -554,3 +554,83 @@ main > section.relative.mt-8 { border-color: rgb(255 255 255 / 18%); background:
 @media (prefers-reduced-motion: reduce) {
   .plum-splash, .plum-splash-mark, .plum-splash-loader span { animation-duration: .01ms !important; }
 }
+
+
+/* PLUM TV 2026 quality pass: enforce the approved monochrome identity globally. */
+:root,
+.dark {
+  --background: #050505;
+  --foreground: #f7f7f7;
+  --card: #111111;
+  --card-foreground: #f7f7f7;
+  --popover: #101010;
+  --popover-foreground: #f7f7f7;
+  --primary: #f5f5f5;
+  --primary-foreground: #050505;
+  --secondary: #202020;
+  --secondary-foreground: #f7f7f7;
+  --muted: #1a1a1a;
+  --muted-foreground: #a3a3a3;
+  --accent: #262626;
+  --accent-foreground: #ffffff;
+  --border: rgb(255 255 255 / 14%);
+  --input: rgb(255 255 255 / 18%);
+  --ring: #ffffff;
+  --sidebar: #080808;
+  --sidebar-foreground: #f7f7f7;
+  --sidebar-primary: #f5f5f5;
+  --sidebar-primary-foreground: #050505;
+  --sidebar-accent: #202020;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgb(255 255 255 / 14%);
+  --sidebar-ring: #ffffff;
+  --live: #f5f5f5;
+  --live-foreground: #050505;
+  --gradient-hero: linear-gradient(90deg, #000 0%, rgb(0 0 0 / 65%) 48%, transparent 78%);
+  --gradient-fade-bottom: linear-gradient(0deg, #050505 0%, rgb(5 5 5 / 78%) 38%, transparent 82%);
+  --gradient-player-top: linear-gradient(180deg, rgb(0 0 0 / 88%), transparent);
+  --gradient-player-bottom: linear-gradient(0deg, rgb(0 0 0 / 94%), transparent);
+}
+@layer base {
+  body {
+    background-color: var(--background);
+    background-image: none;
+    color: var(--foreground);
+  }
+}
+.plum-site-header {
+  background: rgb(0 0 0 / 96%);
+  border-color: rgb(255 255 255 / 14%);
+}
+.plum-site-nav a,
+.plum-site-nav button {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  padding: 0.55rem 0.8rem;
+  color: rgb(255 255 255 / 78%);
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.plum-site-nav a:hover,
+.plum-site-nav button:hover,
+.plum-site-nav a[data-status="active"] {
+  background: rgb(255 255 255 / 12%);
+  color: #fff;
+}
+.plum-site-nav a:focus-visible,
+.plum-site-nav button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+@media (max-width: 639px) {
+  .plum-site-header > div {
+    gap: 0.5rem;
+  }
+  .plum-site-nav {
+    padding-bottom: 0.15rem;
+    justify-content: flex-start;
+    -webkit-overflow-scrolling: touch;
+  }
+}
