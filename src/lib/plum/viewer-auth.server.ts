@@ -17,7 +17,7 @@ export async function authenticateViewer(input:{phone:string;pin:string;signup:b
   if(input.signup){
     const hash=await hashPin(input.pin);
     const rows=await sql`insert into public.plum_users(email,phone_e164,phone_password_hash,display_name)
-      values(null,${input.phone},${hash},'') on conflict(phone_e164) do nothing returning id`;
+      values(null,${input.phone},${hash},'') on conflict(phone_e164) where phone_e164 is not null do nothing returning id`;
     if(!rows[0])throw new Error("An account already exists for this phone number. Sign in instead.");
     const token=randomBytes(32).toString("hex");
     await sql`insert into public.plum_sessions(user_id,token_hash,expires_at,user_agent)
