@@ -1,0 +1,23 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { BulkMediaImport } from "@/components/plum/admin/BulkMediaImport";
+import { Button } from "@/components/ui/button";
+
+export const Route = createFileRoute("/_authenticated/admin/upload")({
+  head: () => ({ meta: [{ title: "Upload content — PLUM TV Admin" }] }),
+  component: UploadContent,
+});
+
+function UploadContent() {
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-8">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-3xl">Upload content</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Upload a video file to VCDN or import a hosted video link into PLUM TV.</p>
+        </div>
+        <Button variant="outline" asChild><Link to="/admin">Back to Content</Link></Button>
+      </div>
+      <BulkMediaImport />
+    </div>
+  );
+}
