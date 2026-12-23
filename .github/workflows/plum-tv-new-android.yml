@@ -25,10 +25,18 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: Restore signing key
+      - name: Restore or create stable signing key
         run: |
-          mkdir -p plum-tv-new-android/app
-          base64 --decode android/app/plum-debug.keystore.b64 > plum-tv-new-android/app/plum-debug.keystore
+          set -euo pipefail
+          KEY="plum-tv-new-android/app/plum-debug.keystore"
+          KEY_B64="plum-tv-new-android/app/plum-debug.keystore.b64"
+          if [ -s "$KEY_B64" ]; then
+            base64 --decode "$KEY_B64" > "$KEY"
+          else
+            keytool -genkeypair -v -keystore "$KEY" -storepass android -alias androiddebugkey -keypass android -dname "CN=PLUM TV,O=PLUM,C=ZA" -keyalg RSA -keysize 2048 -validity 10000
+            base64 -w0 "$KEY" > "$KEY_B64"
+          fi
+          test -s "$KEY"
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
       - name: Install Android SDK
@@ -54,7 +62,7 @@ jobs:
           JSON
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/downloads/plum-tv-new.apk public/downloads/plum-tv-new-version.json
+          git add public/downloads/plum-tv-new.apk public/downloads/plum-tv-new-version.json plum-tv-new-android/app/plum-debug.keystore.b64
           git commit -m "Publish new PLUM TV Android app" || echo "APK already current"
           git push origin "HEAD:${GITHUB_REF_NAME}"
       - name: Upload APK build artifact
