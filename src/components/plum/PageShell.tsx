@@ -49,10 +49,8 @@ export function PageShell({children,padTop=true}:{children:React.ReactNode;padTo
           <Link to="/live">Live TV</Link>
           <Link to="/my-list">My List</Link>
           <Link to="/downloads">Downloads</Link>
-          {session?.is_admin===true&&<>
-            <Link to="/admin">Admin</Link>
-            <Link to="/admin/support">Support inbox</Link>
-          </>}
+          <Link to={session?.is_admin===true ? "/admin" : "/auth"} className="whitespace-nowrap font-semibold text-primary">Admin</Link>
+          {session?.is_admin===true&&<Link to="/admin/support">Support inbox</Link>}
           {session
             ? <button type="button" onClick={()=>void signOut()} className="whitespace-nowrap text-muted-foreground">Sign out</button>
             : <Link to="/join" search={{ref:undefined}}>Sign in</Link>}
