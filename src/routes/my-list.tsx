@@ -31,8 +31,18 @@ function MyListPage() {
       if (!active) return;
       if (session) {
         setSignedIn(true);
-        try { const items = await getMyPlumList(); if (active) setSaved(items); }
-        catch (error) { if (active) toast.error(error instanceof Error ? error.message : "Could not load your saved list."); }
+        try {
+          const items = await getMyPlumList();
+          const parsed: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+          const local = Array.isArray(parsed) ? parsed.filter((item): item is Title => !!item && typeof item.id === "string" && typeof item.title === "string") : [];
+          if (active) setSaved([...items, ...local.filter((item) => !items.some((savedItem) => savedItem.id === item.id))]);
+        } catch (error) {
+          try {
+            const parsed: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+            if (active && Array.isArray(parsed)) setSaved(parsed.filter((item): item is Title => !!item && typeof item.id === "string" && typeof item.title === "string"));
+          } catch { if (active) setSaved([]); }
+          if (active) toast.error(error instanceof Error ? error.message : "Could not load your saved list.");
+        }
       } else {
         try {
           const parsed: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
