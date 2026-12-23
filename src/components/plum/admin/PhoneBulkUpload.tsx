@@ -12,7 +12,7 @@ import type { Title } from "@/lib/plum/types";
 type UploadRow = { name: string; status: "waiting" | "uploading" | "saved" | "failed"; progress: number; error?: string };
 
 function cleanName(fileName: string) {
-  return fileName.replace(/\\.[^.]+$/, "").replace(/[._-]+/g, " ").replace(/\\s+/g, " ").trim();
+  return fileName.replace(/\.[^.]+$/, "").replace(/[._-]+/g, " ").replace(/\s+/g, " ").trim();
 }
 
 /** Adds a separate multi-file phone uploader without changing the existing VCDN or link importers. */
@@ -55,7 +55,7 @@ export function PhoneBulkUpload() {
             onProgress: (percent: number) => setRows((current) => current.map((row, i) => i === index ? { ...row, progress: Math.max(0, Math.min(100, Math.round(percent))) } : row)),
           });
           const embedUrl = uploaded.embedUrl;
-          if (!embedUrl || !/^https:\/\/embed\\.vcdn\\.me\//i.test(embedUrl)) throw new Error("VCDN did not return a valid player link.");
+          if (!embedUrl || !/^https:\/\/embed\.vcdn\.me\//i.test(embedUrl)) throw new Error("VCDN did not return a valid player link.");
           const title = cleanName(file.name) || `Upload ${index + 1}`;
           if (mode === "movies") {
             await addMovie({ data: { title, description: "", category: "movie", videoUrl: embedUrl, sourceType: "vcdn" } });
