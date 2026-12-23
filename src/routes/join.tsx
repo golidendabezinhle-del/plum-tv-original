@@ -16,7 +16,7 @@ function JoinPage(){
       <section className="rounded-3xl border border-border bg-card p-6 shadow-2xl md:p-8">
         <p className="text-xs font-bold uppercase tracking-[.2em] text-primary">PLUM TV account</p>
         <h1 className="mt-2 font-display text-3xl font-black">Phone number + PIN</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Create an account or sign in using your mobile number and six-digit PIN. No Google account or subscription is needed.</p>
+        <p className="mt-2 text-sm text-muted-foreground">Create an account or sign in using your mobile number and six-digit PIN.</p>
         <ViewerPhoneAccess onSuccess={()=>void navigate({to:"/",replace:true})}/>
         <div className="mt-5 flex items-center justify-center gap-2 border-t border-border/60 pt-5 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4"/>Your PIN is securely hashed.</div>
       </section>
