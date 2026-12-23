@@ -130,15 +130,17 @@ function InstallBanner() {
   const [visible, setVisible] = useState(true);
 
   useEffect(() => {
-    if (window.localStorage.getItem("plum-tv-apk-download-started") === "1") {
-      setVisible(false);
+    try {
+      if (window.localStorage.getItem("plum-tv-apk-download-started") === "1") setVisible(false);
+    } catch (error) {
+      console.warn("PLUM TV could not read local storage:", error);
     }
   }, []);
 
   if (!visible) return null;
 
   const startDownload = () => {
-    window.localStorage.setItem("plum-tv-apk-download-started", "1");
+    try { window.localStorage.setItem("plum-tv-apk-download-started", "1"); } catch (error) { console.warn("PLUM TV could not save download preference:", error); }
     setVisible(false);
   };
 
@@ -202,13 +204,17 @@ function RootComponent() {
   }, []);
 
   useEffect(() => {
-    if (window.sessionStorage.getItem("plum-splash-shown") === "1") {
-      setShowSplash(false);
-      return;
+    try {
+      if (window.sessionStorage.getItem("plum-splash-shown") === "1") {
+        setShowSplash(false);
+        return;
+      }
+    } catch (error) {
+      console.warn("PLUM TV could not read session storage:", error);
     }
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const timer = window.setTimeout(() => {
-      window.sessionStorage.setItem("plum-splash-shown", "1");
+      try { window.sessionStorage.setItem("plum-splash-shown", "1"); } catch (error) { console.warn("PLUM TV could not save splash preference:", error); }
       setShowSplash(false);
     }, reducedMotion ? 500 : 1900);
     return () => window.clearTimeout(timer);
