@@ -278,7 +278,8 @@ export function VideoPlayer(props: Props) {
         }
         const hls = new Hls({
           enableWorker: true,
-          xhrSetup: (xhr) => { xhr.withCredentials = true; },
+          // Public live-TV CDNs use wildcard CORS; do not send cross-origin credentials.
+          xhrSetup: (xhr) => { xhr.withCredentials = false; },
           startPosition: startAt > (broadcast ? 1 : 5) ? startAt : -1,
           capLevelToPlayerSize: true,
           // Mobile-data-friendly defaults: keep a short buffer and cap auto quality at 480p where available.
