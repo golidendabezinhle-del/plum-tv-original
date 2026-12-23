@@ -421,3 +421,136 @@ main > section.relative.mt-8 h2,
     margin-right: .75rem;
   }
 }
+
+/* PLUM TV monochrome identity — one consistent black, white and graphite system. */
+:root,
+.dark {
+  --background: #050505;
+  --foreground: #f7f7f7;
+  --card: #111111;
+  --card-foreground: #f7f7f7;
+  --popover: #101010;
+  --popover-foreground: #f7f7f7;
+  --primary: #ffffff;
+  --primary-foreground: #050505;
+  --secondary: #202020;
+  --secondary-foreground: #ffffff;
+  --muted: #191919;
+  --muted-foreground: #a3a3a3;
+  --accent: #262626;
+  --accent-foreground: #ffffff;
+  --border: rgb(255 255 255 / 13%);
+  --input: rgb(255 255 255 / 18%);
+  --ring: #ffffff;
+  --charcoal: #050505;
+  --sidebar: #090909;
+  --sidebar-foreground: #f7f7f7;
+  --sidebar-primary: #ffffff;
+  --sidebar-primary-foreground: #050505;
+  --sidebar-accent: #202020;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgb(255 255 255 / 12%);
+  --sidebar-ring: #ffffff;
+  --live: #ffffff;
+  --live-foreground: #050505;
+  --gradient-hero: linear-gradient(90deg, rgb(0 0 0 / 96%) 0%, rgb(0 0 0 / 62%) 48%, transparent 80%);
+  --gradient-fade-bottom: linear-gradient(0deg, #050505 0%, rgb(5 5 5 / 78%) 38%, transparent 82%);
+  --gradient-player-top: linear-gradient(180deg, rgb(0 0 0 / 88%), transparent);
+  --gradient-player-bottom: linear-gradient(0deg, rgb(0 0 0 / 94%), transparent);
+}
+html, body { background-color: #050505 !important; color: #f7f7f7; }
+body {
+  background-image: radial-gradient(ellipse at 50% -24rem, rgb(255 255 255 / 7%), transparent 44rem), linear-gradient(180deg, #080808, #030303 70%) !important;
+  background-attachment: fixed;
+}
+.plum-site-header {
+  border-bottom: 1px solid rgb(255 255 255 / 14%);
+  background: rgb(5 5 5 / 96%);
+  box-shadow: 0 10px 34px rgb(0 0 0 / 55%);
+}
+.plum-site-nav { scrollbar-width: none; }
+.plum-site-nav::-webkit-scrollbar { display: none; }
+.plum-site-nav a,
+.plum-site-nav button {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  padding: 0 13px;
+  color: #bdbdbd;
+  transition: color 160ms ease, background 160ms ease;
+}
+.plum-site-nav a:hover,
+.plum-site-nav button:hover,
+.plum-site-nav a[data-status="active"] {
+  color: #fff;
+  background: rgb(255 255 255 / 10%);
+}
+.plum-site-nav .plum-nav-admin,
+.plum-site-nav .plum-nav-action {
+  border: 1px solid rgb(255 255 255 / 26%);
+  color: #fff;
+}
+.plum-site-nav .plum-nav-action { background: #fff; color: #050505; }
+.plum-site-nav .plum-nav-action:hover { background: #dedede; color: #000; }
+.plum-hero { border-bottom-color: rgb(255 255 255 / 22%) !important; background: #050505 !important; }
+.plum-hero .text-purple-200,
+.plum-hero .text-purple-300 { color: #e5e5e5 !important; }
+.plum-hero .bg-primary { background: #fff !important; color: #050505 !important; }
+.plum-live-poster,
+.plum-live-feature,
+.group.relative.block.w-32 { border-color: rgb(255 255 255 / 20%) !important; }
+.plum-live-poster:hover,
+.plum-live-feature:hover,
+.group.relative.block.w-32:hover { border-color: #fff !important; box-shadow: 0 12px 30px rgb(255 255 255 / 8%) !important; }
+main > section.relative.mt-8 { border-color: rgb(255 255 255 / 18%); background: linear-gradient(135deg, #171717, #080808 72%); }
+.group\/row { border-top-color: rgb(255 255 255 / 18%); }
+.group\/row h2, main > section.relative.mt-8 h2 { color: #fff; }
+
+/* Short, premium first-visit splash; no external image or network dependency. */
+.plum-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #030303;
+  color: #fff;
+  animation: plum-splash-in 260ms ease-out both;
+}
+.plum-splash-mark {
+  display: grid;
+  width: 82px;
+  height: 82px;
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 23px;
+  background: #fff;
+  color: #050505;
+  font-family: Arial, sans-serif;
+  font-size: 56px;
+  font-weight: 900;
+  line-height: 1;
+  box-shadow: 0 0 0 8px rgb(255 255 255 / 7%);
+  animation: plum-mark-in 650ms cubic-bezier(.2,.8,.2,1) both;
+}
+.plum-splash-wordmark { margin-top: 23px; font-size: 25px; font-weight: 900; letter-spacing: .24em; }
+.plum-splash-tagline { margin-top: 9px; color: #a9a9a9; font-size: 9px; font-weight: 700; letter-spacing: .22em; }
+.plum-splash-tagline span { color: #fff; padding: 0 5px; }
+.plum-splash-loader { width: 118px; height: 2px; margin-top: 35px; overflow: hidden; background: #333; }
+.plum-splash-loader span { display: block; width: 42%; height: 100%; background: #fff; animation: plum-loading 1.05s ease-in-out infinite; }
+.plum-splash-credit { margin-top: 19px; color: #777; font-size: 8px; font-weight: 700; letter-spacing: .2em; }
+@keyframes plum-loading { from { transform: translateX(-110%); } to { transform: translateX(250%); } }
+@keyframes plum-splash-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes plum-mark-in { from { opacity: 0; transform: translateY(12px) scale(.88); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (max-width: 640px) {
+  .plum-site-header > div { padding-top: 10px; padding-bottom: 9px; }
+  .plum-site-nav { justify-content: flex-start; margin-left: -2px; padding-bottom: 1px; }
+  .plum-site-nav a, .plum-site-nav button { padding: 0 11px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plum-splash, .plum-splash-mark, .plum-splash-loader span { animation-duration: .01ms !important; }
+}
