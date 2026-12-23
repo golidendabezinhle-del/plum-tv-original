@@ -14,3 +14,12 @@ export const requestPlumReset=createServerFn({method:"POST"}).inputValidator((v:
 export const resetPlum=createServerFn({method:"POST"}).inputValidator((v:unknown)=>z.object({token:z.string(),password:z.string().min(1)}).parse(v)).handler(async()=>{throw new Error("Password reset is paused. Use your PLUM recovery question.")});
 export const startGooglePlum=createServerFn({method:"POST"}).handler(async()=>{throw new Error("Google sign-in is disabled for PLUM TV.")});
 export const finishGooglePlum=createServerFn({method:"POST"}).inputValidator((v:unknown)=>z.object({code:z.string(),state:z.string()}).parse(v)).handler(async()=>{throw new Error("Google sign-in is disabled for PLUM TV.")});
+
+const email=z.string().email().max(254);
+export const registerPlum=createServerFn({method:"POST"}).inputValidator((v:unknown)=>z.object({email,password:z.string().min(1).max(1024),displayName:z.string().max(80).optional()}).parse(v)).handler(async()=>{throw new Error("Email/password registration is paused. Use phone and PIN for viewers.")});
+export const verifyPlum=createServerFn({method:"POST"}).inputValidator((v:unknown)=>z.object({token:z.string()}).parse(v)).handler(async()=>{throw new Error("Email verification is disabled.")});
+export const loginPlum=createServerFn({method:"POST"}).inputValidator((v:unknown)=>z.object({email,password:z.string().min(1).max(1024)}).parse(v)).handler(async()=>{throw new Error("Use administrator email and PIN, or viewer phone and PIN.")});
+export const requestPlumReset=createServerFn({method:"POST"}).inputValidator((v:unknown)=>z.object({email}).parse(v)).handler(async()=>{throw new Error("Use the administrator recovery question.")});
+export const resetPlum=createServerFn({method:"POST"}).inputValidator((v:unknown)=>z.object({token:z.string(),password:z.string().min(1)}).parse(v)).handler(async()=>{throw new Error("Password reset is paused. Use your recovery question.")});
+export const startGooglePlum=createServerFn({method:"POST"}).handler(async()=>{throw new Error("Google sign-in is disabled for PLUM TV.")});
+export const finishGooglePlum=createServerFn({method:"POST"}).inputValidator((v:unknown)=>z.object({code:z.string(),state:z.string()}).parse(v)).handler(async()=>{throw new Error("Google sign-in is disabled for PLUM TV.")});
