@@ -88,7 +88,7 @@ export const Route = createRootRouteWithContext<{
         content:
           "Stream continuous movies, African drama, series and live 24/7 channels free on PLUM TV.",
       },
-      { name: "theme-color", content: "#0a050d" },
+      { name: "theme-color", content: "#050505" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "mobile-web-app-capable", content: "yes" },
       {
