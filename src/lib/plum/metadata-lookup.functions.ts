@@ -33,7 +33,7 @@ function queryFromUrl(raw: string): string {
     .replace(/\.(mp4|mkv|webm|m3u8|mov|avi|m4v)$/i, '')
     .replace(/[._+\-]+/g, ' ')
     .replace(/\b(19|20|21)\d{2}\b/g, ' ')
-    .replace(/\b(v\\d+|480p|720p|1080p|2160p|4k|8k|bluray|web[- ]?dl|webrip|x264|x265|h264|h265)\b/gi, ' ')
+    .replace(/\b(v\d+|480p|720p|1080p|2160p|4k|8k|bluray|web[- ]?dl|webrip|x264|x265|h264|h265)\b/gi, ' ')
     .replace(/\s+/g, ' ').trim();
 }
 
