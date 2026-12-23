@@ -102,8 +102,8 @@ export const lookupTitleMetadata = createServerFn({ method: 'POST' })
           const candidate = norm(meta.name || meta.title || '');
           const candidateWords = new Set(candidate.split(' '));
           const overlap = words.length ? words.filter((word) => candidateWords.has(word)).length / words.length : 0;
-          const score = candidate === wanted ? 1 : overlap;
-          if (score >= 0.6) matches.push({ meta, score });
+          const score = candidate === wanted ? 1 : candidate.startsWith(wanted) || candidate.endsWith(wanted) ? 0.85 : overlap * 0.7;
+          if (score >= 0.42) matches.push({ meta, score });
         }
       } catch { /* keep searching the other catalogue */ }
     }
