@@ -11,7 +11,7 @@ export const addExternalVideoToCatalog=createServerFn({method:"POST"}).middlewar
  subtitleUrl:z.string().url().nullable().optional(),isAfrican:z.boolean().optional()
 }).parse(v)).handler(async({data})=>{
  const url=new URL(data.videoUrl);if(!["http:","https:"].includes(url.protocol)||url.username||url.password)throw new Error("Use a public HTTP or HTTPS video URL.");
- const rows=await getDb()\`insert into public.plum_titles(title,description,category,genres,release_year,poster_url,backdrop_url,video_url,subtitle_url,source_type,is_african,is_published) values(\${data.title},\${data.description??""},\${data.category},\${data.genres??[]},\${data.releaseYear??null},\${data.posterUrl??null},\${data.backdropUrl??data.posterUrl??null},\${data.videoUrl},\${data.subtitleUrl??null},'external',\${data.isAfrican??false},true) returning id\`;
+ const rows=await getDb()`insert into public.plum_titles(title,description,category,genres,release_year,poster_url,backdrop_url,video_url,subtitle_url,source_type,is_african,is_published) values(${data.title},${data.description??""},${data.category},${data.genres??[]},${data.releaseYear??null},${data.posterUrl??null},${data.backdropUrl??data.posterUrl??null},${data.videoUrl},${data.subtitleUrl??null},'external',${data.isAfrican??false},true) returning id`;
  if(!rows[0])throw new Error("Could not add this video to PLUM.");return{id:rows[0]["id"] as string};
 });
 const unavailable=()=>{throw new Error("Direct video-file import is paused because PLUM has not connected a media-storage provider. Add a public video URL instead; the movie record is saved in Neon.")};
