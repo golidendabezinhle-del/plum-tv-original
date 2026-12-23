@@ -31,18 +31,15 @@ export function VcdnFileUpload() {
     setProgress(0);
     try {
       const { token } = await getToken({ data: {} });
-      const { VcdnBrowserClient } = await import("@vcdn/browser");
-      const client = new VcdnBrowserClient({ apiKey: token, baseUrl: "https://cdn.vcdn.me" });
-      const uploaded = await client.uploadFile(file, {
-        chunkSize: 8 * 1024 * 1024,
-        resume: true,
-        init: { title: cleanTitle, quality: "1080p", ladderProfile: "full" },
-        onProgress: (state) => {
-          if (state.total > 0) setProgress(Math.min(100, Math.round((state.loaded / state.total) * 100)));
+      const { VcdnUploader } = await import("@vcdn/browser");
+      const uploader = new VcdnUploader({ token });
+      const uploaded = await uploader.upload(file, {
+        onProgress: (percent) => {
+          setProgress(Math.max(0, Math.min(100, Math.round(percent))));
         },
       });
-      if (!uploaded.videoId) throw new Error("VCDN completed the upload without returning a video ID.");
-      const embedUrl = `https://embed.vcdn.me/embed/${encodeURIComponent(uploaded.videoId)}`;
+      if (!uploaded.embedUrl) throw new Error("VCDN completed the upload without returning a player URL.");
+      const embedUrl = uploaded.embedUrl;
       await addToCatalog({
         data: {
           title: cleanTitle,
