@@ -39,7 +39,7 @@ function NotFoundComponent() {
 }
 
 function ErrorComponent({ reset }: ErrorComponentProps) {
-  const router = useRouter();\n  const [showSplash, setShowSplash] = useState(true);
+  const router = useRouter();
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -118,7 +118,7 @@ function RootShell({ children }: { children: ReactNode }) {
       <head>
         <HeadContent />
       </head>
-      <body className="bg-background text-foreground antialiased selection:bg-purple-900 selection:text-white">
+      <body className="bg-background text-foreground antialiased selection:bg-white/20 selection:text-white">
         {children}
         <Scripts />
       </body>
@@ -151,27 +151,40 @@ function InstallBanner() {
         href="/downloads/plum-tv.apk"
         download="plum-tv.apk"
         onClick={startDownload}
-        className="flex items-center justify-between gap-3 rounded-xl border border-purple-500/40 bg-zinc-950/95 p-3.5 shadow-2xl backdrop-blur-md transition hover:border-purple-300/70"
+        className="flex items-center justify-between gap-3 rounded-xl border border-white/20 bg-zinc-950/95 p-3.5 shadow-2xl backdrop-blur-md transition hover:border-white/50"
         aria-label="Download the PLUM TV Android APK"
       >
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-purple-600 to-pink-600 shadow-md">
-            <Download className="h-5 w-5 text-white" />
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white text-black shadow-md">
+            <Download className="h-5 w-5" />
           </div>
           <div>
             <p className="text-sm font-bold text-white leading-tight">Download PLUM TV Android APK</p>
             <p className="text-xs text-zinc-400">Get the Android app — not the web version</p>
           </div>
         </div>
-        <span className="shrink-0 rounded-lg bg-purple-600 px-3.5 py-2 text-xs font-bold text-white shadow">Download APK</span>
+        <span className="shrink-0 rounded-lg bg-white px-3.5 py-2 text-xs font-bold text-black shadow">Download APK</span>
       </a>
     </div>
   );
 }
 
-function PlumSplash() {\n  return (\n    <div className="plum-splash" role="status" aria-label="Loading PLUM TV">\n      <div className="plum-splash-mark">P</div>\n      <div className="plum-splash-wordmark">PLUM TV</div>\n      <div className="plum-splash-tagline">MOVIES <span>•</span> SERIES <span>•</span> LIVE TV</div>\n      <div className="plum-splash-loader"><span /></div>\n      <p className="plum-splash-credit">BROUGHT TO YOU BY SIYA STUDIOS</p>\n    </div>\n  );\n}\n\nfunction RootComponent() {
+function PlumSplash() {
+  return (
+    <div className="plum-splash" role="status" aria-label="Loading PLUM TV">
+      <div className="plum-splash-mark">P</div>
+      <div className="plum-splash-wordmark">PLUM TV</div>
+      <div className="plum-splash-tagline">MOVIES <span>•</span> SERIES <span>•</span> LIVE TV</div>
+      <div className="plum-splash-loader"><span /></div>
+      <p className="plum-splash-credit">BROUGHT TO YOU BY SIYA STUDIOS</p>
+    </div>
+  );
+}
+
+function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  const [showSplash, setShowSplash] = useState(true);
 
   useEffect(() => {
     const onAuthChanged = () => {
@@ -188,10 +201,22 @@ function PlumSplash() {\n  return (\n    <div className="plum-splash" role="stat
     }
   }, []);
 
-
+  useEffect(() => {
+    if (window.sessionStorage.getItem("plum-splash-shown") === "1") {
+      setShowSplash(false);
+      return;
+    }
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer = window.setTimeout(() => {
+      window.sessionStorage.setItem("plum-splash-shown", "1");
+      setShowSplash(false);
+    }, reducedMotion ? 500 : 1900);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>
+      {showSplash && <PlumSplash />}
       <InstallBanner />
       <Outlet />
       <Toaster theme="dark" position="top-center" />
