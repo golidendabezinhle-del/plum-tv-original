@@ -15,7 +15,7 @@ const browseQuery = (key: BrowseKey) =>
   });
 
 export const Route = createFileRoute("/browse/$category")({
-  loader: ({ context, params }) => {
+  loader: async ({ context, params }) => {
     if (!isBrowseKey(params.category)) throw notFound();
     try { return await context.queryClient.ensureQueryData(browseQuery(params.category)); } catch (error) { console.error("PLUM browse route loader failed:", error); return context.queryClient.setQueryData(browseQuery(params.category).queryKey, []); }
   },
