@@ -58,6 +58,13 @@ jobs:
       - name: Build new PLUM TV APK
         working-directory: plum-tv-new-android
         run: gradle :app:assembleDebug --no-daemon --stacktrace --console=plain
+      - name: Persist signing key for future app updates
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add plum-tv-new-android/app/plum-debug.keystore.b64
+          git commit -m "Save PLUM TV app signing key" || echo "Signing key already saved"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
       - name: Checkout live website branch
         uses: actions/checkout@v4
         with:
