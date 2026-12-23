@@ -41,6 +41,11 @@ export const Route = createFileRoute("/_authenticated/admin/")({
 
 const adminTitlesKey = ["admin", "titles"] as const;
 
+function dateValue(value: unknown): number {
+  const timestamp = value instanceof Date ? value.getTime() : Date.parse(String(value ?? ""));
+  return Number.isFinite(timestamp) ? timestamp : 0;
+}
+
 
 type PublicMetadata = {
   name?: string;
@@ -84,7 +89,7 @@ function ContentList() {
           (status === "published" && t.is_published) ||
           (status === "draft" && !t.is_published) ||
           (status === "featured" && t.is_featured)),
-    ).sort((a, b) => priority(a.title) - priority(b.title) || b.created_at.localeCompare(a.created_at));
+    ).sort((a, b) => priority(a.title) - priority(b.title) || (dateValue(b.created_at) - dateValue(a.created_at)));
   }, [data, q, cat, status]);
 
   const update = useMutation({
