@@ -40,20 +40,20 @@ export function PageShell({children,padTop=true}:{children:React.ReactNode;padTo
   };
 
   return <div className="min-h-screen bg-background text-foreground">
-    <header className="sticky top-0 z-40 border-b border-border/70 bg-background/90 backdrop-blur">
-      <div className="mx-auto flex max-w-[1800px] items-center justify-between gap-4 px-4 py-3 md:px-8">
-        <Logo/>
-        <nav className="flex items-center gap-3 overflow-x-auto text-sm">
-          <Link to="/">Home</Link>
+    <header className="plum-site-header sticky top-0 z-40 border-b border-border bg-black/95 text-white backdrop-blur-xl">
+      <div className="mx-auto flex max-w-[1800px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3 md:px-8">
+        <Logo className="shrink-0 text-white"/>
+        <nav aria-label="Main navigation" className="plum-site-nav flex w-full items-center gap-1 overflow-x-auto whitespace-nowrap text-[13px] font-semibold sm:w-auto sm:flex-1 sm:justify-end md:gap-2">
+          <Link to="/" activeOptions={{exact:true}}>Home</Link>
           <Link to="/explore">Explore</Link>
           <Link to="/live">Live TV</Link>
           <Link to="/my-list">My List</Link>
           <Link to="/downloads">Downloads</Link>
-          <Link to={session?.is_admin===true ? "/admin" : "/auth"} className="whitespace-nowrap font-semibold text-primary">Admin</Link>
+          <Link to={session?.is_admin===true ? "/admin" : "/auth"} className="plum-nav-admin">Admin</Link>
           {session?.is_admin===true&&<Link to="/admin/support">Support inbox</Link>}
           {session
-            ? <button type="button" onClick={()=>void signOut()} className="whitespace-nowrap text-muted-foreground">Sign out</button>
-            : <Link to="/join" search={{ref:undefined}}>Sign in</Link>}
+            ? <button type="button" onClick={()=>void signOut()} className="plum-nav-action">Sign out</button>
+            : <Link to="/join" search={{ref:undefined}} className="plum-nav-action">Sign in</Link>}
         </nav>
       </div>
     </header>
