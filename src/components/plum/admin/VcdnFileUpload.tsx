@@ -31,29 +31,22 @@ export function VcdnFileUpload() {
     setProgress(0);
     try {
       const { token } = await getToken({ data: {} });
-      // @vcdn/browser@0.1.4 exports VcdnBrowserClient (not VcdnUploader).
-      // Its API accepts apiKey/baseUrl and reports byte-based progress.
-      const { VcdnBrowserClient } = await import("@vcdn/browser");
-      const client = new VcdnBrowserClient({
-        apiKey: token,
-        baseUrl: "https://cdn.vcdn.me",
-      });
-      const uploaded = await client.uploadFile(file, {
-        resume: true,
-        init: {
-          title: cleanTitle,
-          quality: "1080p",
-          ladderProfile: "full",
-        },
-        onProgress: ({ loaded, total }) => {
-          setProgress(total > 0 ? Math.max(0, Math.min(100, Math.round((loaded / total) * 100))) : 0);
-        },
-      });
-      if (!uploaded.videoId) {
-        throw new Error("VCDN finished the upload but did not return a video ID. No catalogue entry was created.");
+      if (!token || !token.startsWith("vcdn_pk_")) {
+        throw new Error("PLUM could not get a valid VCDN browser upload token. Check VCDN_PUBLIC_TOKEN in the Render service environment.");
       }
-      // The 0.1.4 SDK completion type returns videoId/status, not embedUrl.
-      const embedUrl = `https://embed.vcdn.me/${encodeURIComponent(uploaded.videoId)}`;
+
+      // VCDN's documented browser SDK uses VcdnUploader({ token }) and upload(file).
+      const { VcdnUploader } = await import("@vcdn/browser");
+      const uploader = new VcdnUploader({ token });
+      const uploaded = await uploader.upload(file, {
+        onProgress: (percent: number) => {
+          setProgress(Math.max(0, Math.min(100, Math.round(percent))));
+        },
+      });
+      const embedUrl = uploaded.embedUrl;
+      if (!embedUrl || !/^https:\/\/embed\.vcdn\.me\//i.test(embedUrl)) {
+        throw new Error("VCDN received the upload but did not return a valid player link. Check the VCDN upload result.");
+      }
       await addToCatalog({
         data: {
           title: cleanTitle,
@@ -70,7 +63,9 @@ export function VcdnFileUpload() {
       toast.success("Video uploaded to VCDN and added to the PLUM catalogue.");
       void queryClient.invalidateQueries();
     } catch (error) {
-      const message = error instanceof Error ? error.message : "VCDN upload failed. No catalogue entry was created.";
+      const message = error instanceof Error
+        ? error.message
+        : "Phone upload failed before progress started. Check the network connection and VCDN browser-upload settings.";
       toast.error(message);
       void queryClient.invalidateQueries();
     } finally {
