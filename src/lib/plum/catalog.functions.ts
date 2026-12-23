@@ -225,16 +225,15 @@ export const getHome=createServerFn({method:"GET"}).handler(async():Promise<Home
 });
 
 export const getBrowse=createServerFn({method:"GET"}).inputValidator((d:{category:string|null;african:boolean})=>d).handler(async({data}):Promise<Title[]>=>{
- const db=getDb();
  let rows: unknown[] = [];
- try { rows=data.category&&data.african?await db`select * from public.plum_titles where is_published=true and category=${data.category} and is_african=true order by created_at desc limit 500`:data.category?await db`select * from public.plum_titles where is_published=true and category=${data.category} order by created_at desc limit 500`:data.african?await db`select * from public.plum_titles where is_published=true and is_african=true order by created_at desc limit 500`:await db`select * from public.plum_titles where is_published=true order by created_at desc limit 500`; } catch(error) { console.error("PLUM browse catalogue database unavailable; using local catalogue fallback:",error); }
+ try { const db=getDb(); rows=data.category&&data.african?await db`select * from public.plum_titles where is_published=true and category=${data.category} and is_african=true order by created_at desc limit 500`:data.category?await db`select * from public.plum_titles where is_published=true and category=${data.category} order by created_at desc limit 500`:data.african?await db`select * from public.plum_titles where is_published=true and is_african=true order by created_at desc limit 500`:await db`select * from public.plum_titles where is_published=true order by created_at desc limit 500`; } catch(error) { console.error("PLUM browse catalogue database unavailable; using local catalogue fallback:",error); }
  const external=(await getAllTermuxMovies()).filter(t=>(!data.category||t.category===data.category)&&(!data.african||t.is_african));
  return withoutPublicViewsList(applyMetadataOverrides(mergeExternalMovies(rows as unknown as Title[],external)));
 });
 
 export type TitleDetail={title:Title;episodes:Episode[];related:Title[]}|null;
 export const getTitle=createServerFn({method:"GET"}).inputValidator((d:{id:string})=>d).handler(async({data}):Promise<TitleDetail>=>{
- if(data.id.startsWith("termux-")){const list=await getAllTermuxMovies();const title=list.find(t=>t.id===data.id);return title?{title:withoutPublicViews(title),episodes:[],related:withoutPublicViewsList(list.filter(t=>t.id!==title.id).slice(0,18))}:null;}
+ if(data.id.startsWith("termux-")||data.id.startsWith("plum-import-")){const list=await getAllTermuxMovies();const title=list.find(t=>t.id===data.id);return title?{title:withoutPublicViews(title),episodes:[],related:withoutPublicViewsList(list.filter(t=>t.id!==title.id).slice(0,18))}:null;}
  if(!/^[0-9a-f-]{36}$/i.test(data.id))return null;
  const db=getDb();const rows=await db`select * from public.plum_titles where id=${data.id}::uuid and is_published=true limit 1`;if(!rows[0])return null;
  const title=applyMetadataOverride(rows[0] as unknown as Title);
