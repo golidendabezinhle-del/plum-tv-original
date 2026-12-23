@@ -187,9 +187,7 @@ function ContentList() {
             {repairMetadata.isPending ? "Repairing metadata…" : "Repair missing metadata"}
           </Button>
           <Button asChild>
-            <Link to="/admin/titles/$id" params={{ id: "new" }}>
-              <Plus className="h-4 w-4" /> Add title
-            </Link>
+            <a href="#plum-bulk-links"><Plus className="h-4 w-4" /> Add content</a>
           </Button>
         </div>
       </div>
