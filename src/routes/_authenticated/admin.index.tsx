@@ -187,7 +187,7 @@ function ContentList() {
             {repairMetadata.isPending ? "Repairing metadata…" : "Repair missing metadata"}
           </Button>
           <Button asChild>
-            <a href="#plum-bulk-links"><Plus className="h-4 w-4" /> Add content</a>
+            <Link to="/admin/upload"><Plus className="h-4 w-4" /> Upload content</Link>
           </Button>
         </div>
       </div>
