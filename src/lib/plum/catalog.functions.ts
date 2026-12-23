@@ -200,16 +200,28 @@ function mergeExternalMovies(database:Title[],external:Title[]):Title[]{
 
 export type HomeData={featured:Title[];trending:Title[];recent:Title[];popularMovies:Title[];african:Title[];series:Title[];drama:Title[];sports:Title[];shorts:Title[];featuredSoaps:Title[];channels:Channel[]};
 export const getHome=createServerFn({method:"GET"}).handler(async():Promise<HomeData>=>{
- const db=getDb();
- const [titles,channelRows,termuxRows]=await Promise.all([
-  db`select * from public.plum_titles where is_published=true order by created_at desc limit 600`,
-  db`select * from public.plum_channels where is_published=true order by sort_order,created_at`,
-  getAllTermuxMovies()
- ]);
+ let titles: unknown[] = [];
+ let channelRows: unknown[] = [];
+ try {
+  const db=getDb();
+  [titles,channelRows]=await Promise.all([
+   db`select * from public.plum_titles where is_published=true order by created_at desc limit 600`,
+   db`select * from public.plum_channels where is_published=true order by sort_order,created_at`
+  ]);
+ } catch(error) {
+  // Keep the public home page available if Neon is temporarily unreachable
+  // or its schema has not been initialized. Auth/admin actions still report
+  // their own database errors; this fallback does not grant access.
+  console.error("PLUM home catalogue database unavailable; using local fallback catalogue:",error);
+ }
+ const termuxRows=await getAllTermuxMovies();
  const all=applyMetadataOverrides(mergeExternalMovies(titles as unknown as Title[],termuxRows));
  const views=[...all].sort((a,b)=>b.views-a.views);
  const take=(items:Title[])=>items.slice(0,24);
- return {featured:withoutPublicViewsList(all.filter(t=>t.is_featured).slice(0,8)),trending:withoutPublicViewsList(take(views.filter(t=>t.views>0))),recent:withoutPublicViewsList(take(all)),popularMovies:withoutPublicViewsList(take(views.filter(t=>t.category==="movie"))),african:withoutPublicViewsList(take(all.filter(t=>t.is_african))),series:withoutPublicViewsList(take(all.filter(t=>t.category==="series"))),drama:withoutPublicViewsList(take(all.filter(t=>t.category==="drama"))),sports:withoutPublicViewsList(take(all.filter(t=>t.category==="sports"))),shorts:withoutPublicViewsList(take(all.filter(t=>t.category==="shorts"))),featuredSoaps:withoutPublicViewsList(take(all.filter(t=>t.category==="series"&&t.is_featured))),channels:mergeChannels(channelRows as unknown as Channel[])};
+ return {featured:withoutPublicViewsList(all.filter(t=>t.is_featured).slice(0,8)),trending:withoutPublicViewsList(take(views.filter(t=>t.views>0))),recent:withoutPublicViewsList(take(all)),popularMovies:withoutPublicViewsList(take(views.filter(t=>t.category==="movie"))),african:withoutPublicViewsList(take(all.filter(t=>t.is_african))),series:withoutPublicViewsList(take(all.filter(t=>t.category==="series"))),drama:withoutPublicViewsList(take(all.filter(t=>t.category==="drama"))),sports:withoutPublicViewsList(take(all.filter(t=>t.category==="sports"))),shorts:withoutPublicViewsList(take(all.filter(t=>t.category==="shorts"))),featuredSoaps:withoutPublicViewsList(take(all.filter(t=>t.category==="series"&&t.is_featured))),channels:mergeChannels(channelRows as unknown as Channel[]).filter(channel=>{
+  const builtin=BUILTIN_CHANNELS.find(entry=>entry.channel.slug.toLowerCase()===channel.slug.toLowerCase());
+  return !builtin||Boolean(builtin.streamUrl);
+ })};
 });
 
 export const getBrowse=createServerFn({method:"GET"}).inputValidator((d:{category:string|null;african:boolean})=>d).handler(async({data}):Promise<Title[]>=>{
