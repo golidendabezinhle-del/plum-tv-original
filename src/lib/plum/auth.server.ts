@@ -54,3 +54,11 @@ export async function getPlumSession(){
  if(!rows[0]){deleteCookie(COOKIE,{path:"/",secure:true,sameSite:"lax"});return null}await sql`update public.plum_sessions set last_seen_at=now() where token_hash=${digest(raw)}`;return rows[0];
 }
 export async function signOutPlumAccount(){const raw=getCookie(COOKIE);if(raw&&/^[a-f0-9]{64}$/.test(raw))await getDb()`update public.plum_sessions set revoked_at=now() where token_hash=${digest(raw)} and revoked_at is null`;deleteCookie(COOKIE,{path:"/",secure:true,sameSite:"lax"});setResponseHeader("Cache-Control","no-store");return{signedOut:true}}
+
+export async function registerPlumAccount(){throw new Error("Email registration is paused. Use phone and PIN.");}
+export async function verifyPlumEmail(){throw new Error("Email verification is disabled.");}
+export async function signInPlumAccount(){throw new Error("Use administrator email and PIN.");}
+export async function requestPlumPasswordReset(){throw new Error("Use the administrator recovery question.");}
+export async function resetPlumPassword(){throw new Error("Password reset is paused.");}
+export async function startGooglePlumOAuth(){throw new Error("Google sign-in is disabled.");}
+export async function finishGooglePlumOAuth(){throw new Error("Google sign-in is disabled.");}
