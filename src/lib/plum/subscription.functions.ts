@@ -24,11 +24,10 @@ export const verifyPlumPayment=createServerFn({method:"POST"}).middleware([requi
  const sql=getDb();await sql.begin(async tx=>{await tx`update public.plum_subscriptions set status='expired' where user_id=${userId}::uuid and status='active'`;await tx`update public.plum_payments set status='verified',verified_at=now(),provider_response=${JSON.stringify(payload)}::jsonb where id=${payment["id"]}::uuid`;await tx`update public.plum_subscriptions set status='active',starts_at=now(),ends_at=now()+${plan.days}*interval '1 day',payment_reference=${data.reference} where id=${payment["subscription_id"]}::uuid`;});return {verified:true,endsInDays:plan.days};
 });
 export const canAccessPlumTitle=createServerFn({method:"GET"}).inputValidator((v:unknown)=>z.object({titleId:z.string().min(1).max(200)}).parse(v)).handler(async({data})=>{
- let releaseYear=0;
- if(/^[0-9a-f-]{36}$/i.test(data.titleId)){const rows=await getDb()`select release_year from public.plum_titles where id=${data.titleId}::uuid and is_published=true limit 1`;if(!rows[0])return false;releaseYear=Number(rows[0]["release_year"]??0);}
- else if(data.titleId.startsWith("termux-")){const item=(await getAllTermuxMovies()).find(t=>t.id===data.titleId);if(!item)return false;releaseYear=item.release_year??0;}
- else return false;
- if(releaseYear<2025)return true;
- const session=await getPlumSession();if(!session)return false;
- const active=await getDb()`select id from public.plum_subscriptions where user_id=${session["id"]}::uuid and status='active' and ends_at>now() limit 1`;return Boolean(active[0]);
+  if(/^[0-9a-f-]{36}$/i.test(data.titleId)){
+    const rows=await getDb()`select id from public.plum_titles where id=${data.titleId}::uuid and is_published=true limit 1`;
+    return Boolean(rows[0]);
+  }
+  if(data.titleId.startsWith("termux-"))return Boolean((await getAllTermuxMovies()).some(item=>item.id===data.titleId));
+  return false;
 });
