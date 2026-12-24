@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { addAdminEpisode, listAdminTitles } from "@/lib/plum/admin-catalog.functions";
 import { addExternalVideoToCatalog } from "@/lib/plum/import.functions";
-import { uploadFileToVcdn } from "@/lib/plum/vcdn-upload.client";
+import { uploadFileToVcdn } from "@/lib/plum/vcdn-upload";
 import type { Title } from "@/lib/plum/types";
 
 type UploadRow = { name: string; status: "waiting" | "uploading" | "saved" | "failed"; progress: number; error?: string };
