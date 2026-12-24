@@ -110,7 +110,7 @@ function TitlePage() {
     title.backdrop_url ?? title.poster_url;
 
   // Social shares should always send new viewers to the official Android download page.
-  const shareUrl = `${window.location.origin}/get-app?continue=${encodeURIComponent(`/title/${id}`)}`;
+  const shareUrl = `https://plum-download.vercel.app/get-app?continue=${encodeURIComponent(`/title/${id}`)}`;
 
   const shareText = `Discover "${title.title}" on PLUM TV PLUS. Download the app here:`;
 
