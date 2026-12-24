@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { addExternalVideoToCatalog } from "@/lib/plum/import.functions";
-import { uploadFileToVcdn } from "@/lib/plum/vcdn-upload.client";
+import { uploadFileToVcdn } from "@/lib/plum/vcdn-upload";
 import { CATEGORY_LABEL, CATEGORIES, type Category } from "@/lib/plum/types";
 
 /** Admin-only upload through PLUM's server-side VCDN API proxy. */
