@@ -17,13 +17,13 @@ android {
         }
     }
 
-    // Native Media3 playback is included in PLUM TV APK 1.0.5.
+    // PLUM TV 1.0.9 adds local content:// and file:// playback support.
     defaultConfig {
         applicationId = "tv.plum.android"
         minSdk = 23
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.0.8"
+        versionCode = 10
+        versionName = "1.0.9"
     }
 
     buildTypes {
