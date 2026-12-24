@@ -116,7 +116,7 @@ export const Route = createFileRoute("/api/vcdn-upload")({
             // VCDN's documented API uses snake_case for the completion payload.
             const completed = await vcdnRequest("/api/v1/upload/complete", {
               method: "POST", headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ upload_id: id }),
+              body: JSON.stringify({ uploadId: id }),
             });
 
             let videoId = findVideoId(completed);
