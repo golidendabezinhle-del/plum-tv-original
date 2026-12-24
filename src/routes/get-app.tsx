@@ -23,6 +23,10 @@ function GetAppPage() {
   const { continue: continuePath } = Route.useSearch();
   const [message, setMessage] = useState("");
   const pageUrl = PAGE_URL + (continuePath ? `?continue=${encodeURIComponent(continuePath)}` : "");
+  // Explicit Android package intent: Facebook/in-app browsers can hand this tap to the installed PLUM APK.
+  const appIntentUrl = continuePath
+    ? `intent://plum.cloud-plus.aclclouds.online${continuePath}#Intent;scheme=https;package=tv.plum.android;S.browser_fallback_url=${encodeURIComponent(pageUrl)};end`
+    : undefined;
 
   const sharePage = async () => {
     const shareData = {
@@ -58,8 +62,8 @@ function GetAppPage() {
         <p className="mt-3 text-center text-sm leading-6 text-zinc-300">Your movies, series and live entertainment in one Android app.</p>
 
         {continuePath && (
-          <a href={continuePath} className="mt-4 flex w-full items-center justify-center rounded-xl border border-white/30 px-5 py-3 text-sm font-bold text-white transition hover:bg-white/10">
-            Already installed? Continue to your selected title in PLUM TV
+          <a href={appIntentUrl} className="mt-4 flex w-full items-center justify-center rounded-xl border border-white/30 px-5 py-3 text-sm font-bold text-white transition hover:bg-white/10" aria-label="Open selected title in the PLUM TV Android app">
+            Already installed? Open in PLUM TV app
           </a>
         )}
 
