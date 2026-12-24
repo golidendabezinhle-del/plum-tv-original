@@ -1,4 +1,4 @@
-import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, redirect, useNavigate } from "@tanstack/react-router";
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Calendar, ChevronRight, ListVideo, Radio, Tv, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -10,7 +10,6 @@ import { useBack } from "@/lib/plum/use-back";
 import { cn } from "@/lib/utils";
 import { currentPlumSession } from "@/lib/plum/auth.functions";
 import { getViewerSession } from "@/lib/plum/viewer-auth.functions";
-import { redirect } from "@tanstack/react-router";
 import { beginPlaybackTracking } from "@/lib/plum/playback-tracking";
 
 const channelQuery = (slug: string) =>
