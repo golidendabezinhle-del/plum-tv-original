@@ -5,7 +5,7 @@ import {Logo} from "@/components/plum/Logo";
 import {safeViewerRedirect} from "@/lib/plum/auth-redirect";
 
 export const Route=createFileRoute("/join")({
-  validateSearch:(s:Record<string,unknown>)=>({... (typeof s["redirect"]==="string"?{redirect:s["redirect"].slice(0,500)}:{}), ...(typeof s["ref"]==="string"?{ref:s["ref"].slice(0,80)}:{})}),
+  validateSearch:(s:Record<string,unknown>):{redirect?:string|undefined;ref?:string|undefined}=>({redirect:typeof s["redirect"]==="string"?s["redirect"].slice(0,500):undefined,ref:typeof s["ref"]==="string"?s["ref"].slice(0,80):undefined}),
   head:()=>({meta:[{title:"Sign in — PLUM TV"},{name:"description",content:"Create your PLUM TV account or sign in with your mobile number and six-digit PIN."}]}),
   component:JoinPage,
 });
