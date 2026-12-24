@@ -118,7 +118,7 @@ jobs:
           set -euo pipefail
           # Record the version this job actually built before refreshing the branch.
           BUILD_VERSION_CODE="$(sed -n 's/.*versionCode = \([0-9][0-9]*\).*/\1/p' android/app/build.gradle.kts | head -n 1)"
-          BUILD_VERSION_NAME="$(sed -n 's/.*versionName = \"\\([^\"]*\\)\".*/\1/p' android/app/build.gradle.kts | head -n 1)"
+          BUILD_VERSION_NAME="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' android/app/build.gradle.kts | head -n 1)"
           test -n "$BUILD_VERSION_CODE"
           test -n "$BUILD_VERSION_NAME"
           git config user.name "github-actions[bot]"
