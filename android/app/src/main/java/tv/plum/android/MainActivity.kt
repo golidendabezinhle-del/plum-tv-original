@@ -267,11 +267,15 @@ class MainActivity : ComponentActivity() {
                 fileCallback = callback
 
                 val acceptedTypes = chooserMimeTypes(params.acceptTypes)
+                val includesFileExtensions = params.acceptTypes.any { type ->
+                    type.split(",").any { it.trim().startsWith(".") }
+                }
+                val pickerType = if (includesFileExtensions) "*/*" else chooserMimeType(params.acceptTypes)
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
-                    type = chooserMimeType(params.acceptTypes)
+                    type = pickerType
                     putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
-                    putExtra(Intent.EXTRA_MIME_TYPES, acceptedTypes)
+                    if (!includesFileExtensions) putExtra(Intent.EXTRA_MIME_TYPES, acceptedTypes)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
                 }
