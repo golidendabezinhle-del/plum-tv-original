@@ -12,6 +12,7 @@ declare global {
       getDownloads: () => string;
       playDownload: (id: number) => void;
       removeDownload: (id: number) => void;
+      pickAndPlayVideo: () => void;
     };
   }
 }
@@ -63,6 +64,7 @@ function DownloadsPage(){
   };
   return <PageShell><section className="mx-auto min-h-[65vh] max-w-[1200px] px-4 py-10 md:px-8">
     <div className="mb-8 flex items-center gap-3"><div className="rounded-xl bg-primary/15 p-3"><Download className="h-6 w-6 text-primary"/></div><div><h1 className="font-display text-4xl">My Downloads</h1><p className="mt-1 text-sm text-muted-foreground">Videos saved on this device for offline viewing</p></div></div>
+    {typeof window !== "undefined" && window.PlumNative?.pickAndPlayVideo && <div className="mb-5"><button type="button" onClick={()=>window.PlumNative?.pickAndPlayVideo()} className="rounded-full border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground hover:bg-secondary">Play a video from Gallery</button></div>}
     {offline&&<div className="mb-5 flex items-center gap-2 rounded-lg border border-green-500/30 bg-green-500/10 p-3 text-sm text-green-300"><WifiOff className="h-4 w-4"/> You are offline. Saved videos are listed below.</div>}
     {nativeItems.length>0&&<div className="mb-8"><h2 className="mb-3 text-xl font-semibold">Android downloads</h2><div className="grid gap-3 sm:grid-cols-2">
       {nativeItems.map(item=><article key={item.id} className="flex items-center gap-3 rounded-xl border border-border bg-card p-3"><div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-secondary">{item.status===8?<Play className="h-6 w-6 text-primary"/>:<Loader2 className="h-6 w-6 animate-spin text-primary"/>}</div><div className="min-w-0 flex-1"><h3 className="truncate font-semibold">{item.title}</h3><p className="truncate text-xs text-muted-foreground">{item.subtitle||statusLabel(item.status)} · {item.totalBytes>0?size(item.totalBytes):statusLabel(item.status)}</p>{item.status===8?<button type="button" onClick={()=>window.PlumNative?.playDownload(item.id)} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-primary"><Play className="h-3.5 w-3.5"/> Play offline</button>:<p className="mt-2 text-xs text-primary">{statusLabel(item.status)} {item.totalBytes>0?`· ${Math.round(item.downloadedBytes/item.totalBytes*100)}%`:""}</p>}</div><button type="button" onClick={()=>removeNative(item.id)} aria-label={`Delete ${item.title}`} className="rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><Trash2 className="h-4 w-4"/></button></article>)}
