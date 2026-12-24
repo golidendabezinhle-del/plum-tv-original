@@ -17,8 +17,8 @@ const channelQuery = (slug: string) =>
 
 export const Route = createFileRoute("/live/$slug")({
   beforeLoad: async ({ location }) => {
-    const viewer = await getViewerSession();
-    if (!viewer) {
+    const [viewer, admin] = await Promise.all([getViewerSession(), currentPlumSession()]);
+    if (!viewer && admin?.is_admin !== true) {
       const redirectTo = location.pathname + location.searchStr + location.hash;
       throw redirect({ to: "/join", search: { redirect: redirectTo } });
     }
