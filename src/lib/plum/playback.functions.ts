@@ -5,6 +5,13 @@ import {getPlumSession} from "./auth.server";
 import {requirePlumAdmin} from "@/integrations/plum/auth-middleware";
 
 const presenceInput=z.object({visitorId:z.string().uuid(),sessionId:z.string().uuid(),mediaType:z.enum(["title","live"]),mediaId:z.string().min(1).max(200),active:z.boolean()});
+export const recordPlumPageView=createServerFn({method:"POST"}).inputValidator((v:unknown)=>z.object({visitorId:z.string().uuid(),path:z.string().min(1).max(500)}).parse(v)).handler(async({data})=>{
+ const sql=getDb();
+ const metadata=JSON.stringify({visitorId:data.visitorId,path:data.path});
+ await sql`insert into public.plum_analytics_events(event_name,metadata) values('page_view',${metadata}::jsonb)`;
+ return {ok:true};
+});
+
 export const recordPlaybackPresence=createServerFn({method:"POST"}).inputValidator((v:unknown)=>presenceInput.parse(v)).handler(async({data})=>{
  const session=await getPlumSession();
  const sql=getDb();
@@ -30,15 +37,15 @@ export const getPlumAdminAnalytics=createServerFn({method:"GET"}).middleware([re
  const sql=getDb();
  const [summary,topMovies,recentVisitors]=await Promise.all([
   sql`select
-   (select count(distinct visitor_id)::int from public.plum_playback_presence where started_at>now()-interval '30 days') as visitors,
-   (select count(distinct visitor_id)::int from public.plum_playback_presence where last_seen_at>now()-interval '5 minutes') as active_visitors,
+   (select count(distinct metadata->>'visitorId')::int from public.plum_analytics_events where event_name='page_view' and created_at>now()-interval '30 days') as visitors,
+   (select count(distinct metadata->>'visitorId')::int from public.plum_analytics_events where event_name='page_view' and created_at>now()-interval '5 minutes') as active_visitors,
    (select count(*)::int from public.plum_playback_presence where is_active=true and media_type='title' and last_seen_at>now()-interval '90 seconds') as watching_now,
    (select count(*)::int from public.plum_playback_presence where is_active=true and media_type='live' and last_seen_at>now()-interval '90 seconds') as live_viewers,
    (select count(*)::int from public.plum_playback_presence where last_seen_at>now()-interval '5 minutes') as browsing_players,
    (select count(*)::int from public.plum_analytics_events where event_name='play_started' and created_at>now()-interval '30 days') as plays,
    (select count(*)::int from public.plum_analytics_events where event_name='page_view' and created_at>now()-interval '30 days') as page_views,
-   (select count(*)::int from public.plum_users where created_at>now()-interval '30 days') as signups,
-   (select count(*)::int from public.plum_sessions where created_at>now()-interval '30 days') as signins,
+   (select count(*)::int from public.plum_users) as signups,
+   (select count(*)::int from public.plum_analytics_events where event_name='viewer_signin' and created_at>now()-interval '30 days') as signins,
    (select count(*)::int from public.plum_channels where is_published=true) as published_channels`,
   sql`select id,title,category,views from public.plum_titles where is_published=true order by views desc limit 20`,
   sql`select visitor_id,max(last_seen_at) as last_seen_at,count(*)::int as sessions from public.plum_playback_presence where started_at>now()-interval '7 days' group by visitor_id order by last_seen_at desc limit 20`
