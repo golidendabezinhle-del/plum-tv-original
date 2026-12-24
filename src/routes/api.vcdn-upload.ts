@@ -38,6 +38,17 @@ function findEmbedUrl(value: any): string | null {
   return candidates.find((item) => typeof item === "string" && /^https:\/\/embed\.vcdn\.me\//i.test(item)) ?? null;
 }
 
+function findPlaybackUrl(value: any): string | null {
+  const candidates = [
+    value?.playback_url, value?.playbackUrl,
+    value?.video?.playback_url, value?.video?.playbackUrl,
+    value?.data?.playback_url, value?.data?.playbackUrl,
+    value?.playback?.hls, value?.playback?.hls_url,
+    value?.data?.playback?.hls, value?.data?.playback?.hls_url,
+  ];
+  return candidates.find((item) => typeof item === "string" && /^https:\/\/stream\.vcdn\.me\//i.test(item)) ?? null;
+}
+
 async function requireAdmin() {
   const session = await getPlumSession();
   return !!session && session["is_admin"] === true;
@@ -82,11 +93,19 @@ export const Route = createFileRoute("/api/vcdn-upload")({
               method: "POST", headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ uploadId: id }),
             });
-            let embedUrl = findEmbedUrl(completed);
             const videoId = completed?.videoId ?? completed?.video_id ?? completed?.id ?? id;
-            if (!embedUrl) embedUrl = findEmbedUrl(await vcdnRequest(`/api/v1/videos/${encodeURIComponent(String(videoId))}`));
-            if (!embedUrl) throw new Error("VCDN accepted the upload but did not return an embed URL. Check the video in your VCDN dashboard.");
-            return json({ uploadId: id, videoId: String(videoId), embedUrl });
+            let details: any = completed;
+            let playbackUrl = findPlaybackUrl(details);
+            if (!playbackUrl) {
+              details = await vcdnRequest(`/api/v1/videos/${encodeURIComponent(String(videoId))}`);
+              playbackUrl = findPlaybackUrl(details);
+            }
+            // VCDN documents this stable HLS path for completed video IDs.
+            if (!playbackUrl && /^vid_[A-Za-z0-9_-]+$/.test(String(videoId))) {
+              playbackUrl = `https://stream.vcdn.me/${encodeURIComponent(String(videoId))}/master.m3u8`;
+            }
+            if (!playbackUrl) throw new Error("VCDN accepted the upload but did not return a direct HLS playback URL. Check the video status in your VCDN dashboard.");
+            return json({ uploadId: id, videoId: String(videoId), playbackUrl, embedUrl: findEmbedUrl(details) });
           }
           return json({ message: "Unsupported VCDN upload action." }, 400);
         } catch (error) {
