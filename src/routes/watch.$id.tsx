@@ -15,7 +15,7 @@ const titleQuery = (id: string) => queryOptions({ queryKey: ["title", id], query
 export const Route = createFileRoute("/watch/$id")({
   beforeLoad: async ({ location }) => {
     const [viewer, admin] = await Promise.all([getViewerSession(), currentPlumSession()]);
-    if (!viewer && admin?.is_admin !== true) {
+    if (!viewer && admin?.["is_admin"] !== true) {
       const redirectTo = location.pathname + location.searchStr + location.hash;
       throw redirect({ to: "/join", search: { redirect: redirectTo } });
     }
