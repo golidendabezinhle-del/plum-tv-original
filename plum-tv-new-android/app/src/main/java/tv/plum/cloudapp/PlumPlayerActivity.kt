@@ -58,9 +58,18 @@ class PlumPlayerActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Black) {
-                    AndroidView(Modifier.fillMaxSize(), factory = { context ->
-                        PlayerView(context).apply { player = this@PlumPlayerActivity.player; useController = true; controllerAutoShow = true; keepScreenOn = true }
-                    }, update = { it.player = player })
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { context ->
+                            PlayerView(context).apply {
+                                player = this@PlumPlayerActivity.player
+                                useController = true
+                                controllerAutoShow = true
+                                keepScreenOn = true
+                            }
+                        },
+                        update = { view -> view.player = player }
+                    )
                 }
             }
         }
