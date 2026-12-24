@@ -447,11 +447,20 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 try {
                     val uri = Uri.parse(url)
-                    require(uri.scheme == "https" || uri.scheme == "http") { "Invalid stream URL." }
-                    startActivity(Intent(this@MainActivity, PlumPlayerActivity::class.java)
+                    // Web downloads and Gallery selections are Android content:// URIs.
+                    // Keep remote streams working while allowing the native player to read
+                    // app-granted content:// and local file:// media through Media3 DefaultDataSource.
+                    require(uri.scheme?.lowercase() in setOf("https", "http", "content", "file")) {
+                        "Unsupported video location. Choose the video again from Gallery or Files."
+                    }
+                    val playbackIntent = Intent(this@MainActivity, PlumPlayerActivity::class.java)
                         .putExtra("stream_url", uri.toString())
                         .putExtra("title", title)
-                        .putExtra("start_at_seconds", startAtSeconds))
+                        .putExtra("start_at_seconds", startAtSeconds)
+                    if (uri.scheme.equals("content", ignoreCase = true)) {
+                        playbackIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(playbackIntent)
                 } catch (error: Exception) {
                     Toast.makeText(this@MainActivity, "Could not open native player: ${error.message}", Toast.LENGTH_LONG).show()
                 }
