@@ -112,7 +112,22 @@ class MainActivity : ComponentActivity() {
 
         configureWebView()
         val restored = savedInstanceState?.let { webView.restoreState(it) }
-        if (restored == null) webView.loadUrl(WEBSITE_URL)
+        if (restored == null) webView.loadUrl(websiteDeepLink(intent) ?: WEBSITE_URL)
+    }
+
+    private fun websiteDeepLink(source: Intent?): String? {
+        val uri = source?.data ?: return null
+        val scheme = uri.scheme?.lowercase()
+        val host = uri.host?.lowercase()
+        return if (scheme == "https" && host in WEBSITE_HOSTS) uri.toString() else null
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        websiteDeepLink(intent)?.let { url ->
+            if (::webView.isInitialized) webView.loadUrl(url)
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
