@@ -6,7 +6,6 @@ import { VideoPlayer } from "@/components/plum/VideoPlayer";
 import { getProgress, getProgressEntry, saveProgress } from "@/lib/plum/progress";
 import { useBack } from "@/lib/plum/use-back";
 import { recordPlumView } from "@/lib/plum/playback.functions";
-import { canAccessPlumTitle } from "@/lib/plum/subscription.functions";
 import { beginPlaybackTracking } from "@/lib/plum/playback-tracking";
 import { getViewerSession } from "@/lib/plum/viewer-auth.functions";
 
@@ -24,10 +23,6 @@ export const Route = createFileRoute("/watch/$id")({
   loader: async ({ context, params }) => {
     const d = await context.queryClient.ensureQueryData(titleQuery(params.id));
     if (!d) throw notFound();
-    if (d.title.category === "movie" && (d.title.release_year ?? 0) >= 2025) {
-      const allowed = await canAccessPlumTitle({ data: { titleId: params.id } });
-      if (!allowed) throw redirect({ to: "/subscription" });
-    }
     return { name: d.title.title };
   },
   head: ({ loaderData }) => ({
@@ -35,7 +30,7 @@ export const Route = createFileRoute("/watch/$id")({
       { title: loaderData ? `Watch ${loaderData.name} — PLUM TV` : "Watch — PLUM TV" },
       { name: "description", content: loaderData ? `Watch ${loaderData.name} free on PLUM TV.` : "Watch on PLUM TV." },
       { property: "og:title", content: loaderData ? `Watch ${loaderData.name}` : "Watch on PLUM TV" },
-      { property: "og:description", content: "Stream free on PLUM TV. No sign-up." },
+      { property: "og:description", content: "Sign in to your PLUM TV account to watch." },
       { property: "og:type", content: "video.other" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "robots", content: "noindex" },
