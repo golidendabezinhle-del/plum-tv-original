@@ -28,25 +28,46 @@ async function vcdnRequest(path: string, init: RequestInit = {}) {
   return payload;
 }
 
+function records(value: any): any[] {
+  const result: any[] = [];
+  const queue = [value];
+  const seen = new Set<any>();
+  while (queue.length && result.length < 30) {
+    const item = queue.shift();
+    if (!item || typeof item !== "object" || seen.has(item)) continue;
+    seen.add(item);
+    result.push(item);
+    for (const key of ["data", "video", "result", "playback", "media"]) {
+      if (item[key] && typeof item[key] === "object") queue.push(item[key]);
+    }
+  }
+  return result;
+}
+
+function findString(value: any, keys: string[], pattern: RegExp): string | null {
+  for (const item of records(value)) {
+    for (const key of keys) {
+      const candidate = item?.[key];
+      if (typeof candidate === "string" && pattern.test(candidate)) return candidate;
+    }
+  }
+  return null;
+}
+
+function findVideoId(value: any): string | null {
+  return findString(value, ["videoId", "video_id", "id"], /^vid_[A-Za-z0-9_-]{4,120}$/);
+}
+
+function findUploadId(value: any): string | null {
+  return findString(value, ["uploadId", "upload_id", "id"], /^[A-Za-z0-9_-]{8,128}$/);
+}
+
 function findEmbedUrl(value: any): string | null {
-  const candidates = [
-    value?.embedUrl, value?.embed_url, value?.playerUrl, value?.player_url,
-    value?.video?.embedUrl, value?.video?.embed_url,
-    value?.data?.embedUrl, value?.data?.embed_url,
-    value?.playback?.embed, value?.playback?.embedUrl,
-  ];
-  return candidates.find((item) => typeof item === "string" && /^https:\/\/embed\.vcdn\.me\//i.test(item)) ?? null;
+  return findString(value, ["embedUrl", "embed_url", "embed", "playerUrl", "player_url"], /^https:\/\/embed\.vcdn\.me\//i);
 }
 
 function findPlaybackUrl(value: any): string | null {
-  const candidates = [
-    value?.playback_url, value?.playbackUrl,
-    value?.video?.playback_url, value?.video?.playbackUrl,
-    value?.data?.playback_url, value?.data?.playbackUrl,
-    value?.playback?.hls, value?.playback?.hls_url,
-    value?.data?.playback?.hls, value?.data?.playback?.hls_url,
-  ];
-  return candidates.find((item) => typeof item === "string" && /^https:\/\/stream\.vcdn\.me\//i.test(item)) ?? null;
+  return findString(value, ["playback_url", "playbackUrl", "hls", "hls_url"], /^https:\/\/stream\.vcdn\.me\//i);
 }
 
 async function requireAdmin() {
@@ -67,10 +88,11 @@ export const Route = createFileRoute("/api/vcdn-upload")({
             if (!bytes.byteLength || bytes.byteLength > 16 * 1024 * 1024) return json({ message: "Each upload chunk must be between 1 byte and 16 MB." }, 400);
             const result = await vcdnRequest(`/api/v1/upload/${encodeURIComponent(uploadId)}/chunk`, {
               method: "POST", headers: { "Content-Type": "application/octet-stream" },
-              body: new Blob([bytes], { type: "application/octet-stream" }),
+              body: bytes,
             });
             return json({ ok: true, result });
           }
+
           const body = await request.json() as Record<string, unknown>;
           if (body.action === "init") {
             const filename = typeof body.filename === "string" ? body.filename.slice(0, 255) : "";
@@ -82,31 +104,70 @@ export const Route = createFileRoute("/api/vcdn-upload")({
               method: "POST", headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ filename, size, contentType, title, ladderProfile: "standard" }),
             });
-            const id = result?.uploadId ?? result?.upload_id ?? result?.videoId ?? result?.video_id ?? result?.id;
-            if (typeof id !== "string" || !/^[A-Za-z0-9_-]{8,128}$/.test(id)) throw new Error("VCDN did not return a valid upload ID.");
+            const id = findUploadId(result);
+            if (!id) throw new Error("VCDN did not return a valid upload ID. The upload session was not started.");
             return json({ uploadId: id });
           }
+
           if (body.action === "complete") {
-            const id = typeof body.uploadId === "string" ? body.uploadId : "";
+            const id = typeof body.uploadId === "string" ? body.uploadId : typeof body.upload_id === "string" ? body.upload_id : "";
             if (!/^[A-Za-z0-9_-]{8,128}$/.test(id)) return json({ message: "Invalid VCDN upload ID." }, 400);
+
+            // VCDN's documented API uses snake_case for the completion payload.
             const completed = await vcdnRequest("/api/v1/upload/complete", {
               method: "POST", headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ uploadId: id }),
+              body: JSON.stringify({ upload_id: id }),
             });
-            const videoId = completed?.videoId ?? completed?.video_id ?? completed?.id ?? id;
+
+            let videoId = findVideoId(completed);
             let details: any = completed;
             let playbackUrl = findPlaybackUrl(details);
-            if (!playbackUrl) {
-              details = await vcdnRequest(`/api/v1/videos/${encodeURIComponent(String(videoId))}`);
-              playbackUrl = findPlaybackUrl(details);
+            let embedUrl = findEmbedUrl(details);
+
+            // Some responses return only the upload ID or wrap the video in data/result.
+            if (!videoId) videoId = findVideoId(await Promise.resolve(completed));
+            if (videoId && (!playbackUrl || !embedUrl)) {
+              try {
+                const fetched = await vcdnRequest(`/api/v1/videos/${encodeURIComponent(videoId)}`);
+                details = fetched;
+                playbackUrl = playbackUrl ?? findPlaybackUrl(fetched);
+                embedUrl = embedUrl ?? findEmbedUrl(fetched);
+                videoId = findVideoId(fetched) ?? videoId;
+              } catch (lookupError) {
+                // Upload completion is already confirmed. A temporary details lookup failure
+                // must not turn a successful upload into a failed upload.
+                console.warn("[PLUM VCDN status lookup]", lookupError instanceof Error ? lookupError.message : "Video status lookup failed.");
+              }
             }
-            // VCDN documents this stable HLS path for completed video IDs.
-            if (!playbackUrl && /^vid_[A-Za-z0-9_-]+$/.test(String(videoId))) {
-              playbackUrl = `https://stream.vcdn.me/${encodeURIComponent(String(videoId))}/master.m3u8`;
+
+            // VCDN documents these stable URLs for video IDs, including while transcoding.
+            if (!playbackUrl && videoId) playbackUrl = `https://stream.vcdn.me/${encodeURIComponent(videoId)}/master.m3u8`;
+            if (!embedUrl && videoId) embedUrl = `https://embed.vcdn.me/${encodeURIComponent(videoId)}`;
+
+            if (!videoId || !playbackUrl) {
+              const status = findString(details, ["status", "state"], /^[A-Za-z_-]{2,40}$/i);
+              return json({
+                accepted: true,
+                processing: true,
+                uploadId: id,
+                videoId,
+                status: status ?? "processing",
+                embedUrl,
+                message: "VCDN accepted the upload, but did not provide a usable video ID yet. Check the VCDN dashboard before retrying; do not upload the same file again.",
+              }, 202);
             }
-            if (!playbackUrl) throw new Error("VCDN accepted the upload but did not return a direct HLS playback URL. Check the video status in your VCDN dashboard.");
-            return json({ uploadId: id, videoId: String(videoId), playbackUrl, embedUrl: findEmbedUrl(details) });
+
+            return json({
+              accepted: true,
+              processing: true,
+              uploadId: id,
+              videoId,
+              status: findString(details, ["status", "state"], /^[A-Za-z_-]{2,40}$/i) ?? "processing",
+              playbackUrl,
+              embedUrl,
+            });
           }
+
           return json({ message: "Unsupported VCDN upload action." }, 400);
         } catch (error) {
           const message = error instanceof Error ? error.message : "VCDN upload failed.";
