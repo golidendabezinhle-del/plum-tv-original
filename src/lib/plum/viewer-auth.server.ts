@@ -5,7 +5,7 @@ import {getDb} from "@/lib/db.server";
 import {viewerIdentity} from "./viewer-auth";
 
 const scrypt=promisify(scryptCallback);
-const COOKIE="plum_session";
+const COOKIE="plum_viewer_session";
 const digest=(v:string)=>createHash("sha256").update(v).digest();
 async function hashPin(pin:string){const salt=randomBytes(16);const key=await scrypt(pin,salt,64) as Buffer;return `scrypt$${salt.toString("hex")}$${key.toString("hex")}`}
 async function verifyPin(pin:string,stored:string|null){if(!stored)return false;const [scheme,salt,key]=stored.split("$");if(scheme!=="scrypt"||!salt||!key)return false;const expected=Buffer.from(key,"hex");const actual=await scrypt(pin,Buffer.from(salt,"hex"),expected.length) as Buffer;return expected.length===actual.length&&timingSafeEqual(expected,actual)}
