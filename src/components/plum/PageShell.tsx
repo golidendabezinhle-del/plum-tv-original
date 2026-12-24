@@ -50,6 +50,7 @@ export function PageShell({children,padTop=true}:{children:React.ReactNode;padTo
           <Link to="/my-list">My List</Link>
           <Link to="/downloads">Downloads</Link>
           {(session?.is_admin===true || session?.phone === "+27683177578") && <Link to={session?.is_admin===true ? "/admin" : "/auth"} className="plum-nav-admin">Admin</Link>}
+          {session?.is_admin===true&&<Link to="/admin/analytics">Audience</Link>}
           {session?.is_admin===true&&<Link to="/admin/support">Support inbox</Link>}
           {session
             ? <button type="button" onClick={()=>void signOut()} className="plum-nav-action">Sign out</button>
