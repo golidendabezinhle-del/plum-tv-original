@@ -74,7 +74,7 @@ jobs:
         run: |
           mkdir -p website/public/downloads
           cp plum-tv-new-android/app/build/outputs/apk/debug/app-debug.apk website/public/downloads/plum-tv-new.apk
-          printf '{"versionCode":1,"versionName":"1.0.0","apkUrl":"https://plum.cloud-plus.aclclouds.online/downloads/plum-tv-new.apk"}\n' > website/public/downloads/plum-tv-new-version.json
+          printf '{"versionCode":2,"versionName":"1.0.1","apkUrl":"https://plum.cloud-plus.aclclouds.online/downloads/plum-tv-new.apk"}\n' > website/public/downloads/plum-tv-new-version.json
           cd website
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
