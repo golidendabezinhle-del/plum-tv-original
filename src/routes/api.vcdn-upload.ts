@@ -64,7 +64,7 @@ export const Route = createFileRoute("/api/vcdn-upload")({
           if (uploadId) {
             if (!/^[A-Za-z0-9_-]{8,128}$/.test(uploadId)) return json({ message: "Invalid VCDN upload ID." }, 400);
             const bytes = await request.arrayBuffer();
-            if (!bytes.byteLength || bytes.byteLength > 8 * 1024 * 1024) return json({ message: "Each upload chunk must be between 1 byte and 8 MB." }, 400);
+            if (!bytes.byteLength || bytes.byteLength > 16 * 1024 * 1024) return json({ message: "Each upload chunk must be between 1 byte and 16 MB." }, 400);
             const result = await vcdnRequest(`/api/v1/upload/${encodeURIComponent(uploadId)}/chunk`, {
               method: "POST", headers: { "Content-Type": "application/octet-stream" },
               body: new Blob([bytes], { type: "application/octet-stream" }),
