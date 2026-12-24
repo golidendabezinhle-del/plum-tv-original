@@ -129,7 +129,7 @@ jobs:
             git fetch origin "${GITHUB_REF_NAME}"
             git reset --hard "origin/${GITHUB_REF_NAME}"
             CURRENT_VERSION_CODE="$(sed -n 's/.*versionCode = \([0-9][0-9]*\).*/\1/p' android/app/build.gradle.kts | head -n 1)"
-            CURRENT_VERSION_NAME="$(sed -n 's/.*versionName = \"\\([^\"]*\\)\".*/\1/p' android/app/build.gradle.kts | head -n 1)"
+            CURRENT_VERSION_NAME="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' android/app/build.gradle.kts | head -n 1)"
             if [ "$BUILD_VERSION_CODE" != "$CURRENT_VERSION_CODE" ] || [ "$BUILD_VERSION_NAME" != "$CURRENT_VERSION_NAME" ]; then
               echo "Skipping stale APK build $BUILD_VERSION_NAME ($BUILD_VERSION_CODE); branch is $CURRENT_VERSION_NAME ($CURRENT_VERSION_CODE)."
               exit 0
