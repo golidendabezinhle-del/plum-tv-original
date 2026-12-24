@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { addExternalVideoToCatalog } from "@/lib/plum/import.functions";
-import { uploadFileToVcdn } from "@/lib/plum/vcdn-upload";\nimport { PhonePosterUpload } from "@/components/plum/admin/PhonePosterUpload";
+import { uploadFileToVcdn } from "@/lib/plum/vcdn-upload";
+import { PhonePosterUpload } from "@/components/plum/admin/PhonePosterUpload";
 import { CATEGORY_LABEL, CATEGORIES, type Category } from "@/lib/plum/types";
 
 /** Admin-only upload through PLUM's server-side VCDN API proxy. */
@@ -16,7 +17,8 @@ export function VcdnFileUpload() {
   const addToCatalog = useServerFn(addExternalVideoToCatalog);
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");\n  const [poster, setPoster] = useState("");
+  const [description, setDescription] = useState("");
+  const [poster, setPoster] = useState("");
   const [category, setCategory] = useState<Category>("movie");
   const [progress, setProgress] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -37,13 +39,15 @@ export function VcdnFileUpload() {
           description,
           category,
           videoUrl: uploaded.embedUrl,
-          sourceType: "vcdn",\n          posterUrl: poster || null,
+          sourceType: "vcdn",
+          posterUrl: poster || null,
         },
       });
       setProgress(100);
       setFile(null);
       setTitle("");
-      setDescription("");\n      setPoster("");
+      setDescription("");
+      setPoster("");
       toast.success("Video uploaded to VCDN and added to the PLUM catalogue.");
       void queryClient.invalidateQueries();
     } catch (error) {
