@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Search, Star, Trash2 } from "lucide-react";
+import { BarChart3, Pencil, Plus, Search, Star, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -184,6 +184,9 @@ function ContentList() {
           <p className="text-sm text-muted-foreground">{data?.length ?? 0} titles in the library</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button variant="outline" asChild>
+            <Link to="/admin/analytics"><BarChart3 className="h-4 w-4" /> Audience dashboard</Link>
+          </Button>
           <Button
             variant="secondary"
             onClick={() => repairMetadata.mutate()}
