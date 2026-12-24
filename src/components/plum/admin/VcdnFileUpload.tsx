@@ -38,7 +38,7 @@ export function VcdnFileUpload() {
           title: cleanTitle,
           description,
           category,
-          videoUrl: uploaded.embedUrl,
+          videoUrl: uploaded.playbackUrl,
           sourceType: "vcdn",
           posterUrl: poster || null,
         },
