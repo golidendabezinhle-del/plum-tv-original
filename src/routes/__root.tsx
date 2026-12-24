@@ -6,6 +6,7 @@ import {
   useRouter,
   HeadContent,
   Scripts,
+  useRouterState,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
@@ -13,6 +14,7 @@ import { Download, X } from "lucide-react";
 
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
+import { recordPlumPageView } from "@/lib/plum/playback.functions";
 
 function NotFoundComponent() {
   return (
@@ -198,7 +200,22 @@ function PlumSplash() {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  const pageLocation = useRouterState({ select: (state) => state.location.pathname + state.location.searchStr });
   const [showSplash, setShowSplash] = useState(true);
+
+  useEffect(() => {
+    try {
+      let visitorId = window.localStorage.getItem("plumtv.analytics.visitor");
+      if (!visitorId || !/^[0-9a-f-]{36}$/i.test(visitorId)) {
+        visitorId = crypto.randomUUID();
+        window.localStorage.setItem("plumtv.analytics.visitor", visitorId);
+      }
+      void recordPlumPageView({ data: { visitorId, path: pageLocation.slice(0, 500) } })
+        .catch((error) => console.warn("PLUM page-view analytics unavailable:", error));
+    } catch (error) {
+      console.warn("PLUM visitor analytics unavailable:", error);
+    }
+  }, [pageLocation]);
 
   useEffect(() => {
     const onAuthChanged = () => {
