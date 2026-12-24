@@ -91,6 +91,7 @@ export function VcdnFileUpload() {
             {CATEGORIES.map((item) => <option key={item} value={item}>{CATEGORY_LABEL[item]}</option>)}
           </select>
         </div>
+        <PhonePosterUpload value={poster} onChange={setPoster} disabled={busy} id="plum-vcdn-poster" />
         <div className="space-y-1">
           <Label htmlFor="plum-vcdn-description">Description (optional)</Label>
           <Textarea id="plum-vcdn-description" rows={2} value={description} onChange={(event) => setDescription(event.target.value)} disabled={busy} />
