@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
-    "build": "if [ \"$VERCEL_ENV\" = \"preview\" ]; then npm run db:migrate; fi && vite build",
+    "build": "node scripts/prepare-private-apk.mjs && if [ \"$VERCEL_ENV\" = \"preview\" ]; then npm run db:migrate; fi && vite build",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
