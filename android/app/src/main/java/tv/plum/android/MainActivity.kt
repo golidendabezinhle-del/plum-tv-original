@@ -44,8 +44,8 @@ import androidx.activity.ComponentActivity
  */
 class MainActivity : ComponentActivity() {
     companion object {
-        private const val WEBSITE_URL = "https://plum.aclclouds.online/"
-        private const val WEBSITE_HOST = "plum.aclclouds.online"
+        private const val WEBSITE_URL = "https://plum.cloud-plus.aclclouds.online/"
+        private val WEBSITE_HOSTS = setOf("plum.cloud-plus.aclclouds.online", "plum.aclclouds.online")
         private const val FILE_CHOOSER_REQUEST = 4107
         @Volatile
         private var activeActivity: MainActivity? = null
@@ -266,21 +266,23 @@ class MainActivity : ComponentActivity() {
                 fileCallback?.onReceiveValue(null)
                 fileCallback = callback
 
-                val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                val acceptedTypes = chooserMimeTypes(params.acceptTypes)
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
                     type = chooserMimeType(params.acceptTypes)
                     putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                        putExtra(Intent.EXTRA_MIME_TYPES, chooserMimeTypes(params.acceptTypes))
-                    }
+                    putExtra(Intent.EXTRA_MIME_TYPES, acceptedTypes)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
                 }
                 return try {
-                    startActivityForResult(Intent.createChooser(intent, "Choose PLUM TV media"), FILE_CHOOSER_REQUEST)
+                    startActivityForResult(Intent.createChooser(intent, "Choose videos from Gallery or Files"), FILE_CHOOSER_REQUEST)
                     true
-                } catch (_: ActivityNotFoundException) {
+                } catch (error: Exception) {
                     fileCallback = null
                     callback.onReceiveValue(null)
-                    Toast.makeText(this@MainActivity, "No file picker is available on this device.", Toast.LENGTH_LONG).show()
+                    android.util.Log.e("PLUM TV", "Could not open Android document picker", error)
+                    Toast.makeText(this@MainActivity, "PLUM could not open your files. Please try Gallery or Files again.", Toast.LENGTH_LONG).show()
                     false
                 }
             }
@@ -455,7 +457,7 @@ class MainActivity : ComponentActivity() {
         val scheme = uri.scheme?.lowercase().orEmpty()
         if (scheme == "http" || scheme == "https") {
             val host = uri.host?.lowercase().orEmpty()
-            if (host == WEBSITE_HOST) return false
+            if (host in WEBSITE_HOSTS) return false
         }
         return try {
             startActivity(Intent(Intent.ACTION_VIEW, uri))
@@ -492,8 +494,14 @@ class MainActivity : ComponentActivity() {
             }
         } else null
 
-        fileCallback?.onReceiveValue(result)
-        fileCallback = null
+        try {
+            fileCallback?.onReceiveValue(result)
+        } catch (error: Exception) {
+            android.util.Log.e("PLUM TV", "Could not return selected files to the upload form", error)
+            Toast.makeText(this, "The selected file could not be attached. Please choose it again.", Toast.LENGTH_LONG).show()
+        } finally {
+            fileCallback = null
+        }
     }
 
     private fun exitFullscreen() {
