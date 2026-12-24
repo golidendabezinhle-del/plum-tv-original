@@ -117,8 +117,8 @@ jobs:
         run: |
           set -euo pipefail
           # Record the version this job actually built before refreshing the branch.
-          BUILD_VERSION_CODE="$(sed -n 's/.*versionCode = \\([0-9][0-9]*\\).*/\\1/p' android/app/build.gradle.kts | head -n 1)"
-          BUILD_VERSION_NAME="$(sed -n 's/.*versionName = \"\\([^\"]*\\)\".*/\\1/p' android/app/build.gradle.kts | head -n 1)"
+          BUILD_VERSION_CODE="$(sed -n 's/.*versionCode = \([0-9][0-9]*\).*/\1/p' android/app/build.gradle.kts | head -n 1)"
+          BUILD_VERSION_NAME="$(sed -n 's/.*versionName = \"\\([^\"]*\\)\".*/\1/p' android/app/build.gradle.kts | head -n 1)"
           test -n "$BUILD_VERSION_CODE"
           test -n "$BUILD_VERSION_NAME"
           git config user.name "github-actions[bot]"
@@ -128,8 +128,8 @@ jobs:
           for attempt in 1 2 3 4 5; do
             git fetch origin "${GITHUB_REF_NAME}"
             git reset --hard "origin/${GITHUB_REF_NAME}"
-            CURRENT_VERSION_CODE="$(sed -n 's/.*versionCode = \\([0-9][0-9]*\\).*/\\1/p' android/app/build.gradle.kts | head -n 1)"
-            CURRENT_VERSION_NAME="$(sed -n 's/.*versionName = \"\\([^\"]*\\)\".*/\\1/p' android/app/build.gradle.kts | head -n 1)"
+            CURRENT_VERSION_CODE="$(sed -n 's/.*versionCode = \([0-9][0-9]*\).*/\1/p' android/app/build.gradle.kts | head -n 1)"
+            CURRENT_VERSION_NAME="$(sed -n 's/.*versionName = \"\\([^\"]*\\)\".*/\1/p' android/app/build.gradle.kts | head -n 1)"
             if [ "$BUILD_VERSION_CODE" != "$CURRENT_VERSION_CODE" ] || [ "$BUILD_VERSION_NAME" != "$CURRENT_VERSION_NAME" ]; then
               echo "Skipping stale APK build $BUILD_VERSION_NAME ($BUILD_VERSION_CODE); branch is $CURRENT_VERSION_NAME ($CURRENT_VERSION_CODE)."
               exit 0
@@ -138,7 +138,7 @@ jobs:
             mkdir -p public/downloads
             cp android/app/build/outputs/apk/debug/app-debug.apk public/downloads/plum-tv.apk
             cp android/app/build/outputs/apk/debug/app-debug.apk public/downloads/plum-tv-new.apk
-            printf '{"versionCode":%s,"versionName":"%s","apkUrl":"https://plum.cloud-plus.aclclouds.online/downloads/plum-tv-new.apk"}\\n' "$BUILD_VERSION_CODE" "$BUILD_VERSION_NAME" > public/downloads/plum-tv-new-version.json
+            printf '{"versionCode":%s,"versionName":"%s","apkUrl":"https://plum.cloud-plus.aclclouds.online/downloads/plum-tv-new.apk"}\n' "$BUILD_VERSION_CODE" "$BUILD_VERSION_NAME" > public/downloads/plum-tv-new-version.json
             git add public/downloads/plum-tv.apk public/downloads/plum-tv-new.apk public/downloads/plum-tv-new-version.json
             if git diff --cached --quiet; then
               echo "The public PLUM APKs are already up to date."
