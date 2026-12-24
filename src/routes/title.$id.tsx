@@ -109,12 +109,10 @@ function TitlePage() {
   const background =
     title.backdrop_url ?? title.poster_url;
 
-  const shareUrl =
-    typeof window !== "undefined"
-      ? `https://plum.aclclouds.online${window.location.pathname}${window.location.search}${window.location.hash}`
-      : "";
+  // Social shares should always send new viewers to the official Android download page.
+  const shareUrl = "https://plum.cloud-plus.aclclouds.online/get-app";
 
-  const shareText = `Watch "${title.title}" on PLUM TV!`;
+  const shareText = `Discover "${title.title}" on PLUM TV PLUS. Download the app here:`;
 
   const share = async () => {
     try {
