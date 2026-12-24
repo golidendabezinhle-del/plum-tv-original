@@ -138,7 +138,26 @@ export function VideoPlayer(props: Props) {
 
   const [origin, setOrigin] = useState("https://plum.tv");
   useEffect(() => setOrigin(window.location.origin), []);
-  const info = useMemo(() => classifySource(src, origin, storedType), [src, origin, storedType]);
+  const [resolvedVcdnSrc, setResolvedVcdnSrc] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    setResolvedVcdnSrc(null);
+    let parsed: URL | null = null;
+    try { parsed = new URL(src); } catch { /* not an absolute URL */ }
+    if (parsed?.hostname === "embed.vcdn.me") {
+      void fetch(`/api/vcdn-playback?url=${encodeURIComponent(src)}`, { credentials: "same-origin", cache: "no-store" })
+        .then(async (response) => {
+          if (!response.ok) return null;
+          const data = await response.json() as { playbackUrl?: string };
+          return typeof data.playbackUrl === "string" ? data.playbackUrl : null;
+        })
+        .then((url) => { if (active && url) setResolvedVcdnSrc(url); })
+        .catch(() => { /* keep the VCDN embed as a fallback if direct playback is unavailable */ });
+    }
+    return () => { active = false; };
+  }, [src]);
+  const playableSrc = resolvedVcdnSrc ?? src;
+  const info = useMemo(() => classifySource(playableSrc, origin, resolvedVcdnSrc ? "hls" : storedType), [playableSrc, origin, storedType, resolvedVcdnSrc]);
   const [forceEmbed, setForceEmbed] = useState(false);
   const mode: SourceType = forceEmbed ? "embed" : info.type;
   const broadcast = !!livePosition;
