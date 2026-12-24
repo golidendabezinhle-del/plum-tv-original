@@ -119,13 +119,13 @@ export const Route = createFileRoute("/api/vcdn-upload")({
               body: JSON.stringify({ upload_id: id, uploadId: id }),
             });
 
-            let videoId = findVideoId(completed);
+            // VCDN documents that uploadId and videoId are the same UUID.
+            // Some successful completion responses return no separate videoId field,
+            // so use the confirmed upload session ID rather than rejecting the upload.
+            let videoId = findVideoId(completed) ?? id;
             let details: any = completed;
             let playbackUrl = findPlaybackUrl(details);
             let embedUrl = findEmbedUrl(details);
-
-            // Some responses return only the upload ID or wrap the video in data/result.
-            if (!videoId) videoId = findVideoId(await Promise.resolve(completed));
             if (videoId && (!playbackUrl || !embedUrl)) {
               try {
                 const fetched = await vcdnRequest(`/api/v1/videos/${encodeURIComponent(videoId)}`);
