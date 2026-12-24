@@ -2,7 +2,8 @@ import {createServerFn} from "@tanstack/react-start";
 import {z} from "zod";
 import {getDb} from "@/lib/db.server";
 import {requirePlumAdmin} from "@/integrations/plum/auth-middleware";
-const posterImage=z.string().max(650000).nullable().optional().refine((value)=>value==null||/^https?:\\/\\/\\S+$/i.test(value)||/^data:image\\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+=*$/i.test(value),"Poster must be a web image URL or an uploaded JPG, PNG or WebP image.");\nexport const addExternalVideoToCatalog=createServerFn({method:"POST"}).middleware([requirePlumAdmin]).inputValidator((v:unknown)=>z.object({
+const posterImage=z.string().max(650000).nullable().optional().refine((value)=>value==null||/^https?:\/\/\S+$/i.test(value)||/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+=*$/i.test(value),"Poster must be a web image URL or an uploaded JPG, PNG or WebP image.");
+export const addExternalVideoToCatalog=createServerFn({method:"POST"}).middleware([requirePlumAdmin]).inputValidator((v:unknown)=>z.object({
  title:z.string().trim().min(1).max(240),description:z.string().max(5000).optional(),
  category:z.enum(["movie","series","drama","sports","shorts"]),
  releaseYear:z.number().int().min(1880).max(2200).nullable().optional(),
