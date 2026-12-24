@@ -6,6 +6,9 @@ const APK_URL = "/download-app";
 const PAGE_URL = "https://plum.cloud-plus.aclclouds.online/get-app";
 
 export const Route = createFileRoute("/get-app")({
+  validateSearch: (s: Record<string, unknown>) => ({
+    continue: typeof s["continue"] === "string" && s["continue"].startsWith("/title/") && !s["continue"].startsWith("//") ? s["continue"].slice(0, 300) : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Get PLUM TV PLUS — Android App" },
@@ -17,13 +20,15 @@ export const Route = createFileRoute("/get-app")({
 });
 
 function GetAppPage() {
+  const { continue: continuePath } = Route.useSearch();
   const [message, setMessage] = useState("");
+  const pageUrl = PAGE_URL + (continuePath ? `?continue=${encodeURIComponent(continuePath)}` : "");
 
   const sharePage = async () => {
     const shareData = {
       title: "PLUM TV PLUS",
       text: "Download the PLUM TV PLUS Android app here:",
-      url: PAGE_URL,
+      url: pageUrl,
     };
 
     try {
@@ -31,14 +36,14 @@ function GetAppPage() {
         await navigator.share(shareData);
         setMessage("Share sheet opened.");
       } else if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(PAGE_URL);
+        await navigator.clipboard.writeText(pageUrl);
         setMessage("Download link copied. You can paste it into WhatsApp, Facebook, SMS or anywhere.");
       } else {
-        setMessage(PAGE_URL);
+        setMessage(pageUrl);
       }
     } catch (error) {
       if (error instanceof Error && error.name !== "AbortError") {
-        setMessage("Copy this link to share: " + PAGE_URL);
+        setMessage("Copy this link to share: " + pageUrl);
       }
     }
   };
@@ -51,6 +56,12 @@ function GetAppPage() {
         <p className="mt-6 text-center text-xs font-bold uppercase tracking-[0.35em] text-zinc-400">SIYA STUDIOS PRESENTS</p>
         <h1 className="mt-3 text-center text-3xl font-black tracking-tight sm:text-4xl">PLUM TV <span className="text-zinc-400">PLUS</span></h1>
         <p className="mt-3 text-center text-sm leading-6 text-zinc-300">Your movies, series and live entertainment in one Android app.</p>
+
+        {continuePath && (
+          <a href={continuePath} className="mt-4 flex w-full items-center justify-center rounded-xl border border-white/30 px-5 py-3 text-sm font-bold text-white transition hover:bg-white/10">
+            Already installed? Continue to your selected title in PLUM TV
+          </a>
+        )}
 
         <a href={APK_URL} download="PLUM-TV-PLUS.apk" className="mt-8 flex w-full items-center justify-center gap-3 rounded-xl bg-white px-5 py-4 text-base font-extrabold text-black transition hover:bg-zinc-200 focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-black">
           <Download className="h-5 w-5" /> Download Android APK
