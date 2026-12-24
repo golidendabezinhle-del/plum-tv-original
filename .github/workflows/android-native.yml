@@ -120,7 +120,7 @@ jobs:
           cp android/app/build/outputs/apk/debug/app-debug.apk public/downloads/plum-tv.apk
           cp android/app/build/outputs/apk/debug/app-debug.apk public/downloads/plum-tv-new.apk
           cat > public/downloads/plum-tv-new-version.json <<'EOF'
-          {"versionCode":8,"versionName":"1.0.7","apkUrl":"https://plum.cloud-plus.aclclouds.online/downloads/plum-tv-new.apk"}
+          {"versionCode":9,"versionName":"1.0.8","apkUrl":"https://plum.cloud-plus.aclclouds.online/downloads/plum-tv-new.apk"}
           EOF
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
