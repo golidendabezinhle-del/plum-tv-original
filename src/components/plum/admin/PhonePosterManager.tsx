@@ -25,7 +25,7 @@ export function PhonePosterManager() {
     if (!poster.startsWith("data:image/")) return toast.error("Choose a poster image from your phone first.");
     setBusy(true);
     try {
-      await savePoster({ data: { id: titleId, patch: { poster_url: poster, backdrop_url: poster } } });
+      await savePoster({ data: { id: titleId, patch: { poster_url: poster } } });
       toast.success("Poster saved to the selected PLUM title.");
       setPoster("");
       void queryClient.invalidateQueries();
