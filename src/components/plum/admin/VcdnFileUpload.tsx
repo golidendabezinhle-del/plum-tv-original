@@ -6,13 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { addExternalVideoToCatalog, getVcdnPublicToken } from "@/lib/plum/import.functions";
+import { addExternalVideoToCatalog } from "@/lib/plum/import.functions";
+import { uploadFileToVcdn } from "@/lib/plum/vcdn-upload.client";
 import { CATEGORY_LABEL, CATEGORIES, type Category } from "@/lib/plum/types";
 
-/** Admin-only direct browser upload to VCDN; the secret API key never reaches the browser. */
+/** Admin-only upload through PLUM's server-side VCDN API proxy. */
 export function VcdnFileUpload() {
   const queryClient = useQueryClient();
-  const getToken = useServerFn(getVcdnPublicToken);
   const addToCatalog = useServerFn(addExternalVideoToCatalog);
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
@@ -30,29 +30,13 @@ export function VcdnFileUpload() {
     setBusy(true);
     setProgress(0);
     try {
-      const { token } = await getToken({ data: {} });
-      if (!token || !token.startsWith("vcdn_pk_")) {
-        throw new Error("PLUM could not get a valid VCDN browser upload token. Check VCDN_PUBLIC_TOKEN in the Render service environment.");
-      }
-
-      // VCDN's documented browser SDK uses VcdnUploader({ token }) and upload(file).
-      const { VcdnUploader } = await import("@vcdn/browser");
-      const uploader = new VcdnUploader({ token });
-      const uploaded = await uploader.upload(file, {
-        onProgress: (percent: number) => {
-          setProgress(Math.max(0, Math.min(100, Math.round(percent))));
-        },
-      });
-      const embedUrl = uploaded.embedUrl;
-      if (!embedUrl || !/^https:\/\/embed\.vcdn\.me\//i.test(embedUrl)) {
-        throw new Error("VCDN received the upload but did not return a valid player link. Check the VCDN upload result.");
-      }
+      const uploaded = await uploadFileToVcdn(file, cleanTitle, setProgress);
       await addToCatalog({
         data: {
           title: cleanTitle,
           description,
           category,
-          videoUrl: embedUrl,
+          videoUrl: uploaded.embedUrl,
           sourceType: "vcdn",
         },
       });
@@ -65,7 +49,7 @@ export function VcdnFileUpload() {
     } catch (error) {
       const message = error instanceof Error
         ? error.message
-        : "Phone upload failed before progress started. Check the network connection and VCDN browser-upload settings.";
+        : "Upload failed. Check your connection and the VCDN API key in Render.";
       toast.error(message);
       void queryClient.invalidateQueries();
     } finally {
@@ -78,7 +62,7 @@ export function VcdnFileUpload() {
       <div>
         <h3 className="font-semibold">Upload video to VCDN</h3>
         <p className="mt-1 text-sm text-muted-foreground">
-          Select a video from your phone. PLUM uploads it directly to VCDN, then saves its hosted player in the Neon catalogue.
+          Select a video from your phone. PLUM uploads it to VCDN in 8 MB chunks, then saves its hosted player in the Neon catalogue.
         </p>
       </div>
       <div className="mt-4 grid gap-3">
@@ -117,7 +101,7 @@ export function VcdnFileUpload() {
           {busy ? "Uploading video…" : "Upload and add to PLUM"}
         </Button>
       </div>
-      <p className="mt-3 text-xs text-muted-foreground">The public upload token is only returned to signed-in administrators. The VCDN secret API key stays on the server.</p>
+      <p className="mt-3 text-xs text-muted-foreground">The VCDN secret API key stays on Render. The browser only sends video chunks to PLUM's administrator-protected upload endpoint.</p>
     </section>
   );
 }
