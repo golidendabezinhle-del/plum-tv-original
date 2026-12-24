@@ -9,11 +9,6 @@ on:
   push:
     paths:
       - "android/**"
-      - "src/**"
-      - "drizzle/**"
-      - "public/**"
-      - "package.json"
-      - "package-lock.json"
       - ".github/workflows/android-native.yml"
 
 permissions:
