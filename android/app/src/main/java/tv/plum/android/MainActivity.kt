@@ -119,7 +119,17 @@ class MainActivity : ComponentActivity() {
         val uri = source?.data ?: return null
         val scheme = uri.scheme?.lowercase()
         val host = uri.host?.lowercase() ?: return null
-        return if (scheme == "https" && host in WEBSITE_HOSTS) uri.toString() else null
+        if (scheme != "https" || host !in WEBSITE_HOSTS) return null
+        // When PLUM is already installed, resolve the shared download-page URL
+        // straight to the selected title inside the app.
+        if (uri.path == "/get-app") {
+            val target = uri.getQueryParameter("continue")
+            if (target != null && target.startsWith("/title/") && !target.startsWith("//") &&
+                !target.contains('\\\\') && !target.contains('\\n') && !target.contains('\\r')) {
+                return "https://$host$target"
+            }
+        }
+        return uri.toString()
     }
 
     override fun onNewIntent(intent: Intent) {
