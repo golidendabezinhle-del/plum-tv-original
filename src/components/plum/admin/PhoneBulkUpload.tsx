@@ -52,9 +52,9 @@ export function PhoneBulkUpload() {
             setRows((current) => current.map((row, i) => i === index ? { ...row, progress: percent } : row)),
           );
           if (mode === "movies") {
-            await addMovie({ data: { title, description: "", category: "movie", videoUrl: uploaded.embedUrl, sourceType: "vcdn" } });
+            await addMovie({ data: { title, description: "", category: "movie", videoUrl: uploaded.playbackUrl, sourceType: "vcdn" } });
           } else {
-            await addEpisode({ data: { titleId: seriesId, season: seasonNumber, episodeNumber: episodeStart + index, name: title, videoUrl: uploaded.embedUrl, sourceType: "vcdn" } });
+            await addEpisode({ data: { titleId: seriesId, season: seasonNumber, episodeNumber: episodeStart + index, name: title, videoUrl: uploaded.playbackUrl, sourceType: "vcdn" } });
           }
           saved++;
           setRows((current) => current.map((row, i) => i === index ? { ...row, status: "saved", progress: 100 } : row));
