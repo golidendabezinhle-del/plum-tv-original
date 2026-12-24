@@ -9,12 +9,21 @@ import { onAirAt, upcoming } from "@/lib/plum/schedule";
 import { useBack } from "@/lib/plum/use-back";
 import { cn } from "@/lib/utils";
 import { currentPlumSession } from "@/lib/plum/auth.functions";
+import { getViewerSession } from "@/lib/plum/viewer-auth.functions";
+import { redirect } from "@tanstack/react-router";
 import { beginPlaybackTracking } from "@/lib/plum/playback-tracking";
 
 const channelQuery = (slug: string) =>
   queryOptions({ queryKey: ["channel", slug.toLowerCase()], queryFn: () => getChannel({ data: { slug } }) });
 
 export const Route = createFileRoute("/live/$slug")({
+  beforeLoad: async ({ location }) => {
+    const viewer = await getViewerSession();
+    if (!viewer) {
+      const redirectTo = location.pathname + location.searchStr + location.hash;
+      throw redirect({ to: "/join", search: { redirect: redirectTo } });
+    }
+  },
   loader: async ({ context, params }) => {
     if (params.slug.toLowerCase() === "glowstream") {
       return {
