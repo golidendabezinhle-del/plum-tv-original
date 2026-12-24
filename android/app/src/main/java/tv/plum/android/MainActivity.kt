@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
     private fun websiteDeepLink(source: Intent?): String? {
         val uri = source?.data ?: return null
         val scheme = uri.scheme?.lowercase()
-        val host = uri.host?.lowercase()
+        val host = uri.host?.lowercase() ?: return null
         return if (scheme == "https" && host in WEBSITE_HOSTS) uri.toString() else null
     }
 
