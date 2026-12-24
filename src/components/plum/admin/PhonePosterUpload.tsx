@@ -57,7 +57,6 @@ export function PhonePosterUpload({ value, onChange, disabled = false, id = "plu
         id={id}
         type="file"
         accept="image/jpeg,image/png,image/webp"
-        capture="environment"
         disabled={disabled || busy}
         onChange={(event) => void choose(event.target.files?.[0])}
         className="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-2 file:text-sm"
