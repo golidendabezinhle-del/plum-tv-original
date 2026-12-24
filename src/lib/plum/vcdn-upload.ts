@@ -1,4 +1,4 @@
-const CHUNK_SIZE = 8 * 1024 * 1024;
+const CHUNK_SIZE = 16 * 1024 * 1024;
 
 async function readJson(response: Response) {
   const text = await response.text();
