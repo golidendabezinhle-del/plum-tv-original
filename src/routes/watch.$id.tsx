@@ -8,10 +8,18 @@ import { useBack } from "@/lib/plum/use-back";
 import { recordPlumView } from "@/lib/plum/playback.functions";
 import { canAccessPlumTitle } from "@/lib/plum/subscription.functions";
 import { beginPlaybackTracking } from "@/lib/plum/playback-tracking";
+import { getViewerSession } from "@/lib/plum/viewer-auth.functions";
 
 const titleQuery = (id: string) => queryOptions({ queryKey: ["title", id], queryFn: () => getTitle({ data: { id } }) });
 
 export const Route = createFileRoute("/watch/$id")({
+  beforeLoad: async ({ location }) => {
+    const viewer = await getViewerSession();
+    if (!viewer) {
+      const redirectTo = location.pathname + location.searchStr + location.hash;
+      throw redirect({ to: "/join", search: { redirect: redirectTo } });
+    }
+  },
   validateSearch: (s: Record<string, unknown>) => ({ ep: typeof s["ep"] === "string" ? s["ep"] : undefined }),
   loader: async ({ context, params }) => {
     const d = await context.queryClient.ensureQueryData(titleQuery(params.id));
