@@ -25,7 +25,7 @@ export async function uploadFileToVcdn(
   file: File,
   title: string,
   onProgress?: (percent: number) => void,
-): Promise<{ embedUrl: string; videoId: string }> {
+): Promise<{ playbackUrl: string; videoId: string }> {
   if (!file.size) throw new Error("The selected video file is empty.");
   const initialized = await postJson({
     action: "init",
@@ -53,9 +53,9 @@ export async function uploadFileToVcdn(
   }
 
   const completed = await postJson({ action: "complete", uploadId });
-  if (typeof completed?.embedUrl !== "string" || !/^https:\/\/embed\.vcdn\.me\//i.test(completed.embedUrl)) {
-    throw new Error("VCDN completed the upload but did not return a valid player link.");
+  if (typeof completed?.playbackUrl !== "string" || !/^https:\/\/stream\.vcdn\.me\//i.test(completed.playbackUrl)) {
+    throw new Error("VCDN completed the upload but did not return a valid HLS playback link.");
   }
   onProgress?.(100);
-  return { embedUrl: completed.embedUrl, videoId: String(completed.videoId ?? uploadId) };
+  return { playbackUrl: completed.playbackUrl, videoId: String(completed.videoId ?? uploadId) };
 }
