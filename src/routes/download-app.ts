@@ -3,7 +3,7 @@ import { createReadStream, existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { Readable } from "node:stream";
 
-const APK_PATH = resolve(process.cwd(), "public", "downloads", "plum-tv-new.apk");
+const APK_PATH = resolve(process.cwd(), "private-downloads", "plum-tv-new.apk");
 
 export const Route = createFileRoute("/download-app")({
   server: {
