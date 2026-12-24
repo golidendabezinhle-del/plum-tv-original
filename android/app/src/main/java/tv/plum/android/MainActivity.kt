@@ -125,7 +125,7 @@ class MainActivity : ComponentActivity() {
         if (uri.path == "/get-app") {
             val target = uri.getQueryParameter("continue")
             if (target != null && target.startsWith("/title/") && !target.startsWith("//") &&
-                !target.contains('\\\\') && !target.contains('\\n') && !target.contains('\\r')) {
+                !target.contains("\\") && !target.contains('\n') && !target.contains('\r')) {
                 return "https://$host$target"
             }
         }
