@@ -19,6 +19,7 @@ export async function authenticateViewer(input:{phone:string;pin:string;signup:b
     const rows=await sql`insert into public.plum_users(email,phone_e164,phone_password_hash,display_name)
       values(null,${input.phone},${hash},'') on conflict(phone_e164) where phone_e164 is not null do nothing returning id`;
     if(!rows[0])throw new Error("An account already exists for this phone number. Sign in instead.");
+    await sql`insert into public.plum_analytics_events(user_id,event_name,metadata) values(${rows[0]["id"]}::uuid,'viewer_signup','{}'::jsonb)`;
     const token=randomBytes(32).toString("hex");
     await sql`insert into public.plum_sessions(user_id,token_hash,expires_at,user_agent)
       values(${rows[0]["id"]}::uuid,${digest(token)},now()+interval '30 days',${(getRequestHeader("user-agent")??"").slice(0,500)})`;
@@ -40,6 +41,7 @@ export async function authenticateViewer(input:{phone:string;pin:string;signup:b
     throw new Error("Phone number or PIN is incorrect.");
   }
   await sql`update public.plum_users set failed_pin_attempts=0,pin_locked_until=null where id=${user["id"]}::uuid`;
+  await sql`insert into public.plum_analytics_events(user_id,event_name,metadata) values(${user["id"]}::uuid,'viewer_signin','{}'::jsonb)`;
   const token=randomBytes(32).toString("hex");
   await sql`insert into public.plum_sessions(user_id,token_hash,expires_at,user_agent)
     values(${user["id"]}::uuid,${digest(token)},now()+interval '30 days',${(getRequestHeader("user-agent")??"").slice(0,500)})`;
