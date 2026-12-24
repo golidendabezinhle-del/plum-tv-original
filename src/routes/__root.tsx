@@ -166,7 +166,6 @@ function InstallBanner() {
       <a
         href="/get-app"
         onClick={startDownload}
-        onClick={startDownload}
         className="flex items-center justify-between gap-3 rounded-xl border border-white/20 bg-zinc-950/95 p-3.5 shadow-2xl backdrop-blur-md transition hover:border-white/50"
         aria-label="Download the PLUM TV Android APK"
       >
