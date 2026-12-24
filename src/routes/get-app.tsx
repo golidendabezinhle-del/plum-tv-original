@@ -2,8 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Download, Share2, ShieldCheck, Smartphone } from "lucide-react";
 
-const APK_URL = "/download-app";
-const PAGE_URL = "https://plum.cloud-plus.aclclouds.online/get-app";
+const APK_URL = "https://plum-download.vercel.app/api/download";
+const PAGE_URL = "https://plum-download.vercel.app/get-app";
 
 export const Route = createFileRoute("/get-app")({
   validateSearch: (s: Record<string, unknown>) => ({
