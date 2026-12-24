@@ -10,7 +10,8 @@ import {lookupTitleMetadata} from "@/lib/plum/metadata-lookup.functions";
 import {addExternalVideoToCatalog} from "@/lib/plum/import.functions";
 import {CATEGORIES,CATEGORY_LABEL,type Category} from "@/lib/plum/types";
 import {VcdnFileUpload} from "@/components/plum/admin/VcdnFileUpload";
-import {PhoneBulkUpload} from "@/components/plum/admin/PhoneBulkUpload";\nimport {PhonePosterUpload} from "@/components/plum/admin/PhonePosterUpload";
+import {PhoneBulkUpload} from "@/components/plum/admin/PhoneBulkUpload";
+import {PhonePosterUpload} from "@/components/plum/admin/PhonePosterUpload";
 type Draft={key:string;url:string;title:string;description:string;year:string;poster:string;backdrop:string;genres:string;category:Category;matchedBy:string;african:boolean;selected:boolean;status:"ready"|"unmatched"|"saved"};
 function titleFromUrl(raw:string){try{const url=new URL(raw);const last=decodeURIComponent(url.pathname.split("/").filter(Boolean).pop()||"");return last.replace(/\.(mp4|mkv|webm|m3u8|mov|avi|m4v)$/i,"").replace(/[._-]+/g," ").replace(/\b(v\d+|19\d{2}|20\d{2}|21\d{2}|480p|720p|1080p|2160p|4k|8k|bluray|web[- ]?dl|webrip|x264|x265|h264|h265)\b/gi," ").replace(/\s+/g," ").trim();}catch{return raw;}}
 function applyMetadata(meta:any){return {title:meta?.name||meta?.title||"",description:meta?.description||"",year:String(meta?.releaseInfo||meta?.year||"").match(/\b(18|19|20|21)\d{2}\b/)?.[0]||"",poster:meta?.poster||"",backdrop:meta?.background||"",genres:(meta?.genres||[]).join(", ")};}
