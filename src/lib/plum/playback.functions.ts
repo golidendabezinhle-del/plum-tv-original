@@ -44,7 +44,7 @@ export const getPlumAdminAnalytics=createServerFn({method:"GET"}).middleware([re
    (select count(*)::int from public.plum_playback_presence where last_seen_at>now()-interval '5 minutes') as browsing_players,
    (select count(*)::int from public.plum_analytics_events where event_name='play_started' and created_at>now()-interval '30 days') as plays,
    (select count(*)::int from public.plum_analytics_events where event_name='page_view' and created_at>now()-interval '30 days') as page_views,
-   (select count(*)::int from public.plum_users) as signups,
+   (select count(*)::int from public.plum_users u where not exists (select 1 from public.plum_user_roles r where r.user_id=u.id and r.role='admin')) as signups,
    (select count(*)::int from public.plum_analytics_events where event_name='viewer_signin' and created_at>now()-interval '30 days') as signins,
    (select count(*)::int from public.plum_channels where is_published=true) as published_channels`,
   sql`select id,title,category,views from public.plum_titles where is_published=true order by views desc limit 20`,
