@@ -66,7 +66,7 @@ export function VcdnFileUpload() {
       <div>
         <h3 className="font-semibold">Upload video to VCDN</h3>
         <p className="mt-1 text-sm text-muted-foreground">
-          Select a video from your phone. PLUM uploads it to VCDN in 8 MB chunks, then saves its hosted player in the Neon catalogue.
+          Select a video from your phone. PLUM uploads it to VCDN in 16 MB chunks, then saves its hosted player in the Neon catalogue.
         </p>
       </div>
       <div className="mt-4 grid gap-3">
