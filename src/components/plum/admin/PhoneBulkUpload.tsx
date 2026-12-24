@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { addAdminEpisode, listAdminTitles } from "@/lib/plum/admin-catalog.functions";
-import { addExternalVideoToCatalog, getVcdnPublicToken } from "@/lib/plum/import.functions";
+import { addExternalVideoToCatalog } from "@/lib/plum/import.functions";
+import { uploadFileToVcdn } from "@/lib/plum/vcdn-upload.client";
 import type { Title } from "@/lib/plum/types";
 
 type UploadRow = { name: string; status: "waiting" | "uploading" | "saved" | "failed"; progress: number; error?: string };
@@ -15,10 +16,9 @@ function cleanName(fileName: string) {
   return fileName.replace(/\.[^.]+$/, "").replace(/[._-]+/g, " ").replace(/\s+/g, " ").trim();
 }
 
-/** Adds a separate multi-file phone uploader without changing the existing VCDN or link importers. */
+/** Sequential phone bulk uploader using PLUM's server-side VCDN API proxy. */
 export function PhoneBulkUpload() {
   const qc = useQueryClient();
-  const getToken = useServerFn(getVcdnPublicToken);
   const addMovie = useServerFn(addExternalVideoToCatalog);
   const addEpisode = useServerFn(addAdminEpisode);
   const { data: titles = [] } = useQuery({ queryKey: ["admin", "titles"], queryFn: () => listAdminTitles() });
@@ -42,25 +42,19 @@ export function PhoneBulkUpload() {
     setBusy(true);
     setRows(files.map((file) => ({ name: file.name, status: "waiting", progress: 0 })));
     try {
-      const { token } = await getToken({ data: {} });
-      if (!token?.startsWith("vcdn_pk_")) throw new Error("PLUM could not get a valid VCDN browser upload token. Check VCDN_PUBLIC_TOKEN in Render.");
-      const { VcdnUploader } = await import("@vcdn/browser");
-      const uploader = new VcdnUploader({ token });
       let saved = 0;
       for (let index = 0; index < files.length; index++) {
         const file = files[index];
+        const title = cleanName(file.name) || `Upload ${index + 1}`;
         setRows((current) => current.map((row, i) => i === index ? { ...row, status: "uploading", progress: 0 } : row));
         try {
-          const uploaded = await uploader.upload(file, {
-            onProgress: (percent: number) => setRows((current) => current.map((row, i) => i === index ? { ...row, progress: Math.max(0, Math.min(100, Math.round(percent))) } : row)),
-          });
-          const embedUrl = uploaded.embedUrl;
-          if (!embedUrl || !/^https:\/\/embed\.vcdn\.me\//i.test(embedUrl)) throw new Error("VCDN did not return a valid player link.");
-          const title = cleanName(file.name) || `Upload ${index + 1}`;
+          const uploaded = await uploadFileToVcdn(file, title, (percent) =>
+            setRows((current) => current.map((row, i) => i === index ? { ...row, progress: percent } : row)),
+          );
           if (mode === "movies") {
-            await addMovie({ data: { title, description: "", category: "movie", videoUrl: embedUrl, sourceType: "vcdn" } });
+            await addMovie({ data: { title, description: "", category: "movie", videoUrl: uploaded.embedUrl, sourceType: "vcdn" } });
           } else {
-            await addEpisode({ data: { titleId: seriesId, season: seasonNumber, episodeNumber: episodeStart + index, name: title, videoUrl: embedUrl, sourceType: "vcdn" } });
+            await addEpisode({ data: { titleId: seriesId, season: seasonNumber, episodeNumber: episodeStart + index, name: title, videoUrl: uploaded.embedUrl, sourceType: "vcdn" } });
           }
           saved++;
           setRows((current) => current.map((row, i) => i === index ? { ...row, status: "saved", progress: 100 } : row));
@@ -84,7 +78,7 @@ export function PhoneBulkUpload() {
     <section className="rounded-xl border border-primary/30 p-4 space-y-4">
       <div>
         <h3 className="font-semibold">Bulk upload from phone</h3>
-        <p className="mt-1 text-sm text-muted-foreground">Select multiple videos from your Gallery or Files app. PLUM uploads each video to the existing VCDN storage and adds it to the current catalogue.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Select multiple videos from your Gallery or Files app. PLUM uploads each video to VCDN in secure chunks and adds it to the current catalogue.</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1">
@@ -126,7 +120,7 @@ export function PhoneBulkUpload() {
           {row.error && <p className="mt-1 text-xs text-destructive">{row.error}</p>}
         </div>)}
       </div>}
-      <p className="text-xs text-muted-foreground">This is an additional option. The original single-video uploader and link importer remain available below. Poster images continue using the existing poster/metadata method; this uploader handles video files.</p>
+      <p className="text-xs text-muted-foreground">The original single-video uploader and link importer remain available. Poster images continue using the existing poster/metadata method; this uploader handles video files.</p>
     </section>
   );
 }
