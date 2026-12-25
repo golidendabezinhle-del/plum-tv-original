@@ -143,11 +143,19 @@ export const BUILTIN_CHANNELS: { channel: Channel; streamUrl: string }[] = [
   },
 ];
 
+function sortableTimestamp(value: unknown): number {
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === "number") return value;
+  const parsed = Date.parse(String(value ?? ""));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
 function mergeChannels(dbChannels: Channel[]): Channel[] {
   // Older imports can leave duplicate rows with the same slug. Keep the first
   // stable database row so the home page and channel directory never repeat it.
   const orderedDatabase = [...dbChannels].sort(
-    (a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at),
+    (a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0) ||
+      sortableTimestamp(a.created_at) - sortableTimestamp(b.created_at),
   );
   const seenSlugs = new Set<string>();
   const seenNames = new Set<string>();
@@ -171,7 +179,8 @@ function mergeChannels(dbChannels: Channel[]): Channel[] {
     if (aRank !== undefined || bRank !== undefined) {
       return (aRank ?? Number.MAX_SAFE_INTEGER) - (bRank ?? Number.MAX_SAFE_INTEGER);
     }
-    return a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at);
+    return Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0) ||
+      sortableTimestamp(a.created_at) - sortableTimestamp(b.created_at);
   });
 }
 
@@ -243,8 +252,13 @@ export const getTitle=createServerFn({method:"GET"}).inputValidator((d:{id:strin
  if(!/^[0-9a-f-]{36}$/i.test(data.id))return null;
  const db=getDb();const rows=await db`select * from public.plum_titles where id=${data.id}::uuid and is_published=true limit 1`;if(!rows[0])return null;
  const title=applyMetadataOverride(rows[0] as unknown as Title);
- const [episodes,related]=await Promise.all([db`select * from public.plum_episodes where title_id=${data.id}::uuid order by season,episode_number`,db`select * from public.plum_titles where is_published=true and category=${title.category} and id<>${data.id}::uuid order by views desc limit 18`]);
- return {title:withoutPublicViews(title),episodes:episodes as unknown as Episode[],related:withoutPublicViewsList(applyMetadataOverrides(related as unknown as Title[]))};
+ const [episodeRows,related]=await Promise.all([db`select * from public.plum_episodes where title_id=${data.id}::uuid`,db`select * from public.plum_titles where is_published=true and category=${title.category} and id<>${data.id}::uuid order by views desc limit 18`]);
+ // Prefer an explicit E## source label when imported episode_number metadata is wrong.
+ const episodes=(episodeRows as unknown as Episode[]).map((episode)=>{
+  const label=String(episode.name??"").match(/(?:^|\\b)E(?:P(?:ISODE)?)?\\s*0*(\\d+)\\b/i);
+  return label?{...episode,episode_number:Number(label[1])}:episode;
+ }).sort((a,b)=>Number(a.season??1)-Number(b.season??1)||Number(a.episode_number??0)-Number(b.episode_number??0));
+ return {title:withoutPublicViews(title),episodes,related:withoutPublicViewsList(applyMetadataOverrides(related as unknown as Title[]))};
 });
 
 export const searchTitles=createServerFn({method:"GET"}).inputValidator((d:{q:string})=>({q:String(d.q??"").slice(0,80)})).handler(async({data}):Promise<Title[]>=>{
