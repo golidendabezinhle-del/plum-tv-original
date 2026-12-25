@@ -19,7 +19,9 @@ export const BUILTIN_CHANNELS: { channel: Channel; streamUrl: string }[] = [
       schedule_started_at: "2026-12-08T00:00:00Z",
       created_at: "2026-12-08T00:00:00Z",
     },
-    streamUrl: "https://plum-tv-web-production.up.railway.app/api/plum-hls/plumseries/index.m3u8",
+    // The old Railway playlist currently returns HTTP 404. Keep this channel hidden
+    // until a working broadcast feed is configured rather than showing a dead LIVE tile.
+    streamUrl: "",
   },
   {
     channel: {
