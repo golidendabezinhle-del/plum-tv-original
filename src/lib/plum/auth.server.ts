@@ -50,7 +50,7 @@ export async function recoverAdminPin(input:{email:string;recoveryAnswer:string;
 }
 export async function getPlumSession(){
  setResponseHeader("Cache-Control","no-store");const raw=getCookie(COOKIE);if(!raw||!/^[a-f0-9]{64}$/.test(raw))return null;
- const sql=getDb(),rows=await sql`select u["id"],u.email,u.display_name,true as is_admin from public.plum_sessions s join public.plum_users u on u["id"]=s.user_id join public.plum_user_roles r on r.user_id=u["id"] and r.role='admin' where s.token_hash=${digest(raw)} and s.revoked_at is null and s.expires_at>now() and u["disabled_at"] is null limit 1`;
+ const sql=getDb(),rows=await sql`select u.id,u.email,u.display_name,true as is_admin from public.plum_sessions s join public.plum_users u on u.id=s.user_id join public.plum_user_roles r on r.user_id=u.id and r.role='admin' where s.token_hash=${digest(raw)} and s.revoked_at is null and s.expires_at>now() and u.disabled_at is null limit 1`;
  if(!rows[0]){deleteCookie(COOKIE,{path:"/",secure:true,sameSite:"lax"});return null}await sql`update public.plum_sessions set last_seen_at=now() where token_hash=${digest(raw)}`;return rows[0];
 }
 export async function signOutPlumAccount(){const raw=getCookie(COOKIE);if(raw&&/^[a-f0-9]{64}$/.test(raw))await getDb()`update public.plum_sessions set revoked_at=now() where token_hash=${digest(raw)} and revoked_at is null`;deleteCookie(COOKIE,{path:"/",secure:true,sameSite:"lax"});setResponseHeader("Cache-Control","no-store");return{signedOut:true}}
