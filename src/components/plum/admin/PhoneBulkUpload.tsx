@@ -31,13 +31,13 @@ export function PhoneBulkUpload() {
   const [rows, setRows] = useState<UploadRow[]>([]);
   const [busy, setBusy] = useState(false);
 
-  const upload = async () => {
-    if (!files.length) return toast.error("Choose one or more videos from your phone first.");
-    if (mode === "episodes" && !seriesId) return toast.error("Choose the series these episodes belong to.");
+  const upload = async (): Promise<void> => {
+    if (!files.length) { toast.error("Choose one or more videos from your phone first."); return; }
+    if (mode === "episodes" && !seriesId) { toast.error("Choose the series these episodes belong to."); return; }
     const seasonNumber = Number(season);
     const episodeStart = Number(firstEpisode);
     if (mode === "episodes" && (!Number.isInteger(seasonNumber) || seasonNumber < 1 || !Number.isInteger(episodeStart) || episodeStart < 1 || episodeStart + files.length - 1 > 1000)) {
-      return toast.error("Enter a valid season and episode number range.");
+      { toast.error("Enter a valid season and episode number range."); return; }
     }
     setBusy(true);
     setRows(files.map((file) => ({ name: file.name, status: "waiting", progress: 0 })));
@@ -45,6 +45,7 @@ export function PhoneBulkUpload() {
       let saved = 0;
       for (let index = 0; index < files.length; index++) {
         const file = files[index];
+        if (!file) continue;
         const title = cleanName(file.name) || `Upload ${index + 1}`;
         setRows((current) => current.map((row, i) => i === index ? { ...row, status: "uploading", progress: 0 } : row));
         try {
