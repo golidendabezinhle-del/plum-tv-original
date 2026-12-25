@@ -224,10 +224,12 @@ export const getHome=createServerFn({method:"GET"}).handler(async():Promise<Home
  let channelRows: readonly unknown[] = [];
  try {
   const db=getDb();
-  [titles,channelRows]=await Promise.all([
+  const [titleResult,channelResult]=await Promise.all([
    db`select * from public.plum_titles where is_published=true order by created_at desc limit 600`,
    db`select * from public.plum_channels where is_published=true order by sort_order,created_at`
   ]);
+  titles=[...titleResult];
+  channelRows=[...channelResult];
  } catch(error) {
   // Keep the public home page available if Neon is temporarily unreachable
   // or its schema has not been initialized. Auth/admin actions still report
