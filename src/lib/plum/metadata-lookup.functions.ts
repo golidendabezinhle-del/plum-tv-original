@@ -58,12 +58,12 @@ async function detailedMeta(meta: CinemetaMeta): Promise<CinemetaMeta> {
       return {
         ...meta,
         ...details,
-        name: details.name || meta.name,
-        title: details.title || meta.title,
-        description: details.description || meta.description,
-        releaseInfo: details.releaseInfo || meta.releaseInfo,
-        poster: details.poster || meta.poster,
-        background: details.background || meta.background,
+        ...(details.name || meta.name ? { name: details.name || meta.name } : {}),
+        ...(details.title || meta.title ? { title: details.title || meta.title } : {}),
+        ...(details.description || meta.description ? { description: details.description || meta.description } : {}),
+        ...(details.releaseInfo || meta.releaseInfo ? { releaseInfo: details.releaseInfo || meta.releaseInfo } : {}),
+        ...(details.poster || meta.poster ? { poster: details.poster || meta.poster } : {}),
+        ...(details.background || meta.background ? { background: details.background || meta.background } : {}),
         genres: details.genres || details.genre || meta.genres || meta.genre || [],
       };
     }
