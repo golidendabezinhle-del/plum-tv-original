@@ -1,6 +1,7 @@
 name: PLUM TV web validation
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - plum-neon-migration-2026-12-22
