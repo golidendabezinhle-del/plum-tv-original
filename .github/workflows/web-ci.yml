@@ -59,11 +59,11 @@ jobs:
         run: bun install
       - name: Apply all PLUM Neon migrations to CI PostgreSQL
         run: bun run db:migrate
+      - name: Build web application
+        if: always()
+        run: bun run build
       - name: Run tests
         run: bun run test
       - name: Type-check
         if: always()
         run: bunx tsc --noEmit
-      - name: Build web application
-        if: always()
-        run: bun run build
