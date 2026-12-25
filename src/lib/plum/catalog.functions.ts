@@ -220,8 +220,8 @@ function mergeExternalMovies(database:Title[],external:Title[]):Title[]{
 
 export type HomeData={featured:Title[];trending:Title[];recent:Title[];popularMovies:Title[];african:Title[];series:Title[];drama:Title[];sports:Title[];shorts:Title[];featuredSoaps:Title[];channels:Channel[]};
 export const getHome=createServerFn({method:"GET"}).handler(async():Promise<HomeData>=>{
- let titles: unknown[] = [];
- let channelRows: unknown[] = [];
+ let titles: readonly unknown[] = [];
+ let channelRows: readonly unknown[] = [];
  try {
   const db=getDb();
   [titles,channelRows]=await Promise.all([
