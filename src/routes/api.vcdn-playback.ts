@@ -28,7 +28,7 @@ export const Route = createFileRoute("/api/vcdn-playback")({
           // Only resolve VCDN links already published in PLUM's catalogue.
           const db = getDb();
           const known = await db`select id from public.plum_titles where video_url = ${embed.toString()} and is_published=true limit 1`;
-          const knownEpisode = known[0] ? [] : await db`select id from public.plum_episodes where video_url = ${embed.toString()} limit 1`;
+          const knownEpisode = known[0] ? [] : await db`select e.id from public.plum_episodes e join public.plum_titles t on t.id=e.title_id where e.video_url = ${embed.toString()} and t.is_published=true limit 1`;
           if (!known[0] && !knownEpisode[0]) return json({ message: "This video is not in the PLUM catalogue." }, 404);
           const parts = embed.pathname.split("/").filter(Boolean);
           const videoId = parts[parts.length - 1] ?? "";
