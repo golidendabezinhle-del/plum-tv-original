@@ -20,9 +20,9 @@ export function PhonePosterManager() {
   const [poster, setPoster] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const save = async () => {
-    if (!titleId) return toast.error("Choose a movie or series first.");
-    if (!poster.startsWith("data:image/")) return toast.error("Choose a poster image from your phone first.");
+  const save = async (): Promise<void> => {
+    if (!titleId) { toast.error("Choose a movie or series first."); return; }
+    if (!poster.startsWith("data:image/")) { toast.error("Choose a poster image from your phone first."); return; }
     setBusy(true);
     try {
       await savePoster({ data: { id: titleId, patch: { poster_url: poster } } });
