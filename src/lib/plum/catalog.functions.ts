@@ -235,7 +235,7 @@ export const getHome=createServerFn({method:"GET"}).handler(async():Promise<Home
   console.error("PLUM home catalogue database unavailable; using local fallback catalogue:",error);
  }
  const termuxRows=await getAllTermuxMovies();
- const all=applyMetadataOverrides(mergeExternalMovies(titles as unknown as Title[],termuxRows));
+ const all=applyMetadataOverrides(mergeExternalMovies([...titles] as unknown as Title[],termuxRows));
  const views=[...all].sort((a,b)=>b.views-a.views);
  const take=(items:Title[])=>items.slice(0,24);
  return {featured:withoutPublicViewsList(all.filter(t=>t.is_featured).slice(0,8)),trending:withoutPublicViewsList(take(views.filter(t=>t.views>0))),recent:withoutPublicViewsList(take(all)),popularMovies:withoutPublicViewsList(take(views.filter(t=>t.category==="movie"))),african:withoutPublicViewsList(take(all.filter(t=>t.is_african))),series:withoutPublicViewsList(take(all.filter(t=>t.category==="series"))),drama:withoutPublicViewsList(take(all.filter(t=>t.category==="drama"))),sports:withoutPublicViewsList(take(all.filter(t=>t.category==="sports"))),shorts:withoutPublicViewsList(take(all.filter(t=>t.category==="shorts"))),featuredSoaps:withoutPublicViewsList(take(all.filter(t=>t.category==="series"&&t.is_featured))),channels:mergeChannels(channelRows as unknown as Channel[]).filter(channel=>{
