@@ -247,7 +247,7 @@ export const getHome=createServerFn({method:"GET"}).handler(async():Promise<Home
 });
 
 export const getBrowse=createServerFn({method:"GET"}).inputValidator((d:{category:string|null;african:boolean})=>d).handler(async({data}):Promise<Title[]>=>{
- let rows: unknown[] = [];
+ let rows: readonly unknown[] = [];
  try { const db=getDb(); rows=data.category&&data.african?await db`select * from public.plum_titles where is_published=true and category=${data.category} and is_african=true order by created_at desc limit 500`:data.category?await db`select * from public.plum_titles where is_published=true and category=${data.category} order by created_at desc limit 500`:data.african?await db`select * from public.plum_titles where is_published=true and is_african=true order by created_at desc limit 500`:await db`select * from public.plum_titles where is_published=true order by created_at desc limit 500`; } catch(error) { console.error("PLUM browse catalogue database unavailable; using local catalogue fallback:",error); }
  const external=(await getAllTermuxMovies()).filter(t=>(!data.category||t.category===data.category)&&(!data.african||t.is_african));
  return withoutPublicViewsList(applyMetadataOverrides(mergeExternalMovies(rows as unknown as Title[],external)));
