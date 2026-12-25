@@ -94,11 +94,11 @@ export const Route = createFileRoute("/api/vcdn-upload")({
           }
 
           const body = await request.json() as Record<string, unknown>;
-          if (body.action === "init") {
-            const filename = typeof body.filename === "string" ? body.filename.slice(0, 255) : "";
-            const title = typeof body.title === "string" ? body.title.slice(0, 240) : filename;
-            const size = Number(body.size);
-            const contentType = typeof body.contentType === "string" ? body.contentType.slice(0, 120) : "application/octet-stream";
+          if (body["action"] === "init") {
+            const filename = typeof body["filename"] === "string" ? body["filename"].slice(0, 255) : "";
+            const title = typeof body["title"] === "string" ? body["title"].slice(0, 240) : filename;
+            const size = Number(body["size"]);
+            const contentType = typeof body["contentType"] === "string" ? body["contentType"].slice(0, 120) : "application/octet-stream";
             if (!filename || !Number.isSafeInteger(size) || size <= 0 || size > 20 * 1024 * 1024 * 1024) return json({ message: "Choose a valid video file (maximum 20 GB per file)." }, 400);
             const result = await vcdnRequest("/api/v1/upload/init", {
               method: "POST", headers: { "Content-Type": "application/json" },
@@ -109,8 +109,8 @@ export const Route = createFileRoute("/api/vcdn-upload")({
             return json({ uploadId: id });
           }
 
-          if (body.action === "complete") {
-            const id = typeof body.uploadId === "string" ? body.uploadId : typeof body.upload_id === "string" ? body.upload_id : "";
+          if (body["action"] === "complete") {
+            const id = typeof body["uploadId"] === "string" ? body["uploadId"] : typeof body["upload_id"] === "string" ? body["upload_id"] : "";
             if (!/^[A-Za-z0-9_-]{8,128}$/.test(id)) return json({ message: "Invalid VCDN upload ID." }, 400);
 
             // VCDN's documented API uses snake_case for the completion payload.
