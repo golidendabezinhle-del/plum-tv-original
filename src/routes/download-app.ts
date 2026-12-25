@@ -1,9 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createReadStream, existsSync, statSync } from "node:fs";
-import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { Readable } from "node:stream";
 
-const APK_PATH = resolve(process.cwd(), "private-downloads", "plum-tv-new.apk");
+// Use a literal import.meta.url reference so Nitro includes the private APK
+// in the server function bundle while keeping it out of public static assets.
+const APK_PATH = fileURLToPath(
+  new URL("../../private-downloads/plum-tv-new.apk", import.meta.url),
+);
 
 export const Route = createFileRoute("/download-app")({
   server: {
