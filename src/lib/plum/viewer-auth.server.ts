@@ -30,9 +30,10 @@ export async function authenticateViewer(input:{phone:string;pin:string;signup:b
   const rows=await sql`select id,phone_password_hash,disabled_at,failed_pin_attempts,pin_locked_until
     from public.plum_users where phone_e164=${input.phone} limit 1`;
   const user=rows[0];
-  if(user?.["pin_locked_until"] && new Date(String(user["pin_locked_until"])).getTime()>Date.now())
+  if(!user)throw new Error("Phone number or PIN is incorrect.");
+  if(user["pin_locked_until"] && new Date(String(user["pin_locked_until"])).getTime()>Date.now())
     throw new Error("Too many incorrect PIN attempts. Please wait 15 minutes and try again.");
-  const valid=Boolean(user&&!user["disabled_at"]&&await verifyPin(input.pin,(user["phone_password_hash"] as string|null)??null));
+  const valid=Boolean(!user["disabled_at"]&&await verifyPin(input.pin,(user["phone_password_hash"] as string|null)??null));
   if(!valid){
     if(user)await sql`update public.plum_users set
       failed_pin_attempts=failed_pin_attempts+1,
