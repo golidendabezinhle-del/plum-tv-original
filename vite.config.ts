@@ -23,7 +23,7 @@ export default defineConfig({
     server: { entry: "server" },
   },
   ...(isRailwayBuild || isRenderBuild
-    ? { nitro: { preset: "node-server", ...privateApkAssets } }
+    ? { nitro: { preset: "node-server", ...privateApkAssets } as any }
     : isCloudflareBuild
       ? {
           nitro: {
@@ -34,6 +34,6 @@ export default defineConfig({
           },
         }
       : isVercelBuild
-        ? { nitro: { ...privateApkAssets } }
+        ? { nitro: { ...privateApkAssets } as any }
         : {}),
 });
