@@ -116,7 +116,7 @@ export function PhoneBulkUpload() {
       {rows.length > 0 && <div className="space-y-2" aria-live="polite">
         <h4 className="text-sm font-semibold">Batch progress</h4>
         {rows.map((row, index) => <div key={row.name + index} className="rounded-lg border border-border p-3">
-          <div className="flex items-center justify-between gap-2 text-sm"><span className="min-w-0 truncate">{row.name}</span><span className="shrink-0 text-xs text-muted-foreground">{row.status === "saved" ? "Saved" : row.status === "failed" ? "Failed" : row.status === "uploading" ? `${row.progress}%` : "Waiting"}</span></div>
+          <div className="flex items-center justify-between gap-2 text-sm"><span className="min-w-0 truncate">{row.name}</span><span className="shrink-0 text-xs text-muted-foreground">{row.status === "saved" ? "Saved" : row.status === "failed" ? "Failed" : row.status === "uploading" ? (row.progress >= 90 ? "Preparing video…" : `${row.progress}%`) : "Waiting"}</span></div>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary transition-all" style={{ width: `${row.progress}%` }} /></div>
           {row.error && <p className="mt-1 text-xs text-destructive">{row.error}</p>}
         </div>)}
