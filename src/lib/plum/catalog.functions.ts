@@ -168,8 +168,9 @@ function mergeChannels(dbChannels: Channel[]): Channel[] {
     return true;
   });
   const existingSlugs = new Set(uniqueDatabase.map((channel) => channel.slug.toLowerCase()));
+  // Never advertise a built-in channel as live when its feed is not configured.
   const filtered = BUILTIN_CHANNELS
-    .filter((builtin) => !existingSlugs.has(builtin.channel.slug.toLowerCase()))
+    .filter((builtin) => Boolean(builtin.streamUrl) && !existingSlugs.has(builtin.channel.slug.toLowerCase()))
     .map((builtin) => builtin.channel);
   const featuredOrder = ["amc-thrillers", "sportsgrid-live", "red-bull-tv", "bein-sports-xtra"];
   const featuredRank = new Map(featuredOrder.map((slug, index) => [slug, index]));
@@ -270,12 +271,16 @@ export const searchTitles=createServerFn({method:"GET"}).inputValidator((d:{q:st
 
 export const listChannels=createServerFn({method:"GET"}).handler(async():Promise<Channel[]>=>{
  const rows=await getDb()`select * from public.plum_channels where is_published=true order by sort_order,created_at`;
- return mergeChannels(rows as unknown as Channel[]);
+ return mergeChannels(rows as unknown as Channel[]).filter(channel=>{
+  const builtin=BUILTIN_CHANNELS.find(entry=>entry.channel.slug.toLowerCase()===channel.slug.toLowerCase());
+  return !builtin||Boolean(builtin.streamUrl);
+ });
 });
 
 export type ChannelDetail={channel:Channel;items:ChannelItem[];others:Channel[]}|null;
 export const getChannel=createServerFn({method:"GET"}).inputValidator((d:{slug:string})=>({slug:String(d.slug??"").toLowerCase()})).handler(async({data}):Promise<ChannelDetail>=>{
  const slug=data.slug;const builtin=BUILTIN_CHANNELS.find(entry=>entry.channel.slug.toLowerCase()===slug);
+ if(builtin&&!builtin.streamUrl)return null;
  const db=getDb();const rows=await db`select * from public.plum_channels where lower(slug)=${slug} and is_published=true order by created_at limit 1`;
  const channel=(rows[0] as unknown as Channel|undefined)??builtin?.channel;if(!channel)return null;
  let items:ChannelItem[]=[];
