@@ -17,7 +17,7 @@ export function PageShell({children,padTop=true}:{children:React.ReactNode;padTo
       void Promise.all([currentPlumSession(),getViewerSession()])
         .then(([admin,viewer])=>{
           if(!active)return;
-          if(admin?.is_admin===true)setSession({is_admin:true});
+          if(admin?.["is_admin"]===true)setSession({is_admin:true});
           else if(viewer?.phone)setSession({is_admin:false,phone:viewer.phone});
           else setSession(null);
         })
