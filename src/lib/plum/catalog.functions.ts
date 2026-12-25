@@ -255,7 +255,7 @@ export const getTitle=createServerFn({method:"GET"}).inputValidator((d:{id:strin
  const [episodeRows,related]=await Promise.all([db`select * from public.plum_episodes where title_id=${data.id}::uuid`,db`select * from public.plum_titles where is_published=true and category=${title.category} and id<>${data.id}::uuid order by views desc limit 18`]);
  // Prefer an explicit E## source label when imported episode_number metadata is wrong.
  const episodes=(episodeRows as unknown as Episode[]).map((episode)=>{
-  const label=String(episode.name??"").match(/(?:^|\\b)E(?:P(?:ISODE)?)?\\s*0*(\\d+)\\b/i);
+  const label=String(episode.name??"").match(/(?:^|\b)E(?:P(?:ISODE)?)?\s*0*(\d+)\b/i);
   return label?{...episode,episode_number:Number(label[1])}:episode;
  }).sort((a,b)=>Number(a.season??1)-Number(b.season??1)||Number(a.episode_number??0)-Number(b.episode_number??0));
  return {title:withoutPublicViews(title),episodes,related:withoutPublicViewsList(applyMetadataOverrides(related as unknown as Title[]))};
