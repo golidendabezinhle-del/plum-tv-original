@@ -7,7 +7,7 @@ async function readJson(response: Response) {
   let payload: any = {};
   try { payload = text ? JSON.parse(text) : {}; } catch { payload = { message: text }; }
   if (!response.ok) {
-    throw new Error(typeof payload?.message === "string" ? payload.message : \`PLUM upload request failed (HTTP \${response.status}).\`);
+    throw new Error(typeof payload?.message === "string" ? payload.message : `PLUM upload request failed (HTTP ${response.status}).`);
   }
   return payload;
 }
