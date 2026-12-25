@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useKV } from "nitro/kv";
+import { useStorage } from "nitro/storage";
 import { Readable } from "node:stream";
 
 export const Route = createFileRoute("/download-app")({
@@ -8,7 +8,7 @@ export const Route = createFileRoute("/download-app")({
       GET: async () => {
         try {
           // The APK is bundled as a private Nitro server asset, never a public URL.
-          const asset = await useKV("assets:plum-apk").getItem("plum-tv-new.apk");
+          const asset = await useStorage("assets:plum-apk").getItemRaw("plum-tv-new.apk");
           if (!asset || !(asset instanceof Uint8Array) || asset.byteLength <= 0) {
             return new Response("PLUM TV PLUS APK is temporarily unavailable.", {
               status: 503,
