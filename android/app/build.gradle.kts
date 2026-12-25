@@ -17,13 +17,13 @@ android {
         }
     }
 
-    // PLUM TV 1.0.9 adds local content:// and file:// playback support.
+    // PLUM TV 1.1.0 refreshes the installed APK and launcher branding.
     defaultConfig {
         applicationId = "tv.plum.android"
         minSdk = 23
         targetSdk = 35
-        versionCode = 10
-        versionName = "1.0.9"
+        versionCode = 11
+        versionName = "1.1.0"
     }
 
     buildTypes {
