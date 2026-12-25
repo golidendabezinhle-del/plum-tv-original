@@ -4,6 +4,18 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 const isRailwayBuild = Boolean(process.env["RAILWAY_PROJECT_ID"]);
 const isRenderBuild = Boolean(process.env["RENDER_SERVICE_ID"]);
 const isCloudflareBuild = process.env["CLOUDFLARE_BUILD"] === "1";
+const isVercelBuild = Boolean(process.env["VERCEL"]);
+
+// Keep the APK inside the server bundle, not the public/static asset directory.
+const privateApkAssets = {
+  serverAssets: [
+    {
+      baseName: "plum-apk",
+      dir: "./private-downloads",
+      pattern: "plum-tv-new.apk",
+    },
+  ],
+};
 
 export default defineConfig({
   tanstackStart: {
@@ -11,7 +23,7 @@ export default defineConfig({
     server: { entry: "server" },
   },
   ...(isRailwayBuild || isRenderBuild
-    ? { nitro: { preset: "node-server" } }
+    ? { nitro: { preset: "node-server", ...privateApkAssets } }
     : isCloudflareBuild
       ? {
           nitro: {
@@ -21,5 +33,7 @@ export default defineConfig({
             },
           },
         }
-      : {}),
+      : isVercelBuild
+        ? { nitro: { ...privateApkAssets } }
+        : {}),
 });
