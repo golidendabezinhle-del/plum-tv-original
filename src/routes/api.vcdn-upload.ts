@@ -48,7 +48,7 @@ export const Route = createFileRoute("/api/vcdn-upload")({
         try { title = decodeURIComponent(rawTitle); } catch {}
         filename = filename.replace(/[\\/]/g, "_").slice(0, 255);
         title = title.slice(0, 240);
-        const size = Number(request.headers.get("content-length") || 0);
+        const size = Number(request.headers.get("x-file-size") || request.headers.get("content-length") || 0);
         if (!request.body || !Number.isSafeInteger(size) || size <= 0 || size > 20 * 1024 * 1024 * 1024) return json({ message: "Invalid video file. Maximum size is 20 GB." }, 400);
 
         const initialized = await vcdn("/api/v1/upload/init", {
