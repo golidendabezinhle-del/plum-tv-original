@@ -2,15 +2,6 @@ const DEFAULT_UPLOAD_CLOUD = "http://127.0.0.1:4173";
 type Health = { status?: string; storage?: { internal?: boolean; sd?: boolean } };
 type UploadResult = { url?: string; videoUrl?: string; playbackUrl?: string; fileUrl?: string; publicUrl?: string; streamUrl?: string; video?: Record<string, unknown>; [key: string]: unknown };
 type NativeMessage = { type: "progress" | "done" | "error"; percent?: number; data?: Health; body?: string; message?: string };
-declare global {
-  interface Window {
-    PlumNative?: {
-      checkUploadHealth(baseUrl: string, callbackId: string): boolean;
-      uploadVideo(baseUrl: string, fileName: string, fileSize: number, storage: string, title: string, contentKind: string, callbackId: string): boolean;
-    };
-    __plumUploadCallbacks?: Record<string, (message: NativeMessage) => void>;
-  }
-}
 let callbackSequence = 0;
 function apiBase(value?: string) {
   const raw = (value || DEFAULT_UPLOAD_CLOUD).trim().replace(/\/+$/, "");
