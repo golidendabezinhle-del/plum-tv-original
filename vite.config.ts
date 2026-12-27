@@ -2,7 +2,6 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 const isRailwayBuild = Boolean(process.env["RAILWAY_PROJECT_ID"]);
-const isRenderBuild = Boolean(process.env["RENDER_SERVICE_ID"]);
 const isCloudflareBuild = process.env["CLOUDFLARE_BUILD"] === "1";
 const isVercelBuild = Boolean(process.env["VERCEL"]);
 
@@ -22,7 +21,7 @@ export default defineConfig({
     // Preserve the existing PLUM TV SSR entry.
     server: { entry: "server" },
   },
-  ...(isRailwayBuild || isRenderBuild
+  ...(isRailwayBuild
     ? { nitro: { preset: "node-server", ...privateApkAssets } as any }
     : isCloudflareBuild
       ? {
