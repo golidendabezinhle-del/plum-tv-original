@@ -409,6 +409,11 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun saveLocalVideos() {
             runOnUiThread {
+                val pageHost = Uri.parse(webView.url ?: "").host?.lowercase()
+                if (pageHost !in WEBSITE_HOSTS) {
+                    notifyLocalSaveResult(JSONArray(), "Open PLUM TV before saving local videos.")
+                    return@runOnUiThread
+                }
                 val folder = getSharedPreferences("plum_local_media", MODE_PRIVATE).getString("folder_uri", null)
                 if (folder == null) {
                     val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
