@@ -44,8 +44,8 @@ import androidx.activity.ComponentActivity
  */
 class MainActivity : ComponentActivity() {
     companion object {
-        private const val WEBSITE_URL = "https://plum.cloud-plus.aclclouds.online/"
-        private val WEBSITE_HOSTS = setOf("plum.cloud-plus.aclclouds.online", "plum.aclclouds.online")
+        private const val WEBSITE_URL = "https://plum.aclclouds.online/"
+        private val WEBSITE_HOSTS = setOf("plum.aclclouds.online")
         private const val FILE_CHOOSER_REQUEST = 4107
         @Volatile
         private var activeActivity: MainActivity? = null
