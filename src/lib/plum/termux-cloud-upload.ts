@@ -33,7 +33,17 @@ function nativeCall(method: "checkUploadHealth" | "uploadVideo", args: Array<str
       else resolve(message);
     };
     try {
-      const accepted = bridge[method](...args, callbackId);
+      const accepted = method === "checkUploadHealth"
+        ? bridge.checkUploadHealth(args[0] as string, callbackId)
+        : bridge.uploadVideo(
+            args[0] as string,
+            args[1] as string,
+            args[2] as number,
+            args[3] as string,
+            args[4] as string,
+            args[5] as string,
+            callbackId,
+          );
       if (!accepted) {
         delete window.__plumUploadCallbacks[callbackId];
         reject(new Error("The Android app could not start the phone storage request."));
