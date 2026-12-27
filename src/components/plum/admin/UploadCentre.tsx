@@ -28,7 +28,7 @@ export function UploadCentre() {
   const [seriesId, setSeriesId] = useState("");
   const [season, setSeason] = useState("1");
   const [firstEpisode, setFirstEpisode] = useState("1");
-  const [storage, setStorage] = useState<"internal" | "sd">("internal");
+  const storage = "sd" as const;
   const [cloudUrl, setCloudUrl] = useState("http://127.0.0.1:4173");
   const [rows, setRows] = useState<UploadRow[]>([]);
   const [busy, setBusy] = useState(false);
@@ -72,7 +72,7 @@ export function UploadCentre() {
         }
       }
       void qc.invalidateQueries();
-      if (saved) toast.success(`${saved} video(s) saved to phone storage and added to PLUM.`);
+      if (saved) toast.success(`${saved} video(s) saved to the Cloudzet SD card and added to PLUM.`);
       if (saved < orderedFiles.length) toast.error(`${orderedFiles.length - saved} file(s) failed. See the list for details.`);
       if (saved === orderedFiles.length) setFiles([]);
     } catch (error) {
@@ -86,7 +86,7 @@ export function UploadCentre() {
     <section className="rounded-xl border border-primary/30 p-4 space-y-4">
       <div>
         <h3 className="font-semibold">PLUM Upload Centre</h3>
-        <p className="mt-1 text-sm text-muted-foreground">Upload videos from Gallery, internal phone storage or an SD card to your own phone storage server. VCDN is not used for file uploads.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Upload videos from Gallery or external SD card. Cloudzet 2.0 saves the original files to your selected SD-card folder. VCDN is used for external links only.</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1">
@@ -98,10 +98,8 @@ export function UploadCentre() {
         </div>
         <div className="space-y-1">
           <Label htmlFor="plum-phone-storage">Save to</Label>
-          <select id="plum-phone-storage" className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={storage} disabled={busy} onChange={(event) => setStorage(event.target.value as "internal" | "sd")}>
-            <option value="internal">Internal phone storage</option>
-            <option value="sd">SD card</option>
-          </select>
+          <div id="plum-phone-storage" className="flex h-10 items-center rounded-md border border-input bg-background px-3 text-sm">Cloudzet 2.0 · External SD card</div>
+          <p className="text-xs text-muted-foreground">Choose the SD-card folder in Cloudzet 2.0 before uploading.</p>
         </div>
         {mode === "episodes" && <>
           <div className="space-y-1">
@@ -122,9 +120,9 @@ export function UploadCentre() {
         </>}
       </div>
       <div className="space-y-1">
-        <Label htmlFor="plum-phone-cloud-url">Phone Upload Centre address</Label>
+        <Label htmlFor="plum-phone-cloud-url">Cloudzet Upload Centre address</Label>
         <Input id="plum-phone-cloud-url" value={cloudUrl} disabled={busy} onChange={(event) => setCloudUrl(event.target.value)} placeholder="http://127.0.0.1:4173" />
-        <p className="text-xs text-muted-foreground">Default is the Upload Centre running on this phone.</p>
+        <p className="text-xs text-muted-foreground">Default is Cloudzet 2.0 running on this phone. Open Cloudzet 2.0 and keep it running during uploads.</p>
       </div>
       <div className="space-y-1">
         <Label htmlFor="plum-phone-files">Choose videos · multiple files allowed</Label>
@@ -140,7 +138,7 @@ export function UploadCentre() {
           {row.error && <p className="mt-1 text-xs text-destructive">{row.error}</p>}
         </div>)}
       </div>}
-      <p className="text-xs text-muted-foreground">The video file is saved by your phone's Upload Centre. PLUM saves its catalogue record in Neon only after the phone server returns a playable video URL. Phone-file uploads do not run metadata scraping.</p>
+      <p className="text-xs text-muted-foreground">The video file is saved by Cloudzet 2.0 on this phone's SD card. PLUM saves its catalogue record in Neon only after Cloudzet returns a playable local media URL. Phone-file uploads do not run metadata scraping. Keep Cloudzet open; local playback links work on this phone while its Upload Centre is running.</p>
     </section>
   );
 }
