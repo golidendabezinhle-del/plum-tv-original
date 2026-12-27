@@ -1,25 +1,14 @@
 const DEFAULT_UPLOAD_CLOUD = "http://127.0.0.1:4173";
 
-type Health = {
-  ok?: boolean;
-  service?: string;
-  storageReady?: boolean;
-  token?: string;
-  port?: number;
-};
+type Health = { ok?: boolean; service?: string; storageReady?: boolean; token?: string; port?: number };
 type UploadResult = {
-  ok?: boolean;
-  success?: boolean;
-  error?: string;
-  message?: string;
-  mediaUrl?: string;
-  playbackUrl?: string;
-  videoUrl?: string;
+  ok?: boolean; success?: boolean; error?: string; message?: string;
+  mediaUrl?: string; playbackUrl?: string; videoUrl?: string;
   [key: string]: unknown;
 };
 
 function apiBase(value?: string) {
-  const raw = (value || DEFAULT_UPLOAD_CLOUD).trim().replace(/\\/+$/, "");
+  const raw = (value || DEFAULT_UPLOAD_CLOUD).trim().replace(/\/+$/, "");
   const parsed = new URL(raw);
   if (parsed.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(parsed.hostname)) {
     throw new Error("Cloudzet Upload Centre must use http://127.0.0.1 or http://localhost.");
@@ -37,12 +26,9 @@ export async function checkTermuxCloud(baseUrl?: string): Promise<Health> {
   const base = apiBase(baseUrl);
   let response: Response;
   try {
-    response = await fetch(`${base}/api/health`, {
-      cache: "no-store",
-      mode: "cors",
-    });
+    response = await fetch(base + "/api/health", { cache: "no-store", mode: "cors" });
   } catch {
-    throw new Error(`Cannot reach Cloudzet 2.0 at ${base}. Open Cloudzet on this phone and keep its Upload Centre running.`);
+    throw new Error("Cannot reach Cloudzet 2.0 at " + base + ". Open Cloudzet on this phone and keep its Upload Centre running.");
   }
   const data = await readJson(response) as Health;
   if (!response.ok || data.ok !== true || data.service !== "PLUM TV Cloudzet 2.0 Upload Centre") {
@@ -76,7 +62,7 @@ export async function uploadFileToTermuxCloud(
 
   const result = await new Promise<UploadResult>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", `${base}/api/upload`);
+    xhr.open("POST", base + "/api/upload");
     xhr.timeout = 0;
     xhr.setRequestHeader("X-Cloudzet-Token", health.token!);
     xhr.upload.onprogress = (event) => {
@@ -89,7 +75,7 @@ export async function uploadFileToTermuxCloud(
       try { data = xhr.responseText ? JSON.parse(xhr.responseText) as UploadResult : {}; }
       catch { reject(new Error("Cloudzet returned an unreadable upload response.")); return; }
       if (xhr.status < 200 || xhr.status >= 300 || data.ok !== true) {
-        reject(new Error(String(data.error || data.message || `Cloudzet upload failed (HTTP ${xhr.status}).`)));
+        reject(new Error(String(data.error || data.message || ("Cloudzet upload failed (HTTP " + xhr.status + ")."))));
       } else resolve(data);
     };
     xhr.send(form);
@@ -98,7 +84,7 @@ export async function uploadFileToTermuxCloud(
   const playbackUrl = typeof result.mediaUrl === "string" ? result.mediaUrl
     : typeof result.playbackUrl === "string" ? result.playbackUrl
     : typeof result.videoUrl === "string" ? result.videoUrl : null;
-  if (!playbackUrl || !/^https?:\\/\\//i.test(playbackUrl)) {
+  if (!playbackUrl || !/^https?:\/\//i.test(playbackUrl)) {
     throw new Error("Cloudzet saved the file but did not return a playable local media URL. PLUM has not added a broken catalogue entry.");
   }
   options.onProgress?.(100);
