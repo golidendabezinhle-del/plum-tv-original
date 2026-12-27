@@ -63,6 +63,15 @@ async function canWrite(directory) {
     return true;
   } catch { return false; }
 }
+async function canWriteSD() {
+  try {
+    const mountPoint = process.env.PLUM_SD_DIR ? path.dirname(SD) : path.join(HOME, "storage/external-1");
+    const realMount = await fs.promises.realpath(mountPoint);
+    if (!process.env.PLUM_SD_DIR && (realMount === HOME || realMount.startsWith(HOME + path.sep))) return false;
+    await fs.promises.mkdir(SD, { recursive: true });
+    return await canWrite(SD);
+  } catch { return false; }
+}
 function mimeFor(fileName) {
   const ext = path.extname(fileName).toLowerCase();
   return ({ ".mp4": "video/mp4", ".m4v": "video/mp4", ".mkv": "video/x-matroska", ".webm": "video/webm", ".mov": "video/quicktime", ".avi": "video/x-msvideo", ".m3u8": "application/vnd.apple.mpegurl" })[ext] || "application/octet-stream";
@@ -73,7 +82,8 @@ async function upload(req, res, baseUrl) {
   if (!["internal", "sd"].includes(target)) return json(res, 400, { success: false, message: "Choose internal or SD storage." });
   if (!["movie", "episode"].includes(kind)) return json(res, 400, { success: false, message: "Invalid video content type." });
   const root = storageRoot(target);
-  if (!(await canWrite(root))) return json(res, 503, { success: false, message: target === "sd" ? "SD card is not mounted or writable. Check Android storage access." : "Internal storage is not writable." });
+  const writable = target === "sd" ? await canWriteSD() : await canWrite(root);
+  if (!writable) return json(res, 503, { success: false, message: target === "sd" ? "SD card is not mounted or writable. Check Android storage access." : "Internal storage is not writable." });
   const originalName = safeName(decodeHeader(req.headers["x-file-name"], "video.mp4"));
   const title = decodeHeader(req.headers["x-video-title"], path.parse(originalName).name).slice(0, 240);
   const ext = path.extname(originalName);
@@ -159,7 +169,7 @@ const server = http.createServer(async (req, res) => {
   try { url = new URL(req.url || "/", "http://" + HOST + ":" + PORT); }
   catch { return json(res, 400, { error: "Invalid request URL." }); }
   if (req.method === "GET" && url.pathname === "/api/health") {
-    const [internal, sd] = await Promise.all([canWrite(INTERNAL), canWrite(SD)]);
+    const [internal, sd] = await Promise.all([canWrite(INTERNAL), canWriteSD()]);
     return json(res, 200, { app: "PLUM TV Upload Centre", status: "running", storage: { internal, sd }, integrations: { vcdn: "link-import-only", neon: false, metadata: false } });
   }
   if (req.method === "POST" && url.pathname === "/api/upload") {
@@ -174,5 +184,6 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, HOST, () => {
   console.log("PLUM TV Upload Centre listening on http://" + HOST + ":" + PORT);
   fs.promises.mkdir(INTERNAL, { recursive: true }).catch((error) => console.error("Internal storage:", error.message));
+  canWriteSD().then((ready) => console.log("PLUM SD storage:", ready ? "ready" : "not mounted or not writable"));
 });
 server.on("error", (error) => { console.error("PLUM Upload Centre server error:", error); process.exitCode = 1; });
