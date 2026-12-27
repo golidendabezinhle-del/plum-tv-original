@@ -33,10 +33,10 @@ export const Route = createFileRoute("/api/vcdn-playback")({
           const parts = embed.pathname.split("/").filter(Boolean);
           const videoId = parts[parts.length - 1] ?? "";
           if (!/^[A-Za-z0-9_-]{8,128}$/.test(videoId)) return json({ message: "Invalid VCDN video ID." }, 400);
-          const key = process.env["VCDN_API_KEY"];
-          if (!key || !key.startsWith("vcdn_sk_")) return json({ message: "VCDN playback is not configured." }, 503);
+          const key = process.env["VCDN_API_KEY"] || process.env["VCDN_API_TOKEN"];
+          if (!key) return json({ message: "VCDN playback is not configured." }, 503);
           const response = await fetch(`https://cdn.vcdn.me/api/v1/videos/${encodeURIComponent(videoId)}`, {
-            headers: { "X-API-Key": key, Accept: "application/json" },
+            headers: { "X-API-Key": key, Authorization: `Bearer ${key}`, Accept: "application/json" },
             cache: "no-store",
           });
           const payload = await response.json().catch(() => ({}));
