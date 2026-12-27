@@ -70,6 +70,7 @@ function mimeFor(fileName) {
 async function upload(req, res, baseUrl) {
   const target = String(req.headers["x-storage-target"] || "internal");
   const kind = String(req.headers["x-content-kind"] || "movie");
+  if (!["internal", "sd"].includes(target)) return json(res, 400, { success: false, message: "Choose internal or SD storage." });
   if (!["movie", "episode"].includes(kind)) return json(res, 400, { success: false, message: "Invalid video content type." });
   const root = storageRoot(target);
   if (!(await canWrite(root))) return json(res, 503, { success: false, message: target === "sd" ? "SD card is not mounted or writable. Check Android storage access." : "Internal storage is not writable." });
