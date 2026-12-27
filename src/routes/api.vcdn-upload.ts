@@ -61,11 +61,10 @@ export const Route = createFileRoute("/api/vcdn-upload")({
       if (action === "chunk") {
         const uploadId = request.headers.get("x-upload-id") || "";
         const chunkIndex = Number(request.headers.get("x-chunk-index"));
-        const length = Number(request.headers.get("content-length") || 0);
         if (!/^[-_a-zA-Z0-9]+$/.test(uploadId) || !Number.isSafeInteger(chunkIndex) || chunkIndex < 0) return json({ message: "Invalid upload chunk details." }, 400);
-        if (!request.body || !Number.isSafeInteger(length) || length <= 0 || length > MAX_CHUNK_SIZE) return json({ message: "Invalid upload chunk. Please retry with a smaller chunk." }, 400);
+        if (!request.body) return json({ message: "Upload chunk is empty." }, 400);
         const bytes = await request.arrayBuffer();
-        if (bytes.byteLength > MAX_CHUNK_SIZE) return json({ message: "Upload chunk exceeds the 3 MB transfer limit." }, 413);
+        if (bytes.byteLength <= 0 || bytes.byteLength > MAX_CHUNK_SIZE) return json({ message: "Upload chunk must be between 1 byte and 3 MB." }, 413);
         const uploaded = await vcdn(`/api/v1/upload/${encodeURIComponent(uploadId)}/chunk`, {
           method: "POST",
           headers: { "Content-Type": "application/octet-stream", "Content-Length": String(bytes.byteLength), "X-Chunk-Index": String(chunkIndex) },
