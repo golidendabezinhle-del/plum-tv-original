@@ -13,6 +13,8 @@ declare global {
       playDownload: (id: number) => void;
       removeDownload: (id: number) => void;
       pickAndPlayVideo: () => void;
+      checkUploadHealth: (baseUrl: string, callbackId: string) => boolean;
+      uploadVideo: (baseUrl: string, fileName: string, fileSize: number, storage: string, title: string, contentKind: string, callbackId: string) => boolean;
     };
   }
 }
