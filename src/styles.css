@@ -317,7 +317,7 @@
   box-shadow: 0 12px 30px rgb(196 154 69 / 14%) !important;
 }
 .plum-live-poster .aspect-video,
-.group.relative.block.w-32 .aspect-\\[2\\/3\\] {
+.group.relative.block.w-32 [class~="aspect-[2/3]"] {
   border-radius: 2px !important;
 }
 .plum-classic-header {
