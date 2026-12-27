@@ -7,6 +7,7 @@ on:
       - plum-neon-migration-2026-12-22
     paths:
       - "src/**"
+      - "termux-upload-centre/**"
       - "drizzle/**"
       - "scripts/**"
       - "NEON_MIGRATION.md"
@@ -18,6 +19,7 @@ on:
   pull_request:
     paths:
       - "src/**"
+      - "termux-upload-centre/**"
       - "drizzle/**"
       - "package.json"
       - "bun.lockb"
@@ -59,6 +61,8 @@ jobs:
         run: bun install
       - name: Apply all PLUM Neon migrations to CI PostgreSQL
         run: bun run db:migrate
+      - name: Check Termux upload server syntax
+        run: node --check termux-upload-centre/server.js
       - name: Build web application
         if: always()
         run: bun run build

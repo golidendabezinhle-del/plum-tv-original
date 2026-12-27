@@ -7,12 +7,15 @@ import {listOfflineVideos,removeOfflineVideo,type OfflineDownload} from "@/lib/p
 
 declare global {
   interface Window {
+    __plumUploadCallbacks?: Record<string, (message: { type: "progress" | "done" | "error"; percent?: number; data?: { status?: string; storage?: { internal?: boolean; sd?: boolean } }; body?: string; message?: string }) => void>;
     PlumNative?: {
       downloadVideo: (url: string, title: string, subtitle: string) => string;
       getDownloads: () => string;
       playDownload: (id: number) => void;
       removeDownload: (id: number) => void;
       pickAndPlayVideo: () => void;
+      checkUploadHealth: (baseUrl: string, callbackId: string) => boolean;
+      uploadVideo: (baseUrl: string, fileName: string, fileSize: number, storage: string, title: string, contentKind: string, callbackId: string) => boolean;
     };
   }
 }

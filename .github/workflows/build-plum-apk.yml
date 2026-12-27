@@ -21,6 +21,18 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: Restore or create PLUM TV debug signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -s android/app/plum-debug.keystore.b64 ]; then
+            base64 --decode android/app/plum-debug.keystore.b64 > android/app/plum-debug.keystore
+          else
+            keytool -genkeypair -v -keystore android/app/plum-debug.keystore \
+              -storepass android -alias androiddebugkey -keypass android \
+              -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          fi
+          test -s android/app/plum-debug.keystore
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
