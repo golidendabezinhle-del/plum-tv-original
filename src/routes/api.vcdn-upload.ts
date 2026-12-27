@@ -65,9 +65,9 @@ export const Route = createFileRoute("/api/vcdn-upload")({
         if (!request.body) return json({ message: "Upload chunk is empty." }, 400);
         const bytes = await request.arrayBuffer();
         if (bytes.byteLength <= 0 || bytes.byteLength > MAX_CHUNK_SIZE) return json({ message: "Upload chunk must be between 1 byte and 3 MB." }, 413);
-        const uploaded = await vcdn(`/api/v1/upload/${encodeURIComponent(uploadId)}/chunk`, {
+        const uploaded = await vcdn(`/api/v1/upload/${encodeURIComponent(uploadId)}/chunk?uploadId=${encodeURIComponent(uploadId)}`, {
           method: "POST",
-          headers: { "Content-Type": "application/octet-stream", "Content-Length": String(bytes.byteLength), "X-Chunk-Index": String(chunkIndex) },
+          headers: { "Content-Type": "application/octet-stream", "Content-Length": String(bytes.byteLength), "X-Upload-Id": uploadId, "X-Chunk-Index": String(chunkIndex) },
           body: bytes,
         });
         return json({ ok: true, chunkIndex, result: uploaded });
@@ -79,7 +79,7 @@ export const Route = createFileRoute("/api/vcdn-upload")({
         if (!/^[-_a-zA-Z0-9]+$/.test(uploadId)) return json({ message: "Invalid upload ID." }, 400);
         const completed = await vcdn("/api/v1/upload/complete", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ upload_id: uploadId }),
+          body: JSON.stringify({ upload_id: uploadId, uploadId }),
         });
         const videoId = find(completed, ["id", "videoId", "video_id"]);
         const playbackUrl = find(completed, ["playback_url", "playbackUrl", "hls_url"]);
