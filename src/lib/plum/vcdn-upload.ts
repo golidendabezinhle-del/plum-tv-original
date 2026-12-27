@@ -13,6 +13,7 @@ export async function uploadFileToVcdn(
     xhr.withCredentials = true;
     xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
     xhr.setRequestHeader("X-Upload-Action", "upload");
+    xhr.setRequestHeader("X-File-Size", String(file.size));
     xhr.setRequestHeader("X-File-Name", encodeURIComponent(file.name));
     xhr.setRequestHeader("X-Video-Title", encodeURIComponent(title.trim() || file.name));
     xhr.upload.onprogress = (event) => {
