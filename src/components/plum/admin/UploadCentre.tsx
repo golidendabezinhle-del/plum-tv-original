@@ -56,6 +56,7 @@ export function UploadCentre() {
             baseUrl: cloudUrl,
             storage,
             title,
+            contentKind: mode === "movies" ? "movie" : "episode",
             onProgress: (percent) => setRows((current) => current.map((row, i) => i === index ? { ...row, progress: percent } : row)),
           });
           if (mode === "movies") {
