@@ -125,7 +125,8 @@ class MainActivity : ComponentActivity() {
         if (uri.path == "/get-app") {
             val target = uri.getQueryParameter("continue")
             if (target != null && target.startsWith("/title/") && !target.startsWith("//") &&
-                !target.contains("\\") && !target.contains('\n') && !target.contains('\r')) {
+                !target.contains("\\") && !target.contains('
+') && !target.contains('\r')) {
                 return "https://$host$target"
             }
         }
@@ -158,7 +159,8 @@ class MainActivity : ComponentActivity() {
             allowFileAccess = true
             allowContentAccess = true
             // The PLUM upload form connects only to the user's local Termux storage server.
-            // Network security config limits cleartext to localhost/127.0.0.1.\n            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            // Network security config limits cleartext to localhost/127.0.0.1.
+            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) safeBrowsingEnabled = true
         }
 
