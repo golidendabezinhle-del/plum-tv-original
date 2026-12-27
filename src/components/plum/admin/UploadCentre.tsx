@@ -44,7 +44,7 @@ export function UploadCentre() {
         <h3 className="font-semibold">PLUM Upload Centre</h3>
         <p className="mt-1 text-sm text-muted-foreground">
           Save videos directly from Gallery, internal phone storage or an SD card.
-          Choose the destination folder once, then select multiple videos.
+          Choose internal storage or an SD-card folder each time, then select multiple videos.
         </p>
       </div>
       <Button type="button" onClick={saveLocally} disabled={busy}>
