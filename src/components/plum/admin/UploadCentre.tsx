@@ -16,7 +16,7 @@ function cleanName(fileName: string) {
   return fileName.replace(/\.[^.]+$/, "").replace(/[._-]+/g, " ").replace(/\s+/g, " ").trim();
 }
 
-/** Sequential phone bulk uploader using PLUM's server-side VCDN API proxy. */
+/** PLUM Upload Centre: multi-file VCDN uploads saved to the existing Neon catalogue. */
 export function UploadCentre() {
   const qc = useQueryClient();
   const addMovie = useServerFn(addExternalVideoToCatalog);
