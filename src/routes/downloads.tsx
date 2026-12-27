@@ -7,6 +7,7 @@ import {listOfflineVideos,removeOfflineVideo,type OfflineDownload} from "@/lib/p
 
 declare global {
   interface Window {
+    __plumUploadCallbacks?: Record<string, (message: { type: string; percent?: number; data?: unknown; body?: string; message?: string }) => void>;
     PlumNative?: {
       downloadVideo: (url: string, title: string, subtitle: string) => string;
       getDownloads: () => string;
