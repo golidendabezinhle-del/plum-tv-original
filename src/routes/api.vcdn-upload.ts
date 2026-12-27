@@ -59,7 +59,7 @@ export const Route = createFileRoute("/api/vcdn-upload")({
         const uploadUrl = find(initialized, ["uploadUrl", "upload_url"]);
         if (!uploadId || !uploadUrl) throw new Error("VCDN did not return the upload session and upload URL.");
         const target = new URL(uploadUrl, VCDN_BASE);
-        if (target.protocol !== "https:" || !target.hostname.endsWith("vcdn.me")) throw new Error("VCDN returned an unsafe upload destination.");
+        if (target.protocol !== "https:" || !(target.hostname === "vcdn.me" || target.hostname.endsWith(".vcdn.me"))) throw new Error("VCDN returned an unsafe upload destination.");
 
         const uploaded = await fetch(target, {
           method: "POST",
