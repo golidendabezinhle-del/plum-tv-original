@@ -39,12 +39,13 @@ export function PhoneBulkUpload() {
     if (mode === "episodes" && (!Number.isInteger(seasonNumber) || seasonNumber < 1 || !Number.isInteger(episodeStart) || episodeStart < 1 || episodeStart + files.length - 1 > 1000)) {
       { toast.error("Enter a valid season and episode number range."); return; }
     }
+    const orderedFiles = [...files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
     setBusy(true);
-    setRows(files.map((file) => ({ name: file.name, status: "waiting", progress: 0 })));
+    setRows(orderedFiles.map((file) => ({ name: file.name, status: "waiting", progress: 0 })));
     try {
       let saved = 0;
-      for (let index = 0; index < files.length; index++) {
-        const file = files[index];
+      for (let index = 0; index < orderedFiles.length; index++) {
+        const file = orderedFiles[index];
         if (!file) continue;
         const title = cleanName(file.name) || `Upload ${index + 1}`;
         setRows((current) => current.map((row, i) => i === index ? { ...row, status: "uploading", progress: 0 } : row));
@@ -66,8 +67,8 @@ export function PhoneBulkUpload() {
       }
       void qc.invalidateQueries();
       if (saved) toast.success(`${saved} video(s) uploaded and saved to PLUM.`);
-      if (saved < files.length) toast.error(`${files.length - saved} file(s) failed. See the list for details.`);
-      if (saved === files.length) setFiles([]);
+      if (saved < orderedFiles.length) toast.error(`${orderedFiles.length - saved} file(s) failed. See the list for details.`);
+      if (saved === orderedFiles.length) setFiles([]);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not start the bulk upload.");
     } finally {
@@ -79,7 +80,7 @@ export function PhoneBulkUpload() {
     <section className="rounded-xl border border-primary/30 p-4 space-y-4">
       <div>
         <h3 className="font-semibold">Bulk upload from phone</h3>
-        <p className="mt-1 text-sm text-muted-foreground">Select multiple videos from your Gallery or Files app. PLUM uploads each video to VCDN in secure chunks and adds it to the current catalogue.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Select multiple videos from Gallery, phone storage or an SD card. Uploads use the tested Upload Centre transfer and are saved to your existing PLUM catalogue.</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1">
@@ -110,7 +111,7 @@ export function PhoneBulkUpload() {
       <div className="space-y-1">
         <Label htmlFor="plum-phone-files">Choose videos · multiple files allowed</Label>
         <Input id="plum-phone-files" type="file" accept="video/*,.mkv,.m4v" multiple disabled={busy} onChange={(event) => { setFiles(Array.from(event.target.files ?? [])); setRows([]); }} />
-        <p className="text-xs text-muted-foreground">{files.length ? `${files.length} video(s) selected` : "Choose files from your phone gallery or external storage."} Episode names are taken from the file names; episode numbers follow the selected starting number.</p>
+        <p className="text-xs text-muted-foreground">{files.length ? `${files.length} video(s) selected` : "Choose files from your phone gallery or external storage."} Files are sorted by filename before upload, so episode numbering follows the correct order.</p>
       </div>
       <Button type="button" onClick={upload} disabled={busy || !files.length}>{busy ? "Uploading batch…" : `Upload ${files.length || ""} video(s) to PLUM`}</Button>
       {rows.length > 0 && <div className="space-y-2" aria-live="polite">
@@ -121,7 +122,7 @@ export function PhoneBulkUpload() {
           {row.error && <p className="mt-1 text-xs text-destructive">{row.error}</p>}
         </div>)}
       </div>}
-      <p className="text-xs text-muted-foreground">The original single-video uploader and link importer remain available. Poster images continue using the existing poster/metadata method; this uploader handles video files.</p>
+      <p className="text-xs text-muted-foreground">VCDN credentials stay on the server. Files are added to Neon only after VCDN confirms upload completion.</p>
     </section>
   );
 }
