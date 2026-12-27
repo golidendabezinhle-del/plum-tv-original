@@ -432,9 +432,11 @@ class MainActivity : ComponentActivity() {
 
     private fun notifyLocalSaveResult(items: JSONArray, error: String? = null) {
         val payload = JSONObject().put("items", items).put("error", error ?: "")
-        if (::webView.isInitialized) webView.evaluateJavascript(
-            "window.dispatchEvent(new CustomEvent('plum-local-media-saved',{detail:" + JSONObject.quote(payload.toString()) + "}));", null
-        )
+        runOnUiThread {
+            if (::webView.isInitialized) webView.evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent('plum-local-media-saved',{detail:" + JSONObject.quote(payload.toString()) + "}));", null
+            )
+        }
     }
 
     private fun copySelectedVideosToDevice(uris: List<Uri>) {
@@ -449,7 +451,7 @@ class MainActivity : ComponentActivity() {
                 val displayName = resolver.query(source, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                     if (cursor.moveToFirst()) cursor.getString(0) else null
                 } ?: "plum-video-${System.currentTimeMillis()}.mp4"
-                val safeName = displayName.replace('/', '_').replace('\\\\', '_').replace(':', '_').take(180)
+                val safeName = displayName.replace('/', '_').replace('\\', '_').replace(':', '_').take(180)
                 val mime = resolver.getType(source) ?: "video/mp4"
                 val target = DocumentsContract.createDocument(resolver, folderDocument, mime, safeName)
                     ?: throw IllegalStateException("Storage provider could not create $safeName")
