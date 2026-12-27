@@ -1,6 +1,6 @@
 const DEFAULT_UPLOAD_CLOUD = "http://127.0.0.1:4173";
 
-type Health = { ok?: boolean; service?: string; storageReady?: boolean; token?: string; port?: number };
+type Health = { ok?: boolean; service?: string; storageReady?: boolean; internalStorageReady?: boolean; sdCardStorageReady?: boolean; token?: string; port?: number };
 type UploadResult = {
   ok?: boolean; success?: boolean; error?: string; message?: string;
   mediaUrl?: string; playbackUrl?: string; videoUrl?: string;
@@ -22,7 +22,7 @@ async function readJson(response: Response): Promise<any> {
   catch { return { message: body.slice(0, 400) }; }
 }
 
-export async function checkTermuxCloud(baseUrl?: string): Promise<Health> {
+export async function checkTermuxCloud(baseUrl?: string, storage: "internal" | "sd-card" = "sd-card"): Promise<Health> {
   const base = apiBase(baseUrl);
   let response: Response;
   try {
@@ -34,8 +34,11 @@ export async function checkTermuxCloud(baseUrl?: string): Promise<Health> {
   if (!response.ok || data.ok !== true || data.service !== "PLUM TV Cloudzet 2.0 Upload Centre") {
     throw new Error("Cloudzet 2.0 Upload Centre is not running or returned an unexpected response.");
   }
-  if (data.storageReady !== true) {
-    throw new Error("Choose the SD-card folder in Cloudzet 2.0 and grant read/write access before uploading.");
+  const destinationReady = storage === "internal" ? data.internalStorageReady : data.sdCardStorageReady;
+  if (destinationReady !== true) {
+    throw new Error(storage === "internal"
+      ? "Choose an Internal storage folder in Cloudzet 2.0 and grant read/write access before uploading."
+      : "Choose an external SD-card folder in Cloudzet 2.0 and grant read/write access before uploading.");
   }
   if (!data.token) throw new Error("Cloudzet did not provide its local pairing token. Restart Cloudzet and try again.");
   return data;
@@ -45,7 +48,7 @@ export async function uploadFileToTermuxCloud(
   file: File,
   options: {
     baseUrl?: string;
-    storage: "sd";
+    storage: "internal" | "sd-card";
     title: string;
     contentKind: "movie" | "episode";
     onProgress?: (percent: number) => void;
@@ -54,11 +57,12 @@ export async function uploadFileToTermuxCloud(
   if (!file.size) throw new Error("The selected video file is empty.");
   if (file.size > 20 * 1024 * 1024 * 1024) throw new Error("This video is larger than PLUM's 20 GB per-file limit.");
   const base = apiBase(options.baseUrl);
-  const health = await checkTermuxCloud(base);
+  const health = await checkTermuxCloud(base, options.storage);
   const form = new FormData();
   form.append("file", file, file.name);
   form.append("filename", file.name);
   form.append("category", options.contentKind === "movie" ? "movies" : "episodes");
+  form.append("storage", options.storage);
 
   const result = await new Promise<UploadResult>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
