@@ -79,7 +79,7 @@ export function PhoneBulkUpload() {
   return (
     <section className="rounded-xl border border-primary/30 p-4 space-y-4">
       <div>
-        <h3 className="font-semibold">Bulk upload from phone</h3>
+        <h3 className="font-semibold">PLUM Upload Centre</h3>
         <p className="mt-1 text-sm text-muted-foreground">Select multiple videos from Gallery, phone storage or an SD card. Uploads use the tested Upload Centre transfer and are saved to your existing PLUM catalogue.</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
