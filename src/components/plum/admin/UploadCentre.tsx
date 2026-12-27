@@ -16,7 +16,7 @@ function cleanName(fileName: string) {
   return fileName.replace(/\.[^.]+$/, "").replace(/[._-]+/g, " ").replace(/\s+/g, " ").trim();
 }
 
-/** Direct phone-file uploads go to the user's Termux storage server, never VCDN. */
+/** Direct phone-file uploads go to Cloudzet 2.0 SD storage, never VCDN. */
 export function UploadCentre() {
   const qc = useQueryClient();
   const addMovie = useServerFn(addExternalVideoToCatalog);
@@ -60,7 +60,7 @@ export function UploadCentre() {
             onProgress: (percent) => setRows((current) => current.map((row, i) => i === index ? { ...row, progress: percent } : row)),
           });
           if (mode === "movies") {
-            await addMovie({ data: { title, description: "", category: "movie", videoUrl: uploaded.playbackUrl, sourceType: "termux" } });
+            await addMovie({ data: { title, description: "", category: "movie", videoUrl: uploaded.playbackUrl, sourceType: "cloudzet" } });
           } else {
             await addEpisode({ data: { titleId: seriesId, season: seasonNumber, episodeNumber: episodeStart + index, name: title, videoUrl: uploaded.playbackUrl, sourceType: "termux" } });
           }
