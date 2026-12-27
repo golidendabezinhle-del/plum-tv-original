@@ -111,8 +111,8 @@ class MainActivity : ComponentActivity() {
         setContentView(root)
 
         configureWebView()
-        val restored = savedInstanceState?.let { webView.restoreState(it) }
-        if (restored == null) webView.loadUrl(websiteDeepLink(intent) ?: WEBSITE_URL)
+        // Always start from the official PLUM domain; do not restore an old hosted URL.
+        webView.loadUrl(websiteDeepLink(intent) ?: WEBSITE_URL)
     }
 
     private fun websiteDeepLink(source: Intent?): String? {
