@@ -9,6 +9,7 @@ import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.Color as AndroidColor
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.os.Build
 import android.os.Environment
 import android.os.Bundle
@@ -47,6 +48,8 @@ class MainActivity : ComponentActivity() {
         private const val WEBSITE_URL = "https://plum.aclclouds.online/"
         private val WEBSITE_HOSTS = setOf("plum.aclclouds.online")
         private const val FILE_CHOOSER_REQUEST = 4107
+        private const val LOCAL_FOLDER_REQUEST = 4110
+        private const val LOCAL_FILES_REQUEST = 4111
         @Volatile
         private var activeActivity: MainActivity? = null
 
@@ -404,6 +407,69 @@ class MainActivity : ComponentActivity() {
 
     private inner class NativeDownloadsBridge {
         @JavascriptInterface
+        fun saveLocalVideos() {
+            runOnUiThread {
+                val folder = getSharedPreferences("plum_local_media", MODE_PRIVATE).getString("folder_uri", null)
+                if (folder == null) {
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                    }
+                    startActivityForResult(intent, LOCAL_FOLDER_REQUEST)
+                } else openLocalVideoPicker()
+            }
+        }
+    }
+
+    private fun openLocalVideoPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "video/*"
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(Intent.createChooser(intent, "Choose videos to save on this device"), LOCAL_FILES_REQUEST)
+    }
+
+    private fun notifyLocalSaveResult(items: JSONArray, error: String? = null) {
+        val payload = JSONObject().put("items", items).put("error", error ?: "")
+        if (::webView.isInitialized) webView.evaluateJavascript(
+            "window.dispatchEvent(new CustomEvent('plum-local-media-saved',{detail:" + JSONObject.quote(payload.toString()) + "}));", null
+        )
+    }
+
+    private fun copySelectedVideosToDevice(uris: List<Uri>) {
+        val folder = getSharedPreferences("plum_local_media", MODE_PRIVATE).getString("folder_uri", null)?.let(Uri::parse)
+        if (folder == null) { notifyLocalSaveResult(JSONArray(), "Choose a storage folder first."); return }
+        val resolver = contentResolver
+        val folderDocument = DocumentsContract.buildDocumentUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder))
+        val saved = JSONArray()
+        var failures = 0
+        uris.forEach { source ->
+            try {
+                val displayName = resolver.query(source, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                } ?: "plum-video-${System.currentTimeMillis()}.mp4"
+                val safeName = displayName.replace('/', '_').replace('\\\\', '_').replace(':', '_').take(180)
+                val mime = resolver.getType(source) ?: "video/mp4"
+                val target = DocumentsContract.createDocument(resolver, folderDocument, mime, safeName)
+                    ?: throw IllegalStateException("Storage provider could not create $safeName")
+                resolver.openInputStream(source).use { input ->
+                    resolver.openOutputStream(target, "w").use { output ->
+                        if (input == null || output == null) throw IllegalStateException("Could not open the selected file.")
+                        input.copyTo(output, 1024 * 1024)
+                    }
+                }
+                saved.put(JSONObject().put("name", safeName).put("uri", target.toString()))
+            } catch (error: Exception) {
+                failures++
+                android.util.Log.e("PLUM TV", "Could not save selected video locally", error)
+            }
+        }
+        notifyLocalSaveResult(saved, if (failures > 0) "$failures file(s) could not be saved." else null)
+    }
+
+    private inner class NativeDownloadsBridge {
+        @JavascriptInterface
         fun downloadVideo(url: String, title: String, subtitle: String): String {
             return try {
                 enqueueNativeDownload(url, "", "video/mp4", title, subtitle).toString()
@@ -512,6 +578,25 @@ class MainActivity : ComponentActivity() {
     @Deprecated("Deprecated in Android API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == LOCAL_FOLDER_REQUEST) {
+            if (resultCode == Activity.RESULT_OK && data?.data != null) {
+                val folder = data.data!!
+                val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                try {
+                    contentResolver.takePersistableUriPermission(folder, flags)
+                    getSharedPreferences("plum_local_media", MODE_PRIVATE).edit().putString("folder_uri", folder.toString()).apply()
+                    openLocalVideoPicker()
+                } catch (error: Exception) { notifyLocalSaveResult(JSONArray(), "Could not access that storage folder: ${error.message}") }
+            } else notifyLocalSaveResult(JSONArray(), "Storage folder selection was cancelled.")
+            return
+        }
+        if (requestCode == LOCAL_FILES_REQUEST) {
+            if (resultCode == Activity.RESULT_OK && data != null) {
+                val selected = data.clipData?.let { clip -> (0 until clip.itemCount).map { clip.getItemAt(it).uri } } ?: listOfNotNull(data.data)
+                Thread { copySelectedVideosToDevice(selected) }.start()
+            } else notifyLocalSaveResult(JSONArray(), "Video selection was cancelled.")
+            return
+        }
         if (requestCode != FILE_CHOOSER_REQUEST) return
 
         val result = if (resultCode == Activity.RESULT_OK) {
