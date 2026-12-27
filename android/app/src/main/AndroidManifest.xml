@@ -29,7 +29,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="plum.cloud-plus.aclclouds.online" />
+                <data android:scheme="https" android:host="plum.aclclouds.online" />
             </intent-filter>
         </activity>
     </application>
