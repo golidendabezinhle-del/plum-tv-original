@@ -159,9 +159,7 @@ class MainActivity : ComponentActivity() {
             setSupportMultipleWindows(false)
             allowFileAccess = true
             allowContentAccess = true
-            // The PLUM upload form connects only to the user's local Termux storage server.
-            // Network security config limits cleartext to localhost/127.0.0.1.
-            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) safeBrowsingEnabled = true
         }
 
