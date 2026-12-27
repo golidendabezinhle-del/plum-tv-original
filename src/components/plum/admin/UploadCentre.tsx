@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 
 type LocalMediaItem = { name: string; uri: string };
 type NativeBridge = { saveLocalVideos: () => void };
-declare global { interface Window { PlumNative?: NativeBridge } }
 
 /** Device-local import through Android Storage Access Framework. */
 export function UploadCentre() {
@@ -30,12 +29,13 @@ export function UploadCentre() {
   }, []);
 
   const saveLocally = () => {
-    if (!window.PlumNative?.saveLocalVideos) {
+    const native = (window as unknown as { PlumNative?: NativeBridge }).PlumNative;
+    if (!native?.saveLocalVideos) {
       toast.error("Local phone and SD-card saving is available in the PLUM TV Android app.");
       return;
     }
     setBusy(true);
-    window.PlumNative.saveLocalVideos();
+    native.saveLocalVideos();
   };
 
   return (
