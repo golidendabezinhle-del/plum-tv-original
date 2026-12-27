@@ -464,13 +464,10 @@ class MainActivity : ComponentActivity() {
                     notifyLocalSaveResult(JSONArray(), "Open PLUM TV before saving local videos.")
                     return@runOnUiThread
                 }
-                val folder = getSharedPreferences("plum_local_media", MODE_PRIVATE).getString("folder_uri", null)
-                if (folder == null) {
-                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-                    }
-                    startActivityForResult(intent, LOCAL_FOLDER_REQUEST)
-                } else openLocalVideoPicker()
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                }
+                startActivityForResult(intent, LOCAL_FOLDER_REQUEST)
             }
         }
 
