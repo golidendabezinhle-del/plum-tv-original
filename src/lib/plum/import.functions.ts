@@ -3,20 +3,54 @@ import {z} from "zod";
 import {getDb} from "@/lib/db.server";
 import {requirePlumAdmin} from "@/integrations/plum/auth-middleware";
 const posterImage=z.string().max(650000).nullable().optional().refine((value)=>value==null||/^https?:\/\/\S+$/i.test(value)||/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+=*$/i.test(value),"Poster must be a web image URL or an uploaded JPG, PNG or WebP image.");
+const publicVideoUrl=z.string().url().max(8000).refine((value)=>{const url=new URL(value);return ["http:","https:"].includes(url.protocol)&&!url.username&&!url.password;},"Use a public HTTP or HTTPS video URL.");
+
 export const addExternalVideoToCatalog=createServerFn({method:"POST"}).middleware([requirePlumAdmin]).inputValidator((v:unknown)=>z.object({
  title:z.string().trim().min(1).max(240),description:z.string().max(5000).optional(),
  category:z.enum(["movie","series","drama","sports","shorts"]),
  releaseYear:z.number().int().min(1880).max(2200).nullable().optional(),
  posterUrl:posterImage,backdropUrl:posterImage,
- videoUrl:z.string().url().max(8000),sourceType:z.enum(["external","vcdn","backblaze","termux","cloudzet"]).optional(),genres:z.array(z.string().trim().min(1).max(60)).max(30).optional(),
+ videoUrl:publicVideoUrl,sourceType:z.enum(["external","vcdn","backblaze","termux","cloudzet"]).optional(),genres:z.array(z.string().trim().min(1).max(60)).max(30).optional(),
  subtitleUrl:z.string().url().nullable().optional(),isAfrican:z.boolean().optional()
 }).parse(v)).handler(async({data})=>{
- const url=new URL(data.videoUrl);if(!["http:","https:"].includes(url.protocol)||url.username||url.password)throw new Error("Use a public HTTP or HTTPS video URL.");
- const rows=await getDb()`insert into public.plum_titles(title,description,category,genres,release_year,poster_url,backdrop_url,video_url,subtitle_url,source_type,is_african,is_published) values(${data.title},${data.description??""},${data.category},${data.genres??[]},${data.releaseYear??null},${data.posterUrl??null},${data.backdropUrl??data.posterUrl??null},${data.videoUrl},${data.subtitleUrl??null},${data.sourceType??'external'},${data.isAfrican??false},true) returning id`;
+ const rows=await getDb()`insert into public.plum_titles(title,description,category,genres,release_year,poster_url,backdrop_url,video_url,subtitle_url,source_type,is_african,is_published) values(${data.title},${data.description??""},${data.category},${data.genres??[]},${data.releaseYear??null},${data.posterUrl??null},${data.backdropUrl??data.posterUrl??null},${data.videoUrl},${data.subtitleUrl??null},${data.sourceType??"external"},${data.isAfrican??false},true) returning id`;
  if(!rows[0])throw new Error("Could not add this video to PLUM.");return{id:rows[0]["id"] as string};
 });
+
+export const addExternalSeriesToCatalog=createServerFn({method:"POST"}).middleware([requirePlumAdmin]).inputValidator((v:unknown)=>z.object({
+ title:z.string().trim().min(1).max(240),description:z.string().max(5000).optional(),
+ releaseYear:z.number().int().min(1880).max(2200).nullable().optional(),
+ posterUrl:posterImage,backdropUrl:posterImage,
+ genres:z.array(z.string().trim().min(1).max(60)).max(30).optional(),
+ episodes:z.array(z.object({name:z.string().trim().min(1).max(240),videoUrl:publicVideoUrl})).min(1).max(100)
+}).parse(v)).handler(async({data})=>{
+ const db=getDb();
+ const existing=await db`select id from public.plum_titles where title=${data.title} and category='series' order by created_at desc limit 1`;
+ let titleId:string;
+ if(existing[0]){
+  titleId=String(existing[0]["id"]);
+  await db`update public.plum_titles set description=${data.description??""},release_year=${data.releaseYear??null},poster_url=${data.posterUrl??null},backdrop_url=${data.backdropUrl??data.posterUrl??null},genres=${data.genres??[]},is_published=true,updated_at=now() where id=${titleId}::uuid`;
+ }else{
+  const parent=await db`insert into public.plum_titles(title,description,category,genres,release_year,poster_url,backdrop_url,video_url,source_type,is_african,is_published) values(${data.title},${data.description??""},'series',${data.genres??[]},${data.releaseYear??null},${data.posterUrl??null},${data.backdropUrl??data.posterUrl??null},null,'external',false,true) returning id`;
+  if(!parent[0])throw new Error("Could not create the series in PLUM.");
+  titleId=String(parent[0]["id"]);
+ }
+ let added=0;
+ for(let index=0;index<data.episodes.length;index++){
+  const episode=data.episodes[index];
+  const found=await db`select id from public.plum_episodes where title_id=${titleId}::uuid and video_url=${episode.videoUrl} limit 1`;
+  if(found[0]){
+   await db`update public.plum_episodes set name=${episode.name},season=1,episode_number=${index+1},description=${data.description??""},thumbnail_url=${data.posterUrl??data.backdropUrl??null} where id=${String(found[0]["id"])}::uuid`;
+  }else{
+   const inserted=await db`insert into public.plum_episodes(title_id,season,episode_number,name,description,video_url,source_type,thumbnail_url) values(${titleId}::uuid,1,${index+1},${episode.name},${data.description??""},${episode.videoUrl},'external',${data.posterUrl??data.backdropUrl??null}) returning id`;
+   if(!inserted[0])throw new Error(`Could not add episode ${index+1}.`);
+  }
+  added++;
+ }
+ return{id:titleId,episodesAdded:added};
+});
+
 const unavailable=()=>{throw new Error("Direct video-file import is paused because PLUM has not connected a media-storage provider. Add a public video URL instead; the movie record is saved in Neon.")};
 export const startVideoImport=createServerFn({method:"POST"}).middleware([requirePlumAdmin]).inputValidator((v:unknown)=>z.object({url:z.string().url()}).parse(v)).handler(async()=>unavailable());
 export const copyVideoImportPart=createServerFn({method:"POST"}).middleware([requirePlumAdmin]).inputValidator((v:unknown)=>z.unknown().parse(v)).handler(async()=>unavailable());
 export const cancelVideoImport=createServerFn({method:"POST"}).middleware([requirePlumAdmin]).inputValidator((v:unknown)=>z.unknown().parse(v)).handler(async()=>({cancelled:true}));
-
