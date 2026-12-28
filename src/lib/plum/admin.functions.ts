@@ -44,7 +44,7 @@ export const probeVideoUrl = createServerFn({ method: "POST" })
     }
 
     // Facebook pages are public-player embeds, not downloadable MP4 files.
-    if (localSource.type === "embed" && /(^|\\.)facebook\\.com$|(^|\\.)fb\\.watch$/i.test(u.hostname)) {
+    if (localSource.type === "embed" && /(^|\.)facebook\.com$|(^|\.)fb\.watch$/i.test(u.hostname)) {
       return { type: "embed", contentType: "text/html", status: null, message: "Facebook video link recognised – it will open in Facebook's embedded player. The video must be public and embeddable." };
     }
 
