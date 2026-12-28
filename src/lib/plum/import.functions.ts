@@ -20,9 +20,3 @@ export const startVideoImport=createServerFn({method:"POST"}).middleware([requir
 export const copyVideoImportPart=createServerFn({method:"POST"}).middleware([requirePlumAdmin]).inputValidator((v:unknown)=>z.unknown().parse(v)).handler(async()=>unavailable());
 export const cancelVideoImport=createServerFn({method:"POST"}).middleware([requirePlumAdmin]).inputValidator((v:unknown)=>z.unknown().parse(v)).handler(async()=>({cancelled:true}));
 
-export const getVcdnPublicToken=createServerFn({method:"POST"}).middleware([requirePlumAdmin]).inputValidator((v:unknown)=>z.object({}).parse(v)).handler(async()=>{
- const token=process.env["VCDN_PUBLIC_TOKEN"];
- if(!token)throw new Error("VCDN_PUBLIC_TOKEN is missing from the PLUM TV Render environment.");
- const baseUrl=(process.env["VCDN_UPLOAD_BASE_URL"]||"https://cdn.vcdn.me").replace(/\/+$/,"");
- return {token,baseUrl};
-});
