@@ -17,7 +17,6 @@ type Row = {
   error?: string;
 };
 
-const CHUNK_SIZE = 8 * 1024 * 1024;
 const MAX_BATCH = 100;
 
 function cleanName(name: string) {
