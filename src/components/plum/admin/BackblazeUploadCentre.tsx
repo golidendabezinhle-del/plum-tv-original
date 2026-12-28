@@ -10,7 +10,7 @@ import { addExternalVideoToCatalog } from "@/lib/plum/import.functions";
 import type { Title } from "@/lib/plum/types";
 
 type Row = { name: string; status: "waiting" | "uploading" | "saved" | "failed"; progress: number; error?: string };
-const PART_SIZE = 16 * 1024 * 1024;
+const PART_SIZE = 64 * 1024 * 1024;
 async function post(action: string, data: Record<string, unknown>) {
   const response = await fetch("/api/backblaze-upload", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...data }) });
   const result = await response.json().catch(() => ({}));
