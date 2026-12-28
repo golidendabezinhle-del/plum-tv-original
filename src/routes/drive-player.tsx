@@ -20,7 +20,9 @@ function getDriveFileId(raw: string): string | null {
   try {
     const url = new URL(value);
     if (url.hostname !== "drive.google.com" && url.hostname !== "www.drive.google.com" && url.hostname !== "docs.google.com") return null;
-    const segments = url.pathname.split("/").filter(Boolean);\n    const fileMarker = segments.findIndex((part) => part === "d");\n    const id = (fileMarker >= 0 ? segments[fileMarker + 1] : null) ?? url.searchParams.get("id");
+    const segments = url.pathname.split("/").filter(Boolean);
+    const fileMarker = segments.findIndex((part) => part === "d");
+    const id = (fileMarker >= 0 ? segments[fileMarker + 1] : null) ?? url.searchParams.get("id");
     return id && /^[A-Za-z0-9_-]{10,}$/.test(id) ? id : null;
   } catch {
     return null;
