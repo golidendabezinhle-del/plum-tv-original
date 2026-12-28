@@ -8,7 +8,7 @@ export const addExternalVideoToCatalog=createServerFn({method:"POST"}).middlewar
  category:z.enum(["movie","series","drama","sports","shorts"]),
  releaseYear:z.number().int().min(1880).max(2200).nullable().optional(),
  posterUrl:posterImage,backdropUrl:posterImage,
- videoUrl:z.string().url().max(8000),sourceType:z.enum(["external","vcdn","termux","cloudzet"]).optional(),genres:z.array(z.string().trim().min(1).max(60)).max(30).optional(),
+ videoUrl:z.string().url().max(8000),sourceType:z.enum(["external","vcdn","backblaze","termux","cloudzet"]).optional(),genres:z.array(z.string().trim().min(1).max(60)).max(30).optional(),
  subtitleUrl:z.string().url().nullable().optional(),isAfrican:z.boolean().optional()
 }).parse(v)).handler(async({data})=>{
  const url=new URL(data.videoUrl);if(!["http:","https:"].includes(url.protocol)||url.username||url.password)throw new Error("Use a public HTTP or HTTPS video URL.");
