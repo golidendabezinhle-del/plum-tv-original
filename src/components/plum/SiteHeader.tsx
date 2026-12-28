@@ -1,11 +1,9 @@
 import { Link, useNavigate, useLocation } from "@tanstack/react-router";
-import { Bookmark, Compass, Crown, Download, Menu, Radio, Search, Settings, ShieldCheck, UserRound, Wifi, WifiOff, X } from "lucide-react";
+import { Bookmark, Compass, Download, Menu, Radio, Search, Settings, ShieldCheck, UserRound, Wifi, WifiOff, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Logo } from "./Logo";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
-import { SubscriptionCard } from "./SubscriptionCard";
-import { Dialog, DialogContent, DialogTrigger, DialogTitle } from "@/components/ui/dialog";
 
 const NAV = [
   { to: "/", label: "Home" },
@@ -21,7 +19,6 @@ export function SiteHeader() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
-  const [vipOpen, setVipOpen] = useState(false);
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const offlineMode = pathname === "/downloads" || pathname.startsWith("/offline/");
@@ -61,7 +58,7 @@ export function SiteHeader() {
 
   const closeMenu = () => setOpen(false);
   const iconButton =
-    "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-white transition hover:border-purple-300/50 hover:bg-purple-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400";
+    "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-white transition hover:border-white/35 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60";
 
   const linkCls =
     "rounded-md px-3 py-2 font-serif text-sm font-medium tracking-wide text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground data-[status=active]:text-foreground";
@@ -83,7 +80,7 @@ export function SiteHeader() {
               to="/admin"
               aria-label="Open admin dashboard"
               title="Admin dashboard"
-              className="hidden h-9 items-center gap-1.5 rounded-lg border border-purple-300/25 bg-purple-500/15 px-2.5 text-xs font-bold text-purple-100 hover:bg-purple-500/25 md:inline-flex"
+              className="hidden h-9 items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-2.5 text-xs font-bold text-white hover:bg-white/15 md:inline-flex"
             >
               <ShieldCheck className="h-4 w-4" />
               <span>Admin</span>
@@ -101,23 +98,6 @@ export function SiteHeader() {
             <Compass className="h-4 w-4" /> <span className="hidden sm:inline">EXPLORE</span>
           </Link>
 
-          <Dialog open={vipOpen} onOpenChange={setVipOpen}>
-            <DialogTrigger asChild>
-              <button
-                type="button"
-                aria-label="PLUM TV VIP Pass"
-                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-purple-400/50 bg-gradient-to-r from-purple-600/40 via-purple-500/30 to-purple-600/40 px-3 text-xs font-bold text-purple-100 shadow-[0_0_15px_rgba(168,85,247,0.25)] transition hover:brightness-110 sm:px-4 sm:text-sm"
-              >
-                <Crown className="h-4 w-4 text-purple-300" />
-                <span className="hidden sm:inline">VIP</span>
-              </button>
-            </DialogTrigger>
-            <DialogContent className="border-0 bg-transparent p-0 max-w-lg">
-              <DialogTitle className="sr-only">PLUM TV VIP Pass</DialogTitle>
-              <SubscriptionCard />
-            </DialogContent>
-          </Dialog>
-
           <Link
             to="/live"
             aria-label="Watch Live TV"
@@ -130,7 +110,7 @@ export function SiteHeader() {
             <Search className="h-5 w-5" />
           </Link>
           {isAdmin ? (
-            <Link to="/admin" aria-label="Open admin dashboard" title="Admin dashboard" className={cn(iconButton, "md:hidden border-purple-400/40 text-purple-100")}>
+            <Link to="/admin" aria-label="Open admin dashboard" title="Admin dashboard" className={cn(iconButton, "md:hidden border-white/25 text-white")}>
               <ShieldCheck className="h-5 w-5" />
             </Link>
           ) : (
