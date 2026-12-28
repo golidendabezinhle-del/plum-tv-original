@@ -156,19 +156,19 @@ function InstallBanner() {
         href="/downloads/plum-tv.apk"
         download="plum-tv.apk"
         onClick={startDownload}
-        className="flex items-center justify-between gap-3 rounded-xl border border-purple-500/40 bg-zinc-950/95 p-3.5 shadow-2xl backdrop-blur-md transition hover:border-purple-300/70"
+        className="flex items-center justify-between gap-3 rounded-xl border border-white/25 bg-zinc-950/95 p-3.5 shadow-2xl backdrop-blur-md transition hover:border-white/50"
         aria-label="Download the PLUM TV Android APK"
       >
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-purple-600 to-pink-600 shadow-md">
-            <Download className="h-5 w-5 text-white" />
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#f1f2f4] via-[#aeb4bd] to-[#626a75] shadow-md">
+            <Download className="h-5 w-5 text-[#08090b]" />
           </div>
           <div>
             <p className="text-sm font-bold text-white leading-tight">Download PLUM TV Android APK</p>
             <p className="text-xs text-zinc-400">Get the Android app — not the web version</p>
           </div>
         </div>
-        <span className="shrink-0 rounded-lg bg-purple-600 px-3.5 py-2 text-xs font-bold text-white shadow">Download APK</span>
+        <span className="shrink-0 rounded-lg bg-gradient-to-r from-[#f1f2f4] to-[#aeb4bd] px-3.5 py-2 text-xs font-bold text-[#08090b] shadow">Download APK</span>
       </a>
     </div>
   );
