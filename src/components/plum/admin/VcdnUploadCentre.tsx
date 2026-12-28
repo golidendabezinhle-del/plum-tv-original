@@ -55,6 +55,7 @@ export function VcdnUploadCentre() {
     setBusy(true);
     setRows((current) => ordered.map((file, index) => {
       const previous = current[index];
+      if (previous?.status === "saved") return previous;
       return previous?.videoUrl
         ? { ...previous, name: file.name, status: "failed", error: "Upload completed; tap upload again to retry saving this video to PLUM." }
         : { name: file.name, status: "waiting", progress: 0 };
@@ -70,6 +71,10 @@ export function VcdnUploadCentre() {
         const file = ordered[index];
         if (!file) continue;
         const title = cleanName(file.name);
+        if (rows[index]?.status === "saved") {
+          saved++;
+          continue;
+        }
         let videoUrl = rows[index]?.videoUrl;
 
         setRows((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, name: file.name, status: "uploading", error: undefined } : row));
