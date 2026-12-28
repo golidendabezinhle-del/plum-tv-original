@@ -522,3 +522,47 @@ main > section.relative.mt-8 {
   background: linear-gradient(135deg, #17191c, #08090a 72%) !important;
 }
 .group\/row { border-top-color: rgb(210 215 222 / 22%) !important; }
+
+
+/* Screenshot-matched PLUM TV Plus home and compact mobile header. */
+.plum-classic-header {
+  border-bottom: 1px solid rgb(220 224 230 / 22%) !important;
+  background: #08090b !important;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 55%) !important;
+}
+.plum-classic-header .text-purple-100,
+.plum-classic-header .text-purple-200,
+.plum-classic-header .text-purple-300,
+.plum-classic-header .text-purple-400 {
+  color: #e1e4e8 !important;
+}
+.plum-classic-header .border-purple-400\/40,
+.plum-classic-header .border-purple-300\/50 {
+  border-color: rgb(220 224 230 / 28%) !important;
+}
+.plum-classic-header .bg-gradient-to-b.from-red-500 {
+  background: linear-gradient(180deg, #f5f5f5, #b9bec6) !important;
+  color: #08090b !important;
+  border-color: #d7dbe0 !important;
+  box-shadow: 0 0 16px rgb(220 224 230 / 15%) !important;
+}
+.plum-home-live {
+  margin-left: .75rem;
+  margin-right: .75rem;
+  border-color: rgb(210 215 222 / 22%) !important;
+  background: linear-gradient(135deg, #151619, #090a0c 72%) !important;
+}
+.plum-home-live h2 { color: #f5f5f5 !important; }
+.plum-home-live p { color: #aeb3bb; }
+.plum-home-live a {
+  border-color: rgb(210 215 222 / 28%) !important;
+  color: #e7e9ec !important;
+}
+.plum-home-live .plum-live-poster {
+  border-color: rgb(210 215 222 / 25%) !important;
+  border-radius: 8px !important;
+  background: #101113 !important;
+}
+@media (max-width: 640px) {
+  .plum-home-live { margin-left: .75rem; margin-right: .75rem; }
+}
