@@ -63,8 +63,10 @@ export function VcdnUploadCentre() {
 
     try {
       const config = await getUploadConfig({ data: {} });
-      const { VcdnBrowserClient } = await import("@vcdn/browser");
-      const client = new VcdnBrowserClient({ apiKey: config.token, baseUrl: config.baseUrl });
+      // Match the official VCDN Browser SDK API. The previous VcdnBrowserClient/
+      // uploadFile call was not the documented uploader interface.
+      const { VcdnUploader } = await import("@vcdn/browser");
+      const uploader = new VcdnUploader({ token: config.token });
       let saved = 0;
 
       for (let index = 0; index < ordered.length; index++) {
@@ -81,18 +83,24 @@ export function VcdnUploadCentre() {
 
         try {
           if (!videoUrl) {
-            const result = await client.uploadFile(file, {
-              chunkSize: CHUNK_SIZE,
-              resume: true,
-              init: { title },
-              onProgress: ({ loaded, total }) => {
-                const progress = total > 0 ? Math.min(99, Math.floor((loaded / total) * 100)) : 0;
+            const result = await uploader.upload(file, {
+              onProgress: (percent: number) => {
+                const progress = Math.max(0, Math.min(99, Math.floor(percent)));
                 setRows((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, progress } : row));
               },
             });
-            const videoId = String(result.videoId || "");
-            if (!videoId) throw new Error("VCDN finished the upload but did not return a video ID.");
-            videoUrl = `https://embed.vcdn.me/${encodeURIComponent(videoId)}`;
+            const embedUrl = String(
+              result.embedUrl ||
+              result.embed_url ||
+              result.playback?.embed ||
+              (result.id ? `https://embed.vcdn.me/${encodeURIComponent(String(result.id))}` : "")
+            );
+            if (!embedUrl) throw new Error("VCDN finished the upload but did not return a hosted-player URL.");
+            const parsedEmbedUrl = new URL(embedUrl);
+            if (parsedEmbedUrl.protocol !== "https:" || parsedEmbedUrl.hostname !== "embed.vcdn.me") {
+              throw new Error("VCDN returned an invalid hosted-player URL.");
+            }
+            videoUrl = parsedEmbedUrl.toString();
             setRows((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, videoUrl, progress: 100 } : row));
           }
 
