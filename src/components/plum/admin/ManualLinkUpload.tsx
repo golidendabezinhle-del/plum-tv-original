@@ -1,0 +1,97 @@
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { PhonePosterUpload } from "@/components/plum/admin/PhonePosterUpload";
+import { addExternalVideoToCatalog } from "@/lib/plum/import.functions";
+import { CATEGORIES, CATEGORY_LABEL, type Category } from "@/lib/plum/types";
+
+function isHttpUrl(value: string) {
+  try { const url = new URL(value); return (url.protocol === "https:" || url.protocol === "http:") && !url.username && !url.password; }
+  catch { return false; }
+}
+
+export function ManualLinkUpload() {
+  const queryClient = useQueryClient();
+  const [urls, setUrls] = useState("");
+  const [title, setTitle] = useState("");
+  const [episodeTitles, setEpisodeTitles] = useState("");
+  const [description, setDescription] = useState("");
+  const [year, setYear] = useState("");
+  const [category, setCategory] = useState<Category>("movie");
+  const [poster, setPoster] = useState("");
+  const [posterUrl, setPosterUrl] = useState("");
+  const [genres, setGenres] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const saveLinks = async () => {
+    const links = [...new Set(urls.split(/\r?\n/).map((line) => line.trim()).filter(Boolean))];
+    if (!links.length) { toast.error("Paste at least one video link."); return; }
+    if (links.length > 100) { toast.error("You can add up to 100 links at once."); return; }
+    const invalid = links.find((link) => !isHttpUrl(link));
+    if (invalid) { toast.error("Every link must be a public HTTP or HTTPS link."); return; }
+    if (!title.trim()) { toast.error("Enter a movie or series title."); return; }
+    if (posterUrl.trim() && !isHttpUrl(posterUrl.trim())) { toast.error("Poster URL must start with http:// or https://."); return; }
+    const customTitles = episodeTitles.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    if (customTitles.length && customTitles.length !== links.length) {
+      toast.error("If you enter episode titles, add exactly one title per video link."); return;
+    }
+    setSaving(true);
+    let saved = 0;
+    try {
+      for (let index = 0; index < links.length; index++) {
+        const itemTitle = customTitles[index] || (category === "series" && links.length > 1
+          ? `${title.trim()} - Episode ${String(index + 1).padStart(2, "0")}`
+          : links.length > 1 ? `${title.trim()} ${index + 1}` : title.trim());
+        await addExternalVideoToCatalog({ data: {
+          title: itemTitle,
+          description,
+          category,
+          releaseYear: year ? Number(year) : null,
+          posterUrl: poster || posterUrl.trim() || null,
+          backdropUrl: poster || posterUrl.trim() || null,
+          videoUrl: links[index],
+          sourceType: "external",
+          genres: genres.split(",").map((part) => part.trim()).filter(Boolean),
+          isAfrican: false,
+        } });
+        saved++;
+      }
+      toast.success(`${saved} link(s) added to PLUM TV.`);
+      setUrls("");
+      setEpisodeTitles("");
+      void queryClient.invalidateQueries();
+    } catch (error) {
+      toast.error(`${saved} saved. ${error instanceof Error ? error.message : "The remaining links could not be saved."}`);
+      void queryClient.invalidateQueries();
+    } finally { setSaving(false); }
+  };
+
+  return (
+    <section className="space-y-5 rounded-xl border border-border p-4 sm:p-6">
+      <div>
+        <h2 className="text-xl font-semibold">Add external video links</h2>
+        <p className="mt-1 text-sm text-muted-foreground">A separate manual uploader for public video links. Add your own title, details and poster. Supports direct MP4/WebM/MKV links, HLS (.m3u8), and Google Drive shared video links using Google's preview player.</p>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1 sm:col-span-2"><Label>Movie or series title</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Enter title" /></div>
+        <div className="space-y-1"><Label>Category</Label><select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={category} onChange={(e) => setCategory(e.target.value as Category)}>{CATEGORIES.map((item) => <option key={item} value={item}>{CATEGORY_LABEL[item]}</option>)}</select></div>
+        <div className="space-y-1"><Label>Release year</Label><Input type="number" min="1880" max="2200" value={year} onChange={(e) => setYear(e.target.value)} placeholder="2026" /></div>
+        <div className="space-y-1 sm:col-span-2"><Label>Description</Label><Textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Write a short description" /></div>
+        <div className="space-y-1 sm:col-span-2"><Label>Genres · comma separated</Label><Input value={genres} onChange={(e) => setGenres(e.target.value)} placeholder="Drama, Action, African" /></div>
+        <div className="space-y-2 sm:col-span-2"><Label>Poster from your phone</Label><PhonePosterUpload value={poster} onChange={setPoster} id="plum-manual-link-poster" /></div>
+        <div className="space-y-1 sm:col-span-2"><Label>Or poster image URL</Label><Input value={posterUrl} onChange={(e) => setPosterUrl(e.target.value)} placeholder="https://example.com/poster.jpg" /></div>
+        {poster.startsWith("data:image/") && <div className="sm:col-span-2"><p className="text-xs text-muted-foreground">Phone poster selected. It will be attached to every link in this batch.</p></div>}
+        <div className="space-y-1 sm:col-span-2"><Label>Video links · one per line · maximum 100</Label><Textarea rows={7} value={urls} onChange={(e) => setUrls(e.target.value)} placeholder={"https://drive.google.com/file/d/FILE_ID/view?usp=sharing\nhttps://example.com/video.mp4\nhttps://example.com/playlist.m3u8"} /></div>
+        <div className="space-y-1 sm:col-span-2"><Label>Optional episode titles · one per line, in the same order</Label><Textarea rows={3} value={episodeTitles} onChange={(e) => setEpisodeTitles(e.target.value)} placeholder={"Episode 1 - The Beginning\nEpisode 2 - New Start"} /><p className="text-xs text-muted-foreground">Leave blank to generate episode names automatically when Series is selected.</p></div>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+        <p className="text-xs text-muted-foreground">Links and poster details are saved in Neon. A link must be publicly accessible and its host must allow playback.</p>
+        <Button type="button" onClick={() => void saveLinks()} disabled={saving}>{saving ? "Saving links…" : "Add links to PLUM TV"}</Button>
+      </div>
+    </section>
+  );
+}
