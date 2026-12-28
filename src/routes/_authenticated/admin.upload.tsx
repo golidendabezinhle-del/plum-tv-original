@@ -13,7 +13,7 @@ function UploadContent() {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-3xl">Upload content</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Upload videos from your phone Gallery to Backblaze B2, or use the VCDN link finder to import hosted links.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Upload videos from your phone Gallery directly to VCDN, or use the VCDN link finder to import hosted links.</p>
         </div>
         <Button variant="outline" asChild><Link to="/admin">Back to Content</Link></Button>
       </div>
