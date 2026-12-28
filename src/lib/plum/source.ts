@@ -8,15 +8,15 @@ export type SourceInfo = {
   slug?: string | undefined;
 };
 
-const VIDEO_EXT = /\\.(mp4|m4v|webm|mov|ogv|ogg|mkv)$/i;
-const HLS_EXT = /\\.m3u8$/i;
-const DASH_EXT = /\\.mpd$/i;
+const VIDEO_EXT = /\.(mp4|m4v|webm|mov|ogv|ogg|mkv)$/i;
+const HLS_EXT = /\.m3u8$/i;
+const DASH_EXT = /\.mpd$/i;
 
 function googleDriveEmbed(u: URL): string | null {
-  const host = u.hostname.toLowerCase().replace(/^www\\./, "");
+  const host = u.hostname.toLowerCase().replace(/^www\./, "");
   if (host !== "drive.google.com" && host !== "docs.google.com") return null;
 
-  const filePath = u.pathname.match(/^\\/file\\/d\\/([A-Za-z0-9_-]{10,})(?:\\/|$)/);
+  const filePath = u.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]{10,})(?:\/|$)/);
   const id = filePath?.[1] ?? u.searchParams.get("id");
   if (!id || !/^[A-Za-z0-9_-]{10,}$/.test(id)) return null;
 
@@ -27,7 +27,7 @@ function googleDriveEmbed(u: URL): string | null {
 }
 
 function youtubeEmbed(u: URL): string | null {
-  const host = u.hostname.replace(/^www\\.|^m\\./, "");
+  const host = u.hostname.replace(/^www\.|^m\./, "");
   let id: string | null = null;
   if (host === "youtu.be") id = u.pathname.slice(1);
   else if (host === "youtube.com" || host === "youtube-nocookie.com") {
@@ -39,14 +39,14 @@ function youtubeEmbed(u: URL): string | null {
 }
 
 function vimeoEmbed(u: URL): string | null {
-  const host = u.hostname.replace(/^www\\./, "");
+  const host = u.hostname.replace(/^www\./, "");
   if (host !== "vimeo.com" && host !== "player.vimeo.com") return null;
-  const id = u.pathname.split("/").filter(Boolean).find((p) => /^\\d+$/.test(p));
+  const id = u.pathname.split("/").filter(Boolean).find((p) => /^\d+$/.test(p));
   return id ? `https://player.vimeo.com/video/${id}?autoplay=1` : null;
 }
 
 function facebookEmbed(u: URL): string | null {
-  const host = u.hostname.toLowerCase().replace(/^www\\./, "").replace(/^m\\./, "");
+  const host = u.hostname.toLowerCase().replace(/^www\./, "").replace(/^m\./, "");
   if (host !== "fb.watch" && host !== "facebook.com" && !host.endsWith(".facebook.com")) return null;
   return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(u.href)}&show_text=0&width=1280`;
 }
@@ -81,7 +81,7 @@ export function classifySource(raw: string | null | undefined, appOrigin: string
   }
 
   const sameOrigin = parsed.origin === new URL(appOrigin).origin;
-  const live = parsed.pathname.match(/^\\/live\\/([^/]+)\\/?$/);
+  const live = parsed.pathname.match(/^\/live\/([^/]+)\/?$/);
   if (sameOrigin && live?.[1]) return { type: "internal", url, slug: decodeURIComponent(live[1]) };
 
   const yt = youtubeEmbed(parsed);
@@ -125,12 +125,12 @@ export const SOURCE_LABEL: Record<SourceType, string> = {
 
 /** Prefer the current PLUM screen-broadcast URL over an older saved stream address. */
 export function resolvePrumSportPlaybackUrl(dynamicUrl: string, databaseUrl: string): string {
-  if (dynamicUrl && /^https:\\/\\//i.test(dynamicUrl)) return dynamicUrl;
+  if (dynamicUrl && /^https:\/\//i.test(dynamicUrl)) return dynamicUrl;
   if (!databaseUrl) return "";
   try {
     const saved = new URL(databaseUrl);
     if (
-      /^(?:[a-z0-9-]+\\.trycloudflare\\.com|[a-z0-9-]+\\.app\\.lhr\\.life)$/i.test(saved.hostname) &&
+      /^(?:[a-z0-9-]+\.trycloudflare\.com|[a-z0-9-]+\.app\.lhr\.life)$/i.test(saved.hostname) &&
       saved.pathname === "/plum-screen/live.m3u8"
     ) {
       return "https://plum-rtmp-hls-ingest-production.up.railway.app/hls/live/plumtv/index.m3u8";
@@ -147,7 +147,7 @@ export function sniffMediaSignature(bytes: Uint8Array): SourceType {
     const signature = String.fromCharCode(...bytes.slice(4, 8));
     if (signature === "ftyp") return "video";
   }
-  const prefix = new TextDecoder().decode(bytes.slice(0, 256)).replace(/^\\uFEFF/, "").trimStart().toLowerCase();
+  const prefix = new TextDecoder().decode(bytes.slice(0, 256)).replace(/^\uFEFF/, "").trimStart().toLowerCase();
   if (prefix.startsWith("#extm3u")) return "hls";
   if (prefix.startsWith("<!doctype html") || prefix.startsWith("<html")) return "embed";
   return "unknown";
@@ -157,5 +157,5 @@ export function sniffMediaSignature(bytes: Uint8Array): SourceType {
 export function isBrowserPlayableSourceUrl(value: string | null | undefined): boolean {
   const url = String(value ?? "").trim();
   if (!url) return false;
-  return !/^(?:rtmp|rtmps):\\/\\//i.test(url) && !/^\\/live(?:\\/|$)/i.test(url);
+  return !/^(?:rtmp|rtmps):\/\//i.test(url) && !/^\/live(?:\/|$)/i.test(url);
 }
