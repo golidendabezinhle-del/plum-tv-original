@@ -13,7 +13,7 @@ function UploadContent() {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-3xl">Upload content</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Import external video links in batches, find matching titles and posters, and save the catalogue entries to PLUM TV.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Import Google Drive video links or other external video links in batches of up to 100. Viewers can watch shared Drive videos inside PLUM TV.</p>
         </div>
         <Button variant="outline" asChild><Link to="/admin">Back to Content</Link></Button>
       </div>
