@@ -5,8 +5,8 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getPlumSession } from "@/lib/plum/auth.server";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
-const MAX_FILE_SIZE = 5 * 1024 * 1024 * 1024 * 1024;
-const PART_SIZE = 16 * 1024 * 1024;
+const MAX_FILE_SIZE = 640 * 1024 * 1024 * 1024;
+const PART_SIZE = 64 * 1024 * 1024;
 function config() {
   const bucket = process.env["B2_BUCKET_NAME"];
   const endpoint = process.env["B2_S3_ENDPOINT"];
@@ -33,7 +33,7 @@ export const Route = createFileRoute("/api/backblaze-upload")({
         const filename = safeName(String(input.filename || "video.mp4"));
         const size = Number(input.size);
         const contentType = String(input.contentType || "application/octet-stream").slice(0, 160);
-        if (!Number.isSafeInteger(size) || size <= 0 || size > MAX_FILE_SIZE) return json({ message: "Choose a video smaller than 5 TB." }, 400);
+        if (!Number.isSafeInteger(size) || size <= 0 || size > MAX_FILE_SIZE) return json({ message: "Choose a video smaller than 640 GB." }, 400);
         const key = `videos/${new Date().toISOString().slice(0,10)}/${randomUUID()}-${filename}`;
         const result = await client.send(new CreateMultipartUploadCommand({ Bucket: bucket, Key: key, ContentType: contentType, Metadata: { originalname: filename } }));
         if (!result.UploadId) throw new Error("Backblaze did not create an upload session.");
