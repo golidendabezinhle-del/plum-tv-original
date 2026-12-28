@@ -10,6 +10,7 @@ import { addExternalVideoToCatalog, getVcdnPublicToken } from "@/lib/plum/import
 import type { Title } from "@/lib/plum/types";
 
 type Row = {
+  fileKey: string;
   name: string;
   status: "waiting" | "uploading" | "saved" | "failed";
   progress: number;
@@ -20,7 +21,7 @@ type Row = {
 const MAX_BATCH = 100;
 
 function cleanName(name: string) {
-  return name.replace(/\\.[^.]+$/, "").replace(/[._-]+/g, " ").replace(/\\s+/g, " ").trim() || "Untitled video";
+  return name.replace(/\.[^.]+$/, "").replace(/[._-]+/g, " ").replace(/\s+/g, " ").trim() || "Untitled video";
 }
 
 export function VcdnUploadCentre() {
@@ -51,56 +52,61 @@ export function VcdnUploadCentre() {
     }
 
     const ordered = [...files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+    const fileKeys = ordered.map((file, index) => `${file.name}:${file.size}:${file.lastModified}:${index}`);
+    const previousRows = new Map(rows.map((row) => [row.fileKey, row]));
+
     setBusy(true);
-    setRows((current) => ordered.map((file, index) => {
-      const previous = current[index];
+    setRows(fileKeys.map((fileKey, index) => {
+      const previous = previousRows.get(fileKey);
+      const file = ordered[index]!;
       if (previous?.status === "saved") return previous;
-      return previous?.videoUrl
-        ? { ...previous, name: file.name, status: "failed", error: "Upload completed; tap upload again to retry saving this video to PLUM." }
-        : { name: file.name, status: "waiting", progress: 0 };
+      if (previous?.videoUrl) {
+        return { ...previous, name: file.name, status: "failed", error: "Upload completed; tap upload again to retry saving this video to PLUM." };
+      }
+      return { fileKey, name: file.name, status: "waiting", progress: 0 };
     }));
 
     try {
       const config = await getUploadConfig({ data: {} });
-      // Match the official VCDN Browser SDK API. The previous VcdnBrowserClient/
-      // uploadFile call was not the documented uploader interface.
       const { VcdnUploader } = await import("@vcdn/browser");
       const uploader = new VcdnUploader({ token: config.token });
       let saved = 0;
 
       for (let index = 0; index < ordered.length; index++) {
         const file = ordered[index];
-        if (!file) continue;
+        const fileKey = fileKeys[index];
+        if (!file || !fileKey) continue;
+        const previous = previousRows.get(fileKey);
         const title = cleanName(file.name);
-        if (rows[index]?.status === "saved") {
+
+        if (previous?.status === "saved") {
           saved++;
           continue;
         }
-        let videoUrl = rows[index]?.videoUrl;
 
-        setRows((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, name: file.name, status: "uploading", error: undefined } : row));
+        let videoUrl = previous?.videoUrl;
+        setRows((current) => current.map((row) => row.fileKey === fileKey ? { ...row, name: file.name, status: "uploading", error: undefined } : row));
 
         try {
           if (!videoUrl) {
             const result = await uploader.upload(file, {
               onProgress: (percent: number) => {
                 const progress = Math.max(0, Math.min(99, Math.floor(percent)));
-                setRows((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, progress } : row));
+                setRows((current) => current.map((row) => row.fileKey === fileKey ? { ...row, progress } : row));
               },
             });
-            const embedUrl = String(
-              result.embedUrl ||
-              result.embed_url ||
-              result.playback?.embed ||
-              (result.id ? `https://embed.vcdn.me/${encodeURIComponent(String(result.id))}` : "")
-            );
+
+            // The documented Browser SDK response exposes embedUrl.
+            const embedUrl = typeof result.embedUrl === "string" ? result.embedUrl : "";
             if (!embedUrl) throw new Error("VCDN finished the upload but did not return a hosted-player URL.");
+
             const parsedEmbedUrl = new URL(embedUrl);
-            if (parsedEmbedUrl.protocol !== "https:" || parsedEmbedUrl.hostname !== "embed.vcdn.me") {
+            if (parsedEmbedUrl.protocol !== "https:" || parsedEmbedUrl.hostname !== "embed.vcdn.me" || parsedEmbedUrl.username || parsedEmbedUrl.password) {
               throw new Error("VCDN returned an invalid hosted-player URL.");
             }
+
             videoUrl = parsedEmbedUrl.toString();
-            setRows((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, videoUrl, progress: 100 } : row));
+            setRows((current) => current.map((row) => row.fileKey === fileKey ? { ...row, videoUrl, progress: 100 } : row));
           }
 
           if (mode === "movies") {
@@ -110,9 +116,14 @@ export function VcdnUploadCentre() {
           }
 
           saved++;
-          setRows((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, status: "saved", progress: 100, videoUrl, error: undefined } : row));
+          setRows((current) => current.map((row) => row.fileKey === fileKey ? { ...row, status: "saved", progress: 100, videoUrl, error: undefined } : row));
         } catch (error) {
-          setRows((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, status: "failed", videoUrl, error: error instanceof Error ? error.message : "VCDN upload failed." } : row));
+          setRows((current) => current.map((row) => row.fileKey === fileKey ? {
+            ...row,
+            status: "failed",
+            videoUrl,
+            error: error instanceof Error ? error.message : "VCDN upload failed.",
+          } : row));
         }
       }
 
@@ -191,8 +202,8 @@ export function VcdnUploadCentre() {
       {rows.length > 0 && (
         <div className="space-y-2" aria-live="polite">
           <h3 className="text-sm font-semibold">Bulk upload progress</h3>
-          {rows.map((row, index) => (
-            <div key={row.name + index} className="rounded-lg border p-3">
+          {rows.map((row) => (
+            <div key={row.fileKey} className="rounded-lg border p-3">
               <div className="flex justify-between gap-2 text-sm">
                 <span className="truncate">{row.name}</span>
                 <span className="shrink-0 text-xs text-muted-foreground">
