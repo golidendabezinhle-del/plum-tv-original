@@ -31,9 +31,20 @@ export const probeVideoUrl = createServerFn({ method: "POST" })
       return { type: "invalid", contentType: null, status: null, message: "Only public http(s) links are allowed." };
     }
 
-    // Facebook pages are public-player embeds, not downloadable MP4 files.
+    // Google Drive shared videos use Google's preview iframe. Do not probe the
+    // share page as a raw media URL: Drive intentionally serves an HTML wrapper.
     const localSource = classifySource(u.href, "https://plum.tv");
-    if (localSource.type === "embed" && /(^|\.)facebook\.com$|(^|\.)fb\.watch$/i.test(u.hostname)) {
+    if ((u.hostname === "drive.google.com" || u.hostname === "docs.google.com") && localSource.type === "embed") {
+      return {
+        type: "embed",
+        contentType: "text/html",
+        status: null,
+        message: "Google Drive video link recognised – it will play in Google's embedded player. Set General access to Anyone with the link (Viewer); playback remains subject to Google Drive limits.",
+      };
+    }
+
+    // Facebook pages are public-player embeds, not downloadable MP4 files.
+    if (localSource.type === "embed" && /(^|\\.)facebook\\.com$|(^|\\.)fb\\.watch$/i.test(u.hostname)) {
       return { type: "embed", contentType: "text/html", status: null, message: "Facebook video link recognised – it will open in Facebook's embedded player. The video must be public and embeddable." };
     }
 
