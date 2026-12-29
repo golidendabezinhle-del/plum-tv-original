@@ -473,13 +473,14 @@ export function VideoPlayer(props: Props) {
         const failedUrl = new URL(info.url);
         if (failedUrl.hostname === "drive.google.com" && failedUrl.pathname === "/uc") {
           setWaiting(false);
-          setForceEmbed(true);
+          setError("Google Drive did not provide a playable video stream. PLUM has kept its own player open instead of switching to Google's preview. This file needs a direct streaming source or to be hosted on PLUM's video storage.");
           return;
         }
       } catch { /* use normal media error handling */ }
       const code = v.error?.code;
       if (mode === "unknown" && code === 4 && !broadcast) {
-        setForceEmbed(true); // External embeds cannot be synchronized to a shared TV schedule.
+        setWaiting(false);
+        setError("This link is a web page rather than a playable video stream. Use a direct MP4 or HLS (.m3u8) source for PLUM's custom controls.");
         return;
       }
       if (mode === "unknown" && code === 4 && broadcast) {
