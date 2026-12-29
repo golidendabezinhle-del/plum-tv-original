@@ -12,20 +12,6 @@ const VIDEO_EXT = /\.(mp4|m4v|webm|mov|ogv|ogg|mkv)$/i;
 const HLS_EXT = /\.m3u8$/i;
 const DASH_EXT = /\.mpd$/i;
 
-function googleDriveEmbed(u: URL): string | null {
-  const host = u.hostname.toLowerCase().replace(/^www\./, "");
-  if (host !== "drive.google.com" && host !== "docs.google.com") return null;
-
-  const filePath = u.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]{10,})(?:\/|$)/);
-  const id = filePath?.[1] ?? u.searchParams.get("id");
-  if (!id || !/^[A-Za-z0-9_-]{10,}$/.test(id)) return null;
-
-  const preview = new URL(`https://drive.google.com/file/d/${id}/preview`);
-  const resourceKey = u.searchParams.get("resourcekey");
-  if (resourceKey) preview.searchParams.set("resourcekey", resourceKey);
-  return preview.href;
-}
-
 function googleDriveDirect(u: URL): string | null {
   const host = u.hostname.toLowerCase().replace(/^www\./, "");
   if (host !== "drive.google.com" && host !== "docs.google.com") return null;
