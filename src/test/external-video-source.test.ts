@@ -18,6 +18,14 @@ describe('external video source recognition', () => {
     expect(result.url).toContain('facebook.com/plugins/video.php?href=');
   });
 
+  it('routes shared Google Drive videos through the custom player download URL first', () => {
+    const result = classifySource('https://drive.google.com/file/d/abcdefghijk123456789/view?resourcekey=drive-key', 'https://plum.tv');
+    expect(result.type).toBe('video');
+    expect(result.url).toContain('/uc?');
+    expect(result.url).toContain('id=abcdefghijk123456789');
+    expect(result.url).toContain('resourcekey=drive-key');
+  });
+
   it('recognises common MP4 MIME types from link probes', () => {
     expect(typeFromContentType('application/mp4')).toBe('video');
     expect(typeFromContentType('application/x-mp4')).toBe('video');
