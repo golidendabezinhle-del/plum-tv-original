@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PhonePosterUpload } from "@/components/plum/admin/PhonePosterUpload";
 import { addExternalSeriesToCatalog, addExternalVideoToCatalog } from "@/lib/plum/import.functions";
+import { lookupTitleMetadata } from "@/lib/plum/metadata-lookup.functions";
 import { CATEGORIES, CATEGORY_LABEL, type Category } from "@/lib/plum/types";
 
 function isHttpUrl(value: string) {
@@ -26,6 +27,40 @@ export function ManualLinkUpload() {
   const [posterUrl, setPosterUrl] = useState("");
   const [genres, setGenres] = useState("");
   const [saving, setSaving] = useState(false);
+  const [lookingUp, setLookingUp] = useState(false);
+  const [metadataStatus, setMetadataStatus] = useState("");
+
+  const findMetadata = async () => {
+    const firstUrl = urls.split(/\\r?\\n/).map((line) => line.trim()).find(Boolean);
+    if (!firstUrl || !isHttpUrl(firstUrl)) { toast.error("Paste a valid video link first."); return; }
+    setLookingUp(true);
+    setMetadataStatus("Searching for title details…");
+    try {
+      const result = await lookupTitleMetadata({ data: { url: firstUrl, title: title.trim() || undefined } });
+      const meta = result.meta;
+      if (!meta) {
+        setMetadataStatus("No reliable match found. Enter the details manually.");
+        toast.message("No matching title found. You can still complete the fields manually.");
+        return;
+      }
+      const foundTitle = meta.name || meta.title || "";
+      if (foundTitle) setTitle(foundTitle);
+      if (meta.description) setDescription(meta.description);
+      const foundYear = String(meta.releaseInfo || meta.year || "").match(/(?:18|19|20|21)\\d{2}/)?.[0];
+      if (foundYear) setYear(foundYear);
+      const foundPoster = meta.poster || "";
+      if (foundPoster) { setPoster(""); setPosterUrl(foundPoster); }
+      if (meta.background) setPosterUrl((current) => current || meta.background || "");
+      const foundGenres = meta.genres || meta.genre || [];
+      if (foundGenres.length) setGenres(foundGenres.join(", "));
+      if (meta.type === "series" || meta.type === "movie") setCategory(meta.type);
+      setMetadataStatus("Details found. Check and edit them before saving.");
+      toast.success("Title details found. Review them before adding to PLUM TV.");
+    } catch (error) {
+      setMetadataStatus("Metadata search failed. You can enter details manually.");
+      toast.error(error instanceof Error ? error.message : "Could not search for title details.");
+    } finally { setLookingUp(false); }
+  };
 
   const saveLinks = async () => {
     const links = [...new Set(urls.split(/\r?\n/).map((line) => line.trim()).filter(Boolean))];
@@ -92,7 +127,8 @@ export function ManualLinkUpload() {
         <div className="space-y-2 sm:col-span-2"><Label>Poster from your phone</Label><PhonePosterUpload value={poster} onChange={setPoster} id="plum-manual-link-poster" /></div>
         <div className="space-y-1 sm:col-span-2"><Label>Or poster image URL</Label><Input value={posterUrl} onChange={(e) => setPosterUrl(e.target.value)} placeholder="https://example.com/poster.jpg" /></div>
         {poster.startsWith("data:image/") && <div className="sm:col-span-2"><p className="text-xs text-muted-foreground">Phone poster selected. It will be attached to the series and its episodes.</p></div>}
-        <div className="space-y-1 sm:col-span-2"><Label>Video links · one per line · maximum 100</Label><Textarea rows={7} value={urls} onChange={(e) => setUrls(e.target.value)} placeholder={"https://drive.google.com/file/d/FILE_ID/view?usp=sharing\nhttps://example.com/video.mp4\nhttps://example.com/playlist.m3u8"} /></div>
+        <div className="space-y-1 sm:col-span-2"><Label>Video links · one per line · maximum 100</Label><Textarea rows={7} value={urls} onChange={(e) => setUrls(e.target.value)} onBlur={() => { if (!title.trim() && urls.trim()) void findMetadata(); }} placeholder={"https://drive.google.com/file/d/FILE_ID/view?usp=sharing\nhttps://example.com/video.mp4\nhttps://example.com/playlist.m3u8"} /></div>
+        <div className="sm:col-span-2 flex flex-wrap items-center gap-3"><Button type="button" variant="outline" onClick={() => void findMetadata()} disabled={lookingUp || !urls.trim()}>{lookingUp ? "Searching metadata…" : "Find title details"}</Button>{metadataStatus && <p className="text-xs text-muted-foreground">{metadataStatus}</p>}</div>
         <div className="space-y-1 sm:col-span-2"><Label>Optional episode titles · one per line, in the same order</Label><Textarea rows={3} value={episodeTitles} onChange={(e) => setEpisodeTitles(e.target.value)} placeholder={"Episode 1 - The Beginning\nEpisode 2 - New Start"} /><p className="text-xs text-muted-foreground">For Series, each link becomes an episode in Season 1. Leave blank to generate episode names automatically.</p></div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
