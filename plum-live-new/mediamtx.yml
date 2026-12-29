@@ -1,43 +1,17 @@
+# Runtime settings and credentials are supplied securely through MTX_* variables.
 logLevel: info
-
 rtsp: yes
 rtspAddress: :8554
-
 rtmp: yes
 rtmpAddress: :1935
-
 hls: yes
 hlsAddress: :8888
 hlsVariant: fmp4
 hlsSegmentDuration: 2s
 hlsSegmentCount: 6
-
 api: yes
 apiAddress: :9997
-
 authMethod: internal
-authInternalUsers:
-  - user: any
-    pass:
-    ips: []
-    permissions:
-      - action: read
-        path: processed
-  - user: plum
-    pass: ${PLUM_STREAM_KEY}
-    ips: []
-    permissions:
-      - action: publish
-        path: live
-  - user: ffmpeg
-    pass: ${PLUM_FFMPEG_KEY}
-    ips: []
-    permissions:
-      - action: read
-        path: live
-      - action: publish
-        path: processed
-
 paths:
   live:
     source: publisher
