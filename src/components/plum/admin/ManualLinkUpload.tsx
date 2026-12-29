@@ -131,20 +131,24 @@ export function ManualLinkUpload() {
         <p className="mt-1 text-sm text-muted-foreground">Add public MP4/WebM/MKV links, HLS (.m3u8), or Google Drive shared video links. Series links are saved as playable episodes under one series title.</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-                {category === "series" && <div className="space-y-1 sm:col-span-2">
-          <Label>Choose series to add episodes to</Label>
+        <div className="space-y-1 sm:col-span-2 rounded-lg border border-primary/30 bg-muted/30 p-3">
+          <Label>Choose an existing series (optional)</Label>
           <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={selectedSeriesId} onChange={(e) => {
             const id = e.target.value;
             setSelectedSeriesId(id);
             const selected = seriesOptions.find((item) => item.id === id);
-            if (selected) setTitle(selected.title);
-            else setTitle("");
+            if (selected) {
+              setTitle(selected.title);
+              setCategory("series");
+            } else {
+              setTitle("");
+            }
           }}>
-            <option value="">Create a new series</option>
+            <option value="">Create a new series / leave unselected</option>
             {seriesOptions.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
           </select>
-          <p className="text-xs text-muted-foreground">Choose an existing series to place these episodes under it, or leave “Create a new series” selected.</p>
-        </div>}
+          <p className="text-xs text-muted-foreground">Select a series to add these links as episodes. PLUM will switch the category to Series automatically. To create a new series, leave this blank and choose Series below.</p>
+        </div>
 <div className="space-y-1 sm:col-span-2"><Label>Movie or series title</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Enter title" /></div>
         <div className="space-y-1"><Label>Category</Label><select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={category} onChange={(e) => setCategory(e.target.value as Category)}>{CATEGORIES.map((item) => <option key={item} value={item}>{CATEGORY_LABEL[item]}</option>)}</select></div>
         <div className="space-y-1"><Label>Release year</Label><Input type="number" min="1880" max="2200" value={year} onChange={(e) => setYear(e.target.value)} placeholder="2026" /></div>
