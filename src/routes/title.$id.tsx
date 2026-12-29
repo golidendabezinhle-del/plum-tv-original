@@ -102,8 +102,10 @@ function TitlePage() {
   const isSeries =
     title.category === "series" || episodes.length > 0;
 
+  // Older bulk Drive imports saved series links on the title row instead of creating episode rows.
+  // Keep those existing records playable while new imports use proper episode records.
   const playable = isSeries
-    ? episodes.length > 0
+    ? episodes.length > 0 || !!title.video_url
     : !!title.video_url;
 
   const background =
