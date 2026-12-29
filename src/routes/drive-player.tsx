@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ExternalLink, Play, ShieldCheck } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ArrowLeft } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { VideoPlayer } from "@/components/plum/VideoPlayer";
 
 export const Route = createFileRoute("/drive-player")({
   head: () => ({
@@ -33,8 +33,6 @@ function DrivePlayerPage() {
   const [link, setLink] = useState("");
   const [submitted, setSubmitted] = useState("");
   const fileId = useMemo(() => getDriveFileId(submitted), [submitted]);
-  const previewUrl = fileId ? `https://drive.google.com/file/d/${fileId}/preview` : "";
-  const originalUrl = fileId ? `https://drive.google.com/file/d/${fileId}/view` : "";
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -62,7 +60,7 @@ function DrivePlayerPage() {
             <div className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-white/15 bg-white/5 text-xl font-black">P</div>
             <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">PLUM Drive Player</h1>
             <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-zinc-400">
-              Paste a Google Drive video link. PLUM will open it in Google’s own embedded video player.
+              Paste a Google Drive video link. PLUM tries its custom controls first and falls back to Google’s player if direct playback is blocked.
             </p>
           </div>
 
@@ -89,39 +87,20 @@ function DrivePlayerPage() {
           </div>
 
           {fileId && (
-            <section className="mt-6 overflow-hidden rounded-2xl border border-white/10 bg-black shadow-2xl">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
-                <div className="flex items-center gap-2 text-sm font-medium text-zinc-200">
-                  <Play className="h-4 w-4" /> Google Drive video
-                </div>
-                <a href={originalUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-white">
-                  Open in Drive <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              </div>
-              <div className="relative aspect-video w-full bg-black">
-                <iframe
-                  key={fileId}
-                  src={previewUrl}
-                  title="Google Drive video player"
-                  className="absolute inset-0 h-full w-full border-0"
-                  allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
-                  allowFullScreen
-                  referrerPolicy="strict-origin-when-cross-origin"
-                />
-              </div>
-              <div className="flex items-start gap-2 border-t border-white/10 bg-zinc-950 px-4 py-3 text-xs leading-5 text-zinc-400">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-zinc-300" />
-                If Google shows “You need access”, change the file’s General access to “Anyone with the link — Viewer”. This player cannot bypass Drive permissions.
-              </div>
-            </section>
+            <VideoPlayer
+              key={fileId}
+              src={submitted}
+              title="Google Drive video"
+              onBack={() => setSubmitted("")}
+            />
           )}
 
           <div className="mt-6 rounded-xl border border-white/10 bg-white/[0.025] p-4 text-sm leading-6 text-zinc-400">
             <p className="font-semibold text-zinc-200">How it works</p>
             <ol className="mt-2 list-inside list-decimal space-y-1">
               <li>Paste the original Google Drive sharing link.</li>
-              <li>PLUM extracts the file ID and opens Google’s preview player.</li>
-              <li>Playback is controlled by Google Drive and the file owner’s sharing permissions.</li>
+              <li>PLUM tries its own video player and custom controls first.</li>
+              <li>If Google blocks direct playback, PLUM opens the Google preview player instead. File sharing permissions still apply.</li>
             </ol>
           </div>
 
