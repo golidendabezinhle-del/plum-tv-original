@@ -554,3 +554,12 @@ main > section.relative.mt-8 { border-color: rgb(255 255 255 / 18%); background:
 @media (prefers-reduced-motion: reduce) {
   .plum-splash, .plum-splash-mark, .plum-splash-loader span { animation-duration: .01ms !important; }
 }
+
+
+/* Performance: keep media scrolling smooth on phones and low-power devices. */
+.plum-live-poster .plum-poster-art,
+.plum-live-feature video { animation: none !important; will-change: auto !important; }
+@media (max-width: 768px) {
+  body { background-attachment: scroll !important; }
+  .plum-live-poster, .plum-live-feature { transition: none !important; }
+}
