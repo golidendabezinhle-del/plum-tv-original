@@ -174,12 +174,20 @@ class MainActivity : ComponentActivity() {
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                // Keep cross-origin iframe navigation inside WebView. Google Drive's
+                // preview player is an iframe and must not be kicked out to a browser.
+                if (!request.isForMainFrame) return false
                 return handleNavigation(request.url)
             }
 
             @Deprecated("Deprecated in Android API")
             override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
-                return handleNavigation(Uri.parse(url))
+                val uri = Uri.parse(url)
+                val host = uri.host?.lowercase().orEmpty()
+                if (host == "drive.google.com" || host == "docs.google.com" || host == "accounts.google.com") {
+                    return false
+                }
+                return handleNavigation(uri)
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
