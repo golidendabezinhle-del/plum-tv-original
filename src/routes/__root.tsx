@@ -244,7 +244,7 @@ function RootComponent() {
     const timer = window.setTimeout(() => {
       try { window.sessionStorage.setItem("plum-splash-shown", "1"); } catch (error) { console.warn("PLUM TV could not save splash preference:", error); }
       setShowSplash(false);
-    }, reducedMotion ? 500 : 1900);
+    }, reducedMotion ? 150 : 400);
     return () => window.clearTimeout(timer);
   }, []);
 
