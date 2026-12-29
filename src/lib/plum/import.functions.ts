@@ -13,8 +13,11 @@ export const addExternalVideoToCatalog=createServerFn({method:"POST"}).middlewar
  videoUrl:publicVideoUrl,sourceType:z.enum(["external","vcdn","backblaze","termux","cloudzet"]).optional(),genres:z.array(z.string().trim().min(1).max(60)).max(30).optional(),
  subtitleUrl:z.string().url().nullable().optional(),isAfrican:z.boolean().optional()
 }).parse(v)).handler(async({data})=>{
- const rows=await getDb()`insert into public.plum_titles(title,description,category,genres,release_year,poster_url,backdrop_url,video_url,subtitle_url,source_type,is_african,is_published) values(${data.title},${data.description??""},${data.category},${data.genres??[]},${data.releaseYear??null},${data.posterUrl??null},${data.backdropUrl??data.posterUrl??null},${data.videoUrl},${data.subtitleUrl??null},${data.sourceType??"external"},${data.isAfrican??false},true) returning id`;
- if(!rows[0])throw new Error("Could not add this video to PLUM.");return{id:rows[0]["id"] as string};
+ const db=getDb();
+ const duplicate=await db`select id from public.plum_titles where video_url=${data.videoUrl} limit 1`;
+ if(duplicate[0])return{id:String(duplicate[0]["id"]),duplicate:true};
+ const rows=await db`insert into public.plum_titles(title,description,category,genres,release_year,poster_url,backdrop_url,video_url,subtitle_url,source_type,is_african,is_published) values(${data.title},${data.description??""},${data.category},${data.genres??[]},${data.releaseYear??null},${data.posterUrl??null},${data.backdropUrl??data.posterUrl??null},${data.videoUrl},${data.subtitleUrl??null},${data.sourceType??"external"},${data.isAfrican??false},true) returning id`;
+ if(!rows[0])throw new Error("Could not add this video to PLUM.");return{id:rows[0]["id"] as string,duplicate:false};
 });
 
 export const listExternalSeriesForUpload=createServerFn({method:"GET"}).middleware([requirePlumAdmin]).inputValidator((v:unknown)=>z.object({}).parse(v)).handler(async()=>{
@@ -42,19 +45,17 @@ export const addExternalSeriesToCatalog=createServerFn({method:"POST"}).middlewa
   if(!parent[0])throw new Error("Could not create the series in PLUM.");
   titleId=String(parent[0]["id"]);
  }
- let added=0;
+ let added=0;let skipped=0;
  for(let index=0;index<data.episodes.length;index++){
   const episode=data.episodes[index];
   const found=await db`select id from public.plum_episodes where title_id=${titleId}::uuid and video_url=${episode.videoUrl} limit 1`;
-  if(found[0]){
-   await db`update public.plum_episodes set name=${episode.name},season=1,episode_number=${index+1},description=${data.description??""},thumbnail_url=${data.posterUrl??data.backdropUrl??null} where id=${String(found[0]["id"])}::uuid`;
-  }else{
+  if(found[0]){skipped++;continue;}else{
    const inserted=await db`insert into public.plum_episodes(title_id,season,episode_number,name,description,video_url,source_type,thumbnail_url) values(${titleId}::uuid,1,${index+1},${episode.name},${data.description??""},${episode.videoUrl},'external',${data.posterUrl??data.backdropUrl??null}) returning id`;
    if(!inserted[0])throw new Error(`Could not add episode ${index+1}.`);
   }
   added++;
  }
- return{id:titleId,episodesAdded:added};
+ return{id:titleId,episodesAdded:added,episodesSkipped:skipped};
 });
 
 const unavailable=()=>{throw new Error("Direct video-file import is paused because PLUM has not connected a media-storage provider. Add a public video URL instead; the movie record is saved in Neon.")};
