@@ -26,6 +26,20 @@ function googleDriveEmbed(u: URL): string | null {
   return preview.href;
 }
 
+function googleDriveDirect(u: URL): string | null {
+  const host = u.hostname.toLowerCase().replace(/^www\./, "");
+  if (host !== "drive.google.com" && host !== "docs.google.com") return null;
+  const filePath = u.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]{10,})(?:\/|$)/);
+  const id = filePath?.[1] ?? u.searchParams.get("id");
+  if (!id || !/^[A-Za-z0-9_-]{10,}$/.test(id)) return null;
+  const direct = new URL("https://drive.google.com/uc");
+  direct.searchParams.set("export", "download");
+  direct.searchParams.set("id", id);
+  const resourceKey = u.searchParams.get("resourcekey");
+  if (resourceKey) direct.searchParams.set("resourcekey", resourceKey);
+  return direct.href;
+}
+
 function youtubeEmbed(u: URL): string | null {
   const host = u.hostname.replace(/^www\.|^m\./, "");
   let id: string | null = null;
@@ -70,10 +84,10 @@ export function classifySource(raw: string | null | undefined, appOrigin: string
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return { type: "invalid", url };
 
-  // Google Drive shared video links must use Google's preview player; Drive does
-  // not expose a stable, unrestricted direct MP4 URL for ordinary shared files.
-  const driveEmbed = googleDriveEmbed(parsed);
-  if (driveEmbed) return { type: "embed", url: driveEmbed };
+  // Try Google's direct-download endpoint in PLUM's HTML5 player first.
+  // If Drive blocks direct playback, VideoPlayer falls back to Google's preview.
+  const driveDirect = googleDriveDirect(parsed);
+  if (driveDirect) return { type: "video", url: driveDirect };
 
   // VCDN's hosted player is an iframe, not a raw video file.
   if (parsed.hostname === "embed.vcdn.me" && parsed.pathname.split("/").filter(Boolean).length >= 1) {
