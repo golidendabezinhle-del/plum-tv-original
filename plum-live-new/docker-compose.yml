@@ -4,10 +4,31 @@ services:
     container_name: plum-live-mediamtx
     restart: unless-stopped
     environment:
-      PLUM_STREAM_KEY: ${PLUM_STREAM_KEY:?Set PLUM_STREAM_KEY in .env}
-      PLUM_FFMPEG_KEY: ${PLUM_FFMPEG_KEY:?Set PLUM_FFMPEG_KEY in .env}
-    volumes:
-      - ./mediamtx.yml:/mediamtx.yml:ro
+      MTX_RTSP: "yes"
+      MTX_RTSPADDRESS: ":8554"
+      MTX_RTMP: "yes"
+      MTX_RTMPADDRESS: ":1935"
+      MTX_HLS: "yes"
+      MTX_HLSADDRESS: ":8888"
+      MTX_HLSVARIANT: "fmp4"
+      MTX_HLSSEGMENTDURATION: "2s"
+      MTX_HLSSEGMENTCOUNT: "6"
+      MTX_API: "yes"
+      MTX_APIADDRESS: ":9997"
+      MTX_AUTHMETHOD: "internal"
+      MTX_AUTHINTERNALUSERS_0_USER: "plum"
+      MTX_AUTHINTERNALUSERS_0_PASS: ${PLUM_STREAM_KEY:?Set PLUM_STREAM_KEY in .env}
+      MTX_AUTHINTERNALUSERS_0_PERMISSIONS_0_ACTION: "publish"
+      MTX_AUTHINTERNALUSERS_0_PERMISSIONS_0_PATH: "live"
+      MTX_AUTHINTERNALUSERS_1_USER: "ffmpeg"
+      MTX_AUTHINTERNALUSERS_1_PASS: ${PLUM_FFMPEG_KEY:?Set PLUM_FFMPEG_KEY in .env}
+      MTX_AUTHINTERNALUSERS_1_PERMISSIONS_0_ACTION: "read"
+      MTX_AUTHINTERNALUSERS_1_PERMISSIONS_0_PATH: "live"
+      MTX_AUTHINTERNALUSERS_1_PERMISSIONS_1_ACTION: "publish"
+      MTX_AUTHINTERNALUSERS_1_PERMISSIONS_1_PATH: "processed"
+      MTX_AUTHINTERNALUSERS_2_USER: "any"
+      MTX_AUTHINTERNALUSERS_2_PERMISSIONS_0_ACTION: "read"
+      MTX_AUTHINTERNALUSERS_2_PERMISSIONS_0_PATH: "processed"
     ports:
       - "1935:1935"
       - "8888:8888"
@@ -24,13 +45,13 @@ services:
     depends_on:
       - mediamtx
     environment:
+      PLUM_STREAM_KEY: ${PLUM_STREAM_KEY:?Set PLUM_STREAM_KEY in .env}
       PLUM_FFMPEG_KEY: ${PLUM_FFMPEG_KEY:?Set PLUM_FFMPEG_KEY in .env}
     entrypoint: ["/bin/sh", "-c"]
     command: >
       'while true; do
-        ffmpeg -hide_banner -loglevel warning
-        -rtsp_transport tcp
-        -i "rtsp://ffmpeg:${PLUM_FFMPEG_KEY}@mediamtx:8554/live"
+        ffmpeg -hide_banner -loglevel warning -rw_timeout 15000000
+        -i "rtmp://plum:${PLUM_STREAM_KEY}@mediamtx:1935/live"
         -map 0:v:0 -map 0:a?
         -c:v copy -c:a aac -b:a 128k
         -f rtsp "rtsp://ffmpeg:${PLUM_FFMPEG_KEY}@mediamtx:8554/processed";
