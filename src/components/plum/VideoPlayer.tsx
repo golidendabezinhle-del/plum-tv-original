@@ -167,10 +167,12 @@ export function VideoPlayer(props: Props) {
     if (!nativeBridgeAvailable) return classified;
     try {
       const parsed = new URL(playableSrc, origin);
-      const host = parsed.hostname.toLowerCase().replace(/^www\\./, "");
+      const host = parsed.hostname.toLowerCase().replace(/^www[.]/, "");
       if (host !== "drive.google.com" && host !== "docs.google.com") return classified;
-      const filePath = parsed.pathname.match(/^\\/file\\/d\\/([A-Za-z0-9_-]{10,})(?:\\/|$)/);
-      const id = filePath?.[1] ?? parsed.searchParams.get("id");
+      const pathParts = parsed.pathname.split("/").filter(Boolean);
+      const id = pathParts[0] === "file" && pathParts[1] === "d"
+        ? pathParts[2]
+        : parsed.searchParams.get("id");
       if (!id || !/^[A-Za-z0-9_-]{10,}$/.test(id)) return classified;
       const preview = new URL(`https://drive.google.com/file/d/${id}/preview`);
       const resourceKey = parsed.searchParams.get("resourcekey");
@@ -890,10 +892,19 @@ export function VideoPlayer(props: Props) {
   const showControls = controls || !playing || !!error;
   const iconBtn = "rounded-full border border-white/15 bg-white/10 p-2 text-white shadow-lg backdrop-blur-xl transition-all hover:bg-white/20 active:scale-95 focus-visible:bg-white/20";
 
-  const isNativeDriveEmbed =
-    nativeBridgeAvailable &&
-    mode === "embed" &&
-    /^https:\\/\\/drive\\.google\\.com\\/file\\/d\\/[^/]+\\/preview(?:[?#]|$)/i.test(embedUrl);
+  const isNativeDriveEmbed = nativeBridgeAvailable && mode === "embed" && (() => {
+    try {
+      const parsed = new URL(embedUrl);
+      const pathParts = parsed.pathname.split("/").filter(Boolean);
+      return parsed.hostname === "drive.google.com" &&
+        pathParts[0] === "file" &&
+        pathParts[1] === "d" &&
+        !!pathParts[2] &&
+        pathParts[3] === "preview";
+    } catch {
+      return false;
+    }
+  })();
 
   // ---------- Embedded external player ----------
   if (mode === "embed") {
