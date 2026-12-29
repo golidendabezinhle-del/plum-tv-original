@@ -921,6 +921,11 @@ export function VideoPlayer(props: Props) {
             allowFullScreen
             referrerPolicy="no-referrer-when-downgrade"
           />
+          {/* Cover Google Drive's external-open shortcut; keep its lower fullscreen control accessible. */}
+          <div
+            aria-hidden="true"
+            className="absolute right-2 top-3 z-20 h-20 w-20 rounded-full bg-black"
+          />
           <button
             type="button"
             onClick={onBack}

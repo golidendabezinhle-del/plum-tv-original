@@ -14,4 +14,4 @@ export const viewerCredentials = z.object({
 });
 export const viewerIdentity = z.object({ phone: z.string() }).nullable();
 export const VIEWER_SESSION_KEY = ["viewer-session"] as const;
-export const VIEWER_HELP_URL = "https://wa.me/27683177578?text=" + encodeURIComponent("Hi PLUM TV, I need help signing in to my phone account. Please help me recover access.");
+export const VIEWER_HELP_URL = "https://wa.me/27612356789?text=" + encodeURIComponent("Hi PLUM TV, I need help signing in to my phone account. Please help me recover access.");

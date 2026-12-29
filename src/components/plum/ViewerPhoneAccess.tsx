@@ -23,7 +23,7 @@ export function ViewerPhoneAccess({onSuccess}:{onSuccess?:()=>void}){
   return <form onSubmit={submit} className="mt-4 space-y-3 rounded-xl border border-border bg-card p-4">
     <div className="space-y-1">
       <Label htmlFor="viewer-phone">Mobile number</Label>
-      <Input id="viewer-phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="068 317 7578" value={phone} onChange={e=>setPhone(e.target.value)} required/>
+      <Input id="viewer-phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="061 235 6789" value={phone} onChange={e=>setPhone(e.target.value)} required/>
     </div>
     <div className="space-y-1">
       <Label htmlFor="viewer-pin">6-digit PIN</Label>
