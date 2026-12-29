@@ -536,7 +536,7 @@ export function VideoPlayer(props: Props) {
       v.textTracks.removeEventListener("addtrack", onTracks);
       v.textTracks.removeEventListener("removetrack", onTracks);
     };
-  }, [mode, startAt, broadcast, livePosition, onProgress, onPlayStart, onEnded, next, autoNext, nextMode]);
+  }, [mode, info.url, startAt, broadcast, livePosition, onProgress, onPlayStart, onEnded, next, autoNext, nextMode]);
 
   // Save progress on leave
   useEffect(() => {
