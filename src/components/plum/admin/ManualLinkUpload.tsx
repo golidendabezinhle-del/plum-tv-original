@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PhonePosterUpload } from "@/components/plum/admin/PhonePosterUpload";
-import { addExternalSeriesToCatalog, addExternalVideoToCatalog } from "@/lib/plum/import.functions";
+import { addExternalSeriesToCatalog, addExternalVideoToCatalog, listExternalSeriesForUpload } from "@/lib/plum/import.functions";
 import { lookupTitleMetadata } from "@/lib/plum/metadata-lookup.functions";
 import { CATEGORIES, CATEGORY_LABEL, type Category } from "@/lib/plum/types";
 
@@ -19,6 +19,8 @@ export function ManualLinkUpload() {
   const queryClient = useQueryClient();
   const [urls, setUrls] = useState("");
   const [title, setTitle] = useState("");
+  const [seriesOptions, setSeriesOptions] = useState<Array<{ id: string; title: string }>>([]);
+  const [selectedSeriesId, setSelectedSeriesId] = useState("");
   const [episodeTitles, setEpisodeTitles] = useState("");
   const [description, setDescription] = useState("");
   const [year, setYear] = useState("");
@@ -29,6 +31,16 @@ export function ManualLinkUpload() {
   const [saving, setSaving] = useState(false);
   const [lookingUp, setLookingUp] = useState(false);
   const [metadataStatus, setMetadataStatus] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    void listExternalSeriesForUpload({ data: {} }).then((items) => {
+      if (active) setSeriesOptions(items);
+    }).catch(() => {
+      if (active) toast.error("Could not load the existing series list.");
+    });
+    return () => { active = false; };
+  }, []);
 
   const findMetadata = async () => {
     const firstUrl = urls.split(/\r?\n/).map((line) => line.trim()).find(Boolean);
@@ -85,7 +97,7 @@ export function ManualLinkUpload() {
           videoUrl,
         }));
         const result = await addExternalSeriesToCatalog({ data: {
-          title: title.trim(), description, releaseYear: year ? Number(year) : null,
+          title: title.trim(), existingSeriesId: selectedSeriesId || undefined, description, releaseYear: year ? Number(year) : null,
           posterUrl: artwork, backdropUrl: artwork, genres: genreList, episodes,
         } });
         saved = result.episodesAdded;
@@ -119,7 +131,21 @@ export function ManualLinkUpload() {
         <p className="mt-1 text-sm text-muted-foreground">Add public MP4/WebM/MKV links, HLS (.m3u8), or Google Drive shared video links. Series links are saved as playable episodes under one series title.</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1 sm:col-span-2"><Label>Movie or series title</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Enter title" /></div>
+                {category === "series" && <div className="space-y-1 sm:col-span-2">
+          <Label>Choose series to add episodes to</Label>
+          <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={selectedSeriesId} onChange={(e) => {
+            const id = e.target.value;
+            setSelectedSeriesId(id);
+            const selected = seriesOptions.find((item) => item.id === id);
+            if (selected) setTitle(selected.title);
+            else setTitle("");
+          }}>
+            <option value="">Create a new series</option>
+            {seriesOptions.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+          </select>
+          <p className="text-xs text-muted-foreground">Choose an existing series to place these episodes under it, or leave “Create a new series” selected.</p>
+        </div>}
+<div className="space-y-1 sm:col-span-2"><Label>Movie or series title</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Enter title" /></div>
         <div className="space-y-1"><Label>Category</Label><select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={category} onChange={(e) => setCategory(e.target.value as Category)}>{CATEGORIES.map((item) => <option key={item} value={item}>{CATEGORY_LABEL[item]}</option>)}</select></div>
         <div className="space-y-1"><Label>Release year</Label><Input type="number" min="1880" max="2200" value={year} onChange={(e) => setYear(e.target.value)} placeholder="2026" /></div>
         <div className="space-y-1 sm:col-span-2"><Label>Description</Label><Textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Write a short description" /></div>
