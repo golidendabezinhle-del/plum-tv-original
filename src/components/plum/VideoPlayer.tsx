@@ -169,7 +169,7 @@ export function VideoPlayer(props: Props) {
       if (parsed.hostname === "drive.google.com" && parsed.pathname === "/uc") {
         const id = parsed.searchParams.get("id");
         if (id) {
-          const preview = new URL(\`https://drive.google.com/file/d/\${id}/preview\`);
+          const preview = new URL(`https://drive.google.com/file/d/\${id}/preview`);
           const resourceKey = parsed.searchParams.get("resourcekey");
           if (resourceKey) preview.searchParams.set("resourcekey", resourceKey);
           base = preview.href;
@@ -178,8 +178,8 @@ export function VideoPlayer(props: Props) {
     } catch { /* keep the original embed URL */ }
     if (!broadcast || startAt < 2) return base;
     const sec = Math.floor(startAt);
-    if (/youtube(-nocookie)?\.com\/embed\//.test(base)) return \`\${base}&start=\${sec}\`;
-    if (/player\.vimeo\.com\/video\//.test(base)) return \`\${base}#t=\${sec}s\`;
+    if (/youtube(-nocookie)?\.com\/embed\//.test(base)) return `\${base}&start=\${sec}`;
+    if (/player\.vimeo\.com\/video\//.test(base)) return `\${base}#t=\${sec}s`;
     return base;
   }, [broadcast, startAt, info.url]);
 
