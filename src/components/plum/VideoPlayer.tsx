@@ -157,7 +157,29 @@ export function VideoPlayer(props: Props) {
     return () => { active = false; };
   }, [src]);
   const playableSrc = resolvedVcdnSrc ?? src;
-  const info = useMemo(() => classifySource(playableSrc, origin, resolvedVcdnSrc ? "hls" : storedType), [playableSrc, origin, storedType, resolvedVcdnSrc]);
+  const nativeBridgeAvailable =
+    typeof window !== "undefined" &&
+    typeof (window as Window & { PlumNative?: { playStream?: (url: string, title: string, startAtSeconds: number) => void } }).PlumNative?.playStream === "function";
+  const info = useMemo(() => {
+    const classified = classifySource(playableSrc, origin, resolvedVcdnSrc ? "hls" : storedType);
+    // In the Android APK, Google Drive must stay inside its own preview player.
+    // Do not pass Drive's download endpoint to the native Media3 player.
+    if (!nativeBridgeAvailable) return classified;
+    try {
+      const parsed = new URL(playableSrc, origin);
+      const host = parsed.hostname.toLowerCase().replace(/^www\\./, "");
+      if (host !== "drive.google.com" && host !== "docs.google.com") return classified;
+      const filePath = parsed.pathname.match(/^\\/file\\/d\\/([A-Za-z0-9_-]{10,})(?:\\/|$)/);
+      const id = filePath?.[1] ?? parsed.searchParams.get("id");
+      if (!id || !/^[A-Za-z0-9_-]{10,}$/.test(id)) return classified;
+      const preview = new URL(`https://drive.google.com/file/d/${id}/preview`);
+      const resourceKey = parsed.searchParams.get("resourcekey");
+      if (resourceKey) preview.searchParams.set("resourcekey", resourceKey);
+      return { type: "embed" as const, url: preview.href };
+    } catch {
+      return classified;
+    }
+  }, [playableSrc, origin, storedType, resolvedVcdnSrc, nativeBridgeAvailable]);
   const [forceEmbed, setForceEmbed] = useState(false);
   const mode: SourceType = forceEmbed ? "embed" : info.type;
   const broadcast = !!livePosition;
@@ -868,8 +890,38 @@ export function VideoPlayer(props: Props) {
   const showControls = controls || !playing || !!error;
   const iconBtn = "rounded-full border border-white/15 bg-white/10 p-2 text-white shadow-lg backdrop-blur-xl transition-all hover:bg-white/20 active:scale-95 focus-visible:bg-white/20";
 
+  const isNativeDriveEmbed =
+    nativeBridgeAvailable &&
+    mode === "embed" &&
+    /^https:\\/\\/drive\\.google\\.com\\/file\\/d\\/[^/]+\\/preview(?:[?#]|$)/i.test(embedUrl);
+
   // ---------- Embedded external player ----------
   if (mode === "embed") {
+    if (isNativeDriveEmbed) {
+      return (
+        <div ref={rootRef} className="fixed inset-0 z-50 overflow-hidden bg-black">
+          <iframe
+            key={embedUrl}
+            src={embedUrl}
+            title={title}
+            className="absolute inset-0 h-full w-full border-0 bg-black"
+            style={{ filter: `brightness(${brightness})` }}
+            allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+            allowFullScreen
+            referrerPolicy="no-referrer-when-downgrade"
+          />
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Back to PLUM TV"
+            className="absolute left-3 top-3 z-20 flex items-center gap-2 rounded-full border border-white/15 bg-black/55 px-3 py-2 text-white shadow-lg backdrop-blur-md"
+          >
+            <ArrowLeft className="h-5 w-5" />
+            <span className="text-xs font-semibold tracking-wide">PLUM TV</span>
+          </button>
+        </div>
+      );
+    }
     return (
       <div ref={rootRef} className="fixed inset-0 z-50 flex flex-col bg-background">
         <div className="flex items-center gap-3 bg-charcoal px-3 py-2" data-player-controls>

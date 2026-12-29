@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.Color as AndroidColor
@@ -72,6 +73,7 @@ class MainActivity : ComponentActivity() {
     private var selectedUploadUris: List<Uri> = emptyList()
     private var fullscreenView: View? = null
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
+    private var orientationBeforeFullscreen: Int = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -323,6 +325,8 @@ class MainActivity : ComponentActivity() {
                     callback.onCustomViewHidden()
                     return
                 }
+                orientationBeforeFullscreen = requestedOrientation
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                 fullscreenView = view
                 fullscreenCallback = callback
                 webView.visibility = View.GONE
@@ -699,6 +703,8 @@ class MainActivity : ComponentActivity() {
         fullscreenCallback?.onCustomViewHidden()
         fullscreenCallback = null
         webView.visibility = View.VISIBLE
+        requestedOrientation = orientationBeforeFullscreen
+        orientationBeforeFullscreen = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
     }
 
