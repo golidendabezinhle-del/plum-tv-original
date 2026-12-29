@@ -1,0 +1,44 @@
+services:
+  mediamtx:
+    image: bluenviron/mediamtx:1
+    container_name: plum-live-mediamtx
+    restart: unless-stopped
+    environment:
+      PLUM_STREAM_KEY: ${PLUM_STREAM_KEY:?Set PLUM_STREAM_KEY in .env}
+      PLUM_FFMPEG_KEY: ${PLUM_FFMPEG_KEY:?Set PLUM_FFMPEG_KEY in .env}
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+    ports:
+      - "1935:1935"
+      - "8888:8888"
+    expose:
+      - "8554"
+      - "9997"
+    networks:
+      - plum-live
+
+  ffmpeg:
+    image: linuxserver/ffmpeg:latest
+    container_name: plum-live-ffmpeg
+    restart: unless-stopped
+    depends_on:
+      - mediamtx
+    environment:
+      PLUM_FFMPEG_KEY: ${PLUM_FFMPEG_KEY:?Set PLUM_FFMPEG_KEY in .env}
+    entrypoint: ["/bin/sh", "-c"]
+    command: >
+      'while true; do
+        ffmpeg -hide_banner -loglevel warning
+        -rtsp_transport tcp
+        -i "rtsp://ffmpeg:${PLUM_FFMPEG_KEY}@mediamtx:8554/live"
+        -map 0:v:0 -map 0:a?
+        -c:v copy -c:a aac -b:a 128k
+        -f rtsp "rtsp://ffmpeg:${PLUM_FFMPEG_KEY}@mediamtx:8554/processed";
+        sleep 2;
+      done'
+    networks:
+      - plum-live
+
+networks:
+  plum-live:
+    driver: bridge
