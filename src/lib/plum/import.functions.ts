@@ -46,13 +46,18 @@ export const addExternalSeriesToCatalog=createServerFn({method:"POST"}).middlewa
   titleId=String(parent[0]["id"]);
  }
  let added=0;let skipped=0;const addedUrls:string[]=[];const skippedUrls:string[]=[];
+ const numberRows=await db`select coalesce(max(episode_number),0) as max_number from public.plum_episodes where title_id=${titleId}::uuid and season=1`;
+ let nextEpisodeNumber=Number(numberRows[0]?.["max_number"]??0)+1;
  for(let index=0;index<data.episodes.length;index++){
   const episode=data.episodes[index];
   const found=await db`select id from public.plum_episodes where title_id=${titleId}::uuid and video_url=${episode.videoUrl} limit 1`;
-  if(found[0]){skipped++;skippedUrls.push(episode.videoUrl);continue;}else{
-   const inserted=await db`insert into public.plum_episodes(title_id,season,episode_number,name,description,video_url,source_type,thumbnail_url) values(${titleId}::uuid,1,${index+1},${episode.name},${data.description??""},${episode.videoUrl},'external',${data.posterUrl??data.backdropUrl??null}) returning id`;
-   if(!inserted[0])throw new Error(`Could not add episode ${index+1}.`);
+  if(found[0]){skipped++;skippedUrls.push(episode.videoUrl);continue;}
+  let inserted:Record<string,unknown>[]=[];
+  while(!inserted[0]){
+   inserted=await db`insert into public.plum_episodes(title_id,season,episode_number,name,description,video_url,source_type,thumbnail_url) values(${titleId}::uuid,1,${nextEpisodeNumber},${episode.name},${data.description??""},${episode.videoUrl},'external',${data.posterUrl??data.backdropUrl??null}) on conflict (title_id,season,episode_number) do nothing returning id`;
+   if(!inserted[0])nextEpisodeNumber++;
   }
+  nextEpisodeNumber++;
   added++;addedUrls.push(episode.videoUrl);
  }
  return{id:titleId,episodesAdded:added,episodesSkipped:skipped,addedUrls,skippedUrls};
