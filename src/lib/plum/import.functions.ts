@@ -45,17 +45,17 @@ export const addExternalSeriesToCatalog=createServerFn({method:"POST"}).middlewa
   if(!parent[0])throw new Error("Could not create the series in PLUM.");
   titleId=String(parent[0]["id"]);
  }
- let added=0;let skipped=0;
+ let added=0;let skipped=0;const addedUrls:string[]=[];const skippedUrls:string[]=[];
  for(let index=0;index<data.episodes.length;index++){
   const episode=data.episodes[index];
   const found=await db`select id from public.plum_episodes where title_id=${titleId}::uuid and video_url=${episode.videoUrl} limit 1`;
-  if(found[0]){skipped++;continue;}else{
+  if(found[0]){skipped++;skippedUrls.push(episode.videoUrl);continue;}else{
    const inserted=await db`insert into public.plum_episodes(title_id,season,episode_number,name,description,video_url,source_type,thumbnail_url) values(${titleId}::uuid,1,${index+1},${episode.name},${data.description??""},${episode.videoUrl},'external',${data.posterUrl??data.backdropUrl??null}) returning id`;
    if(!inserted[0])throw new Error(`Could not add episode ${index+1}.`);
   }
-  added++;
+  added++;addedUrls.push(episode.videoUrl);
  }
- return{id:titleId,episodesAdded:added,episodesSkipped:skipped};
+ return{id:titleId,episodesAdded:added,episodesSkipped:skipped,addedUrls,skippedUrls};
 });
 
 const unavailable=()=>{throw new Error("Direct video-file import is paused because PLUM has not connected a media-storage provider. Add a public video URL instead; the movie record is saved in Neon.")};
