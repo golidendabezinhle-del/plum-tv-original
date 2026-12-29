@@ -120,6 +120,67 @@ function Watch() {
 
   if (startAt === null) return <div className="fixed inset-0 bg-background" />;
 
+  const playbackUrl = episode?.video_url ?? title.video_url ?? "";
+  const isDriveLink = (() => {
+    try {
+      const host = new URL(playbackUrl).hostname.toLowerCase();
+      return host === "drive.google.com" || host === "docs.google.com";
+    } catch {
+      return false;
+    }
+  })();
+
+  if (isDriveLink) {
+    const fileId = (() => {
+      try {
+        const url = new URL(playbackUrl);
+        const parts = url.pathname.split("/").filter(Boolean);
+        const d = parts.indexOf("d");
+        const id = (d >= 0 ? parts[d + 1] : null) ?? url.searchParams.get("id");
+        return id && /^[A-Za-z0-9_-]{10,}$/.test(id) ? id : null;
+      } catch {
+        return null;
+      }
+    })();
+    if (!fileId) {
+      return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black p-6 text-white">
+          <div className="max-w-md text-center">
+            <h1 className="text-2xl font-bold">Invalid Google Drive link</h1>
+            <p className="mt-2 text-sm text-zinc-400">This video link does not contain a valid Drive file ID.</p>
+            <button onClick={back} className="mt-5 rounded-lg border border-white/20 px-5 py-2">Go back</button>
+          </div>
+        </div>
+      );
+    }
+    return (
+      <main className="fixed inset-0 z-50 flex flex-col bg-black text-white">
+        <header className="flex shrink-0 items-center gap-3 border-b border-white/10 bg-zinc-950/95 px-3 py-3 sm:px-5">
+          <button onClick={back} aria-label="Back" className="rounded-full p-2 hover:bg-white/10">←</button>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-semibold">{title.title}</p>
+            <p className="truncate text-xs text-zinc-400">{episode ? `Season ${episode.season} · Episode ${episode.episode_number}${episode.name ? ` · ${episode.name}` : ""}` : "PLUM Drive Player"}</p>
+          </div>
+          {next && <button onClick={next.go} className="rounded-lg border border-white/20 px-3 py-2 text-xs font-semibold">Next episode</button>}
+        </header>
+        <section className="flex min-h-0 flex-1 items-center justify-center bg-black">
+          <iframe
+            key={fileId}
+            src={`https://drive.google.com/file/d/${fileId}/preview`}
+            title={title.title}
+            className="h-full w-full border-0"
+            allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+            allowFullScreen
+            referrerPolicy="strict-origin-when-cross-origin"
+          />
+        </section>
+        <footer className="shrink-0 border-t border-white/10 bg-zinc-950 px-4 py-2 text-center text-xs text-zinc-500">
+          PLUM TV · Google Drive Player · File access is controlled by Google Drive sharing permissions
+        </footer>
+      </main>
+    );
+  }
+
   return (
     <VideoPlayer
       key={episode?.id ?? id}
