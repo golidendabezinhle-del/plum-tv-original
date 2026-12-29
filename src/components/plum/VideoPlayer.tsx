@@ -163,11 +163,24 @@ export function VideoPlayer(props: Props) {
   const broadcast = !!livePosition;
   // External players can't be seeked from here; ask them to start at the live point instead.
   const embedUrl = useMemo(() => {
-    if (!broadcast || startAt < 2) return info.url;
+    let base = info.url;
+    try {
+      const parsed = new URL(info.url);
+      if (parsed.hostname === "drive.google.com" && parsed.pathname === "/uc") {
+        const id = parsed.searchParams.get("id");
+        if (id) {
+          const preview = new URL(\`https://drive.google.com/file/d/\${id}/preview\`);
+          const resourceKey = parsed.searchParams.get("resourcekey");
+          if (resourceKey) preview.searchParams.set("resourcekey", resourceKey);
+          base = preview.href;
+        }
+      }
+    } catch { /* keep the original embed URL */ }
+    if (!broadcast || startAt < 2) return base;
     const sec = Math.floor(startAt);
-    if (/youtube(-nocookie)?\.com\/embed\//.test(info.url)) return `${info.url}&start=${sec}`;
-    if (/player\.vimeo\.com\/video\//.test(info.url)) return `${info.url}#t=${sec}s`;
-    return info.url;
+    if (/youtube(-nocookie)?\.com\/embed\//.test(base)) return \`\${base}&start=\${sec}\`;
+    if (/player\.vimeo\.com\/video\//.test(base)) return \`\${base}#t=\${sec}s\`;
+    return base;
   }, [broadcast, startAt, info.url]);
 
   const [playerMode, setPlayerMode] = useState<1 | 2>(1);
@@ -456,6 +469,14 @@ export function VideoPlayer(props: Props) {
     };
     const onErr = () => {
       if (hlsRef.current) return;
+      try {
+        const failedUrl = new URL(info.url);
+        if (failedUrl.hostname === "drive.google.com" && failedUrl.pathname === "/uc") {
+          setWaiting(false);
+          setForceEmbed(true);
+          return;
+        }
+      } catch { /* use normal media error handling */ }
       const code = v.error?.code;
       if (mode === "unknown" && code === 4 && !broadcast) {
         setForceEmbed(true); // External embeds cannot be synchronized to a shared TV schedule.
