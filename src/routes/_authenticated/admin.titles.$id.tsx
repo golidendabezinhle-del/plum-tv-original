@@ -7,6 +7,7 @@ import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Label} from "@/components/ui/label";
 import {Textarea} from "@/components/ui/textarea";
+import {PhonePosterUpload} from "@/components/plum/admin/PhonePosterUpload";
 import {listAdminTitles,updateAdminTitle} from "@/lib/plum/admin-catalog.functions";
 import {CATEGORIES,CATEGORY_LABEL,type Category,type Title} from "@/lib/plum/types";
 export const Route=createFileRoute("/_authenticated/admin/titles/$id")({component:TitleEditor});
@@ -25,7 +26,7 @@ function TitleEditor(){
  <div className="space-y-1"><Label>Category</Label><select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={category} onChange={e=>setCategory(e.target.value as Category)}>{CATEGORIES.map(c=><option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}</select></div>
  <div className="space-y-1"><Label>Release year</Label><Input type="number" min="1880" max="2200" value={year} onChange={e=>setYear(e.target.value)}/></div>
  <div className="space-y-1"><Label>Genres · comma separated</Label><Input value={genres} onChange={e=>setGenres(e.target.value)}/></div>
- <div className="space-y-1"><Label>Poster image URL</Label><Input value={poster} onChange={e=>setPoster(e.target.value)}/></div>
+ <div className="space-y-2 sm:col-span-2"><PhonePosterUpload value={poster} onChange={setPoster} id="plum-edit-content-poster"/><div className="space-y-1"><Label>Or poster image URL</Label><Input value={poster.startsWith("data:image/")?"":poster} onChange={e=>setPoster(e.target.value)} placeholder="https://example.com/poster.jpg"/></div></div>
  <div className="space-y-1 sm:col-span-2"><Label>Backdrop image URL</Label><Input value={backdrop} onChange={e=>setBackdrop(e.target.value)}/></div>
  <div className="space-y-1 sm:col-span-2"><Label>Video source URL</Label><Input value={video} onChange={e=>setVideo(e.target.value)}/></div>
  <div className="space-y-1 sm:col-span-2"><Label>Subtitle URL</Label><Input value={subtitle} onChange={e=>setSubtitle(e.target.value)}/></div>
