@@ -931,7 +931,7 @@ export function VideoPlayer(props: Props) {
         data-own-arrows
       >
         <video
-          crossOrigin="use-credentials"
+          crossOrigin={info.url.includes("drive.google.com/uc?") ? undefined : "use-credentials"}
           ref={videoRef}
           className="absolute inset-0 h-full w-full bg-black object-contain"
           style={{ filter: `brightness(${brightness})` }}
