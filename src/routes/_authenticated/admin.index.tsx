@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BarChart3, Pencil, Plus, Search, Star, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { listAdminTitles, updateAdminTitle, deleteAdminTitle } from "@/lib/plum/admin-catalog.functions";
@@ -70,7 +70,7 @@ function ContentList() {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<string>("all");
   const [status, setStatus] = useState<string>("all");
-  const repairStarted = useRef(false);
+
 
   const list = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -158,12 +158,6 @@ function ContentList() {
     },
     onError: (e) => toast.error((e as Error).message),
   });
-
-  useEffect(() => {
-    if (!data || repairStarted.current) return;
-    repairStarted.current = true;
-    repairMetadata.mutate();
-  }, [data, repairMetadata.mutate]);
 
   const remove = useMutation({
     mutationFn: async (id: string) => {
