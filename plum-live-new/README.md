@@ -1,27 +1,26 @@
-# PLUM TV Live — new standalone receiver
+# PLUM TV Live — isolated rebuild
 
-This folder is a clean, isolated rebuild. It does not reuse the old receiver, old stream key, old Railway service, or old deployment.
+Fresh receiver configuration, separate from the previous live-stream project and its credentials.
 
-## Architecture
+## Flow
+PRISM Live Studio → MediaMTX RTMP ingest (TCP 1935) → FFmpeg relay/transcode → MediaMTX HLS (HTTP 8888) → public PLUM TV player.
 
-PRISM Live Studio → RTMP (MediaMTX) → RTSP processing (FFmpeg) → HLS (MediaMTX) → public PLUM TV player.
+- PRISM publish path: `live`
+- HLS playlist: `http://HOST:8888/processed/index.m3u8`
+- MediaMTX API: port 9997, private only
+- Public viewers have read-only access to the processed HLS path.
 
-- RTMP ingest: TCP 1935, path `/live`
-- HLS output: HTTP 8888, path `/processed/index.m3u8`
-- MediaMTX control API: port 9997 (internal only; do not expose publicly)
-- Public HLS playback is read-only. Publishing requires the private stream key.
-
-## Start on a host that supports persistent TCP ports
+## Deploy
+Requires an always-on Linux VM with Docker + Compose, public IPv4, and inbound TCP 1935 and 8888. Never expose 8554 or 9997.
 
 1. Copy `.env.example` to `.env`.
-2. Replace both values with long, unique random keys. Never publish `.env`.
+2. Replace both example values with long unique secrets.
 3. Run `docker compose up -d`.
-4. Confirm TCP 1935 and HTTP 8888 are reachable from outside the host.
-5. Configure PRISM with the host's RTMP address and the private publishing credentials.
-6. Confirm the HLS playlist plays before connecting it to the PLUM TV website or APK.
+4. Check logs with `docker compose logs -f`.
+5. Configure PRISM to publish to `rtmp://HOST:1935/live`, username `plum`, password the private `PLUM_STREAM_KEY`. If PRISM only accepts a URL, append `?user=plum&pass=YOUR_KEY`.
+6. Verify `http://HOST:8888/processed/index.m3u8` returns an HLS playlist while live.
 
-The exact public URLs cannot be supplied until a host and domain are provisioned. Do not put the MediaMTX API port on the public internet.
+The public address only exists after a VM is created. The API must remain private.
 
-## Status
-
-This is the new server source/configuration only. It is not deployed yet. It needs a host with persistent Docker containers and public TCP port 1935; Vercel static/serverless hosting is not an RTMP receiver.
+## Current status
+Source/configuration is prepared; no VM is provisioned and no public stream URL is live. Oracle Cloud Always Free is the selected no-monthly-cost candidate, subject to account verification and VM capacity. Create only Always Free resources; do not upgrade or enable paid resources.
