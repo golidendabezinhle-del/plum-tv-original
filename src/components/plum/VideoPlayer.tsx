@@ -906,6 +906,29 @@ export function VideoPlayer(props: Props) {
     }
   })();
 
+  const isYouTubeEmbed = (() => {
+    try {
+      const host = new URL(embedUrl).hostname.toLowerCase().replace(/^www\./, "");
+      return host === "youtube.com" || host === "m.youtube.com" || host === "youtube-nocookie.com";
+    } catch {
+      return false;
+    }
+  })();
+
+  const youtubeEmbedUrl = (() => {
+    if (!isYouTubeEmbed) return embedUrl;
+    try {
+      const url = new URL(embedUrl);
+      // Hide YouTube's standard control bar; required YouTube branding remains visible.
+      url.searchParams.set("controls", "0");
+      url.searchParams.set("rel", "0");
+      url.searchParams.set("playsinline", "1");
+      return url.href;
+    } catch {
+      return embedUrl;
+    }
+  })();
+
   // ---------- Embedded external player ----------
   if (mode === "embed") {
     if (isNativeDriveEmbed) {
@@ -934,6 +957,39 @@ export function VideoPlayer(props: Props) {
           >
             <ArrowLeft className="h-5 w-5" />
             <span className="text-xs font-semibold tracking-wide">PLUM TV</span>
+          </button>
+        </div>
+      );
+    }
+    if (isYouTubeEmbed) {
+      return (
+        <div ref={rootRef} className="fixed inset-0 z-50 overflow-hidden bg-black">
+          <iframe
+            key={youtubeEmbedUrl}
+            src={youtubeEmbedUrl}
+            title={title}
+            className="absolute inset-0 h-full w-full border-0 bg-black"
+            style={{ filter: `brightness(${brightness})` }}
+            allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+            allowFullScreen
+            referrerPolicy="no-referrer-when-downgrade"
+          />
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Back to PLUM TV"
+            className="absolute left-3 top-3 z-20 flex items-center gap-2 rounded-full border border-white/15 bg-black/65 px-3 py-2 text-white shadow-lg backdrop-blur-md"
+          >
+            <ArrowLeft className="h-5 w-5" />
+            <span className="text-xs font-semibold tracking-wide">PLUM TV</span>
+          </button>
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            aria-label={fullscreen ? "Exit full screen" : "Maximize video"}
+            className="absolute bottom-4 right-4 z-20 rounded-full border border-white/20 bg-black/70 p-3 text-white shadow-lg backdrop-blur-md"
+          >
+            {fullscreen ? <Minimize className="h-6 w-6" /> : <Maximize className="h-6 w-6" />}
           </button>
         </div>
       );
