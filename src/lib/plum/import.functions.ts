@@ -67,3 +67,35 @@ const unavailable=()=>{throw new Error("Direct video-file import is paused becau
 export const startVideoImport=createServerFn({method:"POST"}).middleware([requirePlumAdmin]).inputValidator((v:unknown)=>z.object({url:z.string().url()}).parse(v)).handler(async()=>unavailable());
 export const copyVideoImportPart=createServerFn({method:"POST"}).middleware([requirePlumAdmin]).inputValidator((v:unknown)=>z.unknown().parse(v)).handler(async()=>unavailable());
 export const cancelVideoImport=createServerFn({method:"POST"}).middleware([requirePlumAdmin]).inputValidator((v:unknown)=>z.unknown().parse(v)).handler(async()=>({cancelled:true}));
+
+
+// Lists playable video files in a publicly shared Google Drive folder.
+// Configure GOOGLE_DRIVE_API_KEY in Vercel with the Google Drive API enabled.
+export const scanGoogleDriveSeriesFolder=createServerFn({method:"POST"}).middleware([requirePlumAdmin]).inputValidator((v:unknown)=>z.object({folderUrl:z.string().url()}).parse(v)).handler(async({data})=>{
+ const folderUrl=new URL(data.folderUrl);
+ if(!["drive.google.com","www.drive.google.com"].includes(folderUrl.hostname)) throw new Error("Paste a Google Drive folder link.");
+ const folderId=folderUrl.pathname.match(/\/folders\/([a-zA-Z0-9_-]+)/)?.[1];
+ if(!folderId) throw new Error("That link does not look like a Google Drive folder link.");
+ const apiKey=process.env.GOOGLE_DRIVE_API_KEY;
+ if(!apiKey) throw new Error("Google Drive folder scanning is not configured yet. Add GOOGLE_DRIVE_API_KEY to the PLUM TV Vercel project and redeploy.");
+ const files: Array<{id:string,name:string,mimeType:string}>=[];
+ let pageToken="";
+ do {
+  const params=new URLSearchParams({q:`'${folderId}' in parents and trashed=false`,fields:"nextPageToken,files(id,name,mimeType,webViewLink)",pageSize:"100",orderBy:"name"});
+  params.set("key",apiKey); if(pageToken) params.set("pageToken",pageToken);
+  const response=await fetch(`https://www.googleapis.com/drive/v3/files?${params.toString()}`);
+  if(!response.ok){const detail=await response.text();throw new Error(response.status===403?"Google Drive cannot read this folder. Enable the Drive API and make sure the folder is shared as Anyone with the link · Viewer.":`Google Drive folder scan failed (${response.status}): ${detail.slice(0,240)}`);}
+  const payload=await response.json() as {files?:Array<{id?:string,name?:string,mimeType?:string}>,nextPageToken?:string};
+  for(const file of payload.files??[]){
+   const mime=file.mimeType??"";
+   const name=file.name??"";
+   if(file.id && mime.startsWith("video/")) files.push({id:file.id,name,mimeType:mime});
+  }
+  pageToken=payload.nextPageToken??"";
+  if(files.length>1000) throw new Error("This folder contains more than 1,000 video files. Split it into smaller season folders.");
+ } while(pageToken);
+ const natural=(a:{name:string},b:{name:string})=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:"base"});
+ files.sort(natural);
+ if(!files.length) throw new Error("No video files were found. Put the episodes directly inside the shared folder and try again.");
+ return files.map((file,index)=>({id:file.id,name:file.name,episodeNumber:index+1,videoUrl:`https://drive.google.com/file/d/${file.id}/preview`}));
+});
