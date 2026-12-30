@@ -27,7 +27,7 @@ function TitleEditor(){
  <div className="space-y-1"><Label>Release year</Label><Input type="number" min="1880" max="2200" value={year} onChange={e=>setYear(e.target.value)}/></div>
  <div className="space-y-1"><Label>Genres · comma separated</Label><Input value={genres} onChange={e=>setGenres(e.target.value)}/></div>
  <div className="space-y-2 sm:col-span-2"><PhonePosterUpload value={poster} onChange={setPoster} id="plum-edit-content-poster"/><div className="space-y-1"><Label>Or poster image URL</Label><Input value={poster.startsWith("data:image/")?"":poster} onChange={e=>setPoster(e.target.value)} placeholder="https://example.com/poster.jpg"/></div></div>
- <div className="space-y-1 sm:col-span-2"><Label>Backdrop image URL</Label><Input value={backdrop} onChange={e=>setBackdrop(e.target.value)}/></div>
+ <div className="space-y-2 sm:col-span-2"><PhonePosterUpload mode="backdrop" value={backdrop} onChange={setBackdrop} id="plum-edit-content-backdrop"/><div className="space-y-1"><Label>Or backdrop image URL</Label><Input value={backdrop.startsWith("data:image/")?"":backdrop} onChange={e=>setBackdrop(e.target.value)} placeholder="https://example.com/backdrop.jpg"/></div></div>
  <div className="space-y-1 sm:col-span-2"><Label>Video source URL</Label><Input value={video} onChange={e=>setVideo(e.target.value)}/></div>
  <div className="space-y-1 sm:col-span-2"><Label>Subtitle URL</Label><Input value={subtitle} onChange={e=>setSubtitle(e.target.value)}/></div>
  <div className="space-y-1 sm:col-span-2"><Label>Description</Label><Textarea rows={5} value={description} onChange={e=>setDescription(e.target.value)}/></div>
