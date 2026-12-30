@@ -1005,10 +1005,7 @@ export function VideoPlayer(props: Props) {
           <button className={iconBtn} onClick={onBack} aria-label="Back">
             <ArrowLeft className="h-6 w-6" />
           </button>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold">{title}</p>
-            <p className="truncate text-xs text-muted-foreground">External player — PLUM TV controls are limited for web-page links.</p>
-          </div>
+
           {badge}
           <button type="button" className={iconBtn} onClick={shareContent} aria-label="Share this content"><Share2 className="h-5 w-5" /></button>
           <BrightnessControl value={brightness} onChange={setBrightness} open={showBright} setOpen={setShowBright} btn={iconBtn} down />
@@ -1209,10 +1206,7 @@ export function VideoPlayer(props: Props) {
           <button className={iconBtn} onClick={onBack} aria-label="Back">
             <ArrowLeft className="h-6 w-6" />
           </button>
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-semibold md:text-lg">{title}</p>
-            {subtitle && <p className="truncate text-xs text-muted-foreground md:text-sm">{subtitle}</p>}
-          </div>
+
           {playerMode === 2 && <button type="button" onClick={() => setPlayerMode(1)} className="rounded-full border border-white/20 bg-black/50 px-3 py-1.5 text-xs font-semibold text-white">Use PLUM player</button>}
           {badge}
         </div>
