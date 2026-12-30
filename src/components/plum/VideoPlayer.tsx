@@ -974,6 +974,11 @@ export function VideoPlayer(props: Props) {
             allowFullScreen
             referrerPolicy="no-referrer-when-downgrade"
           />
+          {/* Bottom mask hides the unwanted lower player button; PLUM fullscreen stays above it. */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-14 bg-black"
+          />
           <button
             type="button"
             onClick={onBack}
@@ -987,7 +992,7 @@ export function VideoPlayer(props: Props) {
             type="button"
             onClick={toggleFullscreen}
             aria-label={fullscreen ? "Exit full screen" : "Maximize video"}
-            className="absolute bottom-4 right-4 z-20 rounded-full border border-white/20 bg-black/70 p-3 text-white shadow-lg backdrop-blur-md"
+            className="absolute bottom-16 right-4 z-20 rounded-full border border-white/20 bg-black/70 p-3 text-white shadow-lg backdrop-blur-md"
           >
             {fullscreen ? <Minimize className="h-6 w-6" /> : <Maximize className="h-6 w-6" />}
           </button>
