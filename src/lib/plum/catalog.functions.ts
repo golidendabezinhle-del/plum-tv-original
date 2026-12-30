@@ -502,14 +502,10 @@ export const getBrowse = createServerFn({ method: "GET" })
     let q = publicClient().from("titles").select("*").eq("is_published", true);
     if (data.category) q = q.eq("category", data.category);
     if (data.african) q = q.eq("is_african", true);
-    const [{ data: rows, error }, externalMovies, cloudItems] = await Promise.all([
-      q.order("created_at", { ascending: false }).limit(500),
-      getAllTermuxMovies(),
-      getPlumCloudItems(),
-    ]);
-    if (error && !externalMovies.length && !cloudItems.length) throw new Error("Could not load this category.");
-    const cloudTitles = cloudItems.filter((item) => item.item_type !== "episode").map(plumCloudTitle);
-    return withoutPublicViewsList(applyMetadataOverrides(mergeExternalMovies(rows ?? [], [...externalMovies, ...cloudTitles])).filter((title) =>
+    const { data: rows, error } = await q.order("created_at", { ascending: false }).limit(300);
+    if (error) console.error("getBrowse catalogue query failed; showing bundled imports", error);
+    const all = mergeExternalMovies(error ? [] : (rows ?? []), STATIC_IMPORTED_MOVIES);
+    return withoutPublicViewsList(applyMetadataOverrides(all).filter((title) =>
       (data.category ? title.category === data.category : true) &&
       (data.african ? title.is_african : true)
     ));
