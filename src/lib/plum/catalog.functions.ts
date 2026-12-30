@@ -288,7 +288,7 @@ export const listChannels=createServerFn({method:"GET"}).handler(async():Promise
 export type ChannelDetail={channel:Channel;items:ChannelItem[];others:Channel[]}|null;
 export const getChannel=createServerFn({method:"GET"}).inputValidator((d:{slug:string})=>({slug:String(d.slug??"").toLowerCase()})).handler(async({data}):Promise<ChannelDetail>=>{
  const slug=data.slug;const builtin=BUILTIN_CHANNELS.find(entry=>entry.channel.slug.toLowerCase()===slug);
- if(builtin&&!builtin.streamUrl)return null;
+ if(builtin&&!builtin.streamUrl&&slug!=="prumsport-exclusive")return null;
  const db=getDb();const rows=await db`select * from public.plum_channels where lower(slug)=${slug} and is_published=true order by created_at limit 1`;
  const channel=(rows[0] as unknown as Channel|undefined)??builtin?.channel;if(!channel)return null;
  let items:ChannelItem[]=[];
