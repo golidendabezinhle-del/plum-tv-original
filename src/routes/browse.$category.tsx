@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
 import { getBrowse } from "@/lib/plum/catalog.functions";
 import { STATIC_IMPORTED_MOVIES } from "@/lib/plum/static-imported-movies";
 import { BROWSE, isBrowseKey, type BrowseKey } from "@/lib/plum/types";
@@ -8,11 +8,28 @@ import { PageShell } from "@/components/plum/PageShell";
 import { EmptyState, TitleGrid } from "@/components/plum/Media";
 import { cn } from "@/lib/utils";
 
+const BROWSE_CACHE_MAX_AGE = 7 * 24 * 60 * 60_000;
+function readBrowseCache(key: BrowseKey) {
+  if (typeof window === "undefined") return undefined;
+  try {
+    const raw = window.localStorage.getItem(`plum-tv-browse-${key}-v2`);
+    if (!raw) return undefined;
+    const cached = JSON.parse(raw) as { savedAt?: number; data?: Awaited<ReturnType<typeof getBrowse>> };
+    if (!cached.savedAt || Date.now() - cached.savedAt > BROWSE_CACHE_MAX_AGE || !Array.isArray(cached.data)) {
+      window.localStorage.removeItem(`plum-tv-browse-${key}-v2`);
+      return undefined;
+    }
+    return cached.data;
+  } catch { return undefined; }
+}
+
 const browseQuery = (key: BrowseKey) =>
   queryOptions({
     queryKey: ["browse", key],
     queryFn: () => getBrowse({ data: { category: BROWSE[key].category, african: BROWSE[key].african } }),
-    staleTime: 60_000,
+    staleTime: 5 * 60_000,
+    gcTime: BROWSE_CACHE_MAX_AGE,
+    retry: 1,
   });
 
 export const Route = createFileRoute("/browse/$category")({
@@ -39,7 +56,12 @@ export const Route = createFileRoute("/browse/$category")({
 function Browse() {
   const { category } = Route.useParams();
   const key = category as BrowseKey;
-  const { data } = useSuspenseQuery(browseQuery(key));
+  const { data = [] } = useQuery({ ...browseQuery(key), initialData: () => readBrowseCache(key), refetchOnMount: "always" });
+  useEffect(() => {
+    if (!data.length) return;
+    try { window.localStorage.setItem(`plum-tv-browse-${key}-v2`, JSON.stringify({ savedAt: Date.now(), data })); }
+    catch (error) { console.warn("PLUM TV could not save this browse category", error); }
+  }, [data, key]);
   // Keep the browse catalogue visible even if a server-function response is empty.
   // Merge the public static import batch with Neon results without duplicating titles.
   const fallback = STATIC_IMPORTED_MOVIES.filter((title) =>
