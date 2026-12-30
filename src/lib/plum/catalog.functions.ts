@@ -218,7 +218,7 @@ function mergeExternalMovies(database:Title[],external:Title[]):Title[]{
  return [...enriched,...external.filter(movie=>!existing.has(movie.title.trim().toLowerCase()))].sort((a,b)=>createdAtTimestamp(b.created_at)-createdAtTimestamp(a.created_at));
 }
 
-export type HomeData={featured:Title[];trending:Title[];recent:Title[];popularMovies:Title[];african:Title[];series:Title[];drama:Title[];sports:Title[];shorts:Title[];featuredSoaps:Title[];channels:Channel[]};
+export type HomeData={featured:Title[];trending:Title[];recent:Title[];popularMovies:Title[];dailySoaps:Title[];african:Title[];series:Title[];drama:Title[];sports:Title[];shorts:Title[];featuredSoaps:Title[];channels:Channel[]};
 export const getHome=createServerFn({method:"GET"}).handler(async():Promise<HomeData>=>{
  let titles: readonly unknown[] = [];
  let channelRows: readonly unknown[] = [];
@@ -239,12 +239,15 @@ export const getHome=createServerFn({method:"GET"}).handler(async():Promise<Home
  const all=applyMetadataOverrides([...titles] as unknown as Title[]);
  const views=[...all].sort((a,b)=>b.views-a.views);
  const take=(items:Title[])=>items.slice(0,16);
- return {featured:withoutPublicViewsList(all.filter(t=>t.is_featured).slice(0,8)),trending:withoutPublicViewsList(take(views.filter(t=>t.views>0))),recent:withoutPublicViewsList(take(all)),popularMovies:withoutPublicViewsList(take(views.filter(t=>t.category==="movie"))),african:withoutPublicViewsList(take(all.filter(t=>t.is_african))),series:withoutPublicViewsList(take(all.filter(t=>t.category==="series"))),drama:withoutPublicViewsList(take(all.filter(t=>t.category==="drama"))),sports:withoutPublicViewsList(take(all.filter(t=>t.category==="sports"))),shorts:withoutPublicViewsList(take(all.filter(t=>t.category==="shorts"))),featuredSoaps:withoutPublicViewsList(take(all.filter(t=>t.category==="series"&&t.is_featured))),channels:mergeChannels(channelRows as unknown as Channel[]).filter(channel=>{
+ const recent=all.slice(0,8);
+ const recentIds=new Set(recent.map(title=>title.id));
+ const soapNames=["uzalo","generations","skeem saam","skeem sami","isitha","the four of us"];
+ const dailySoaps=soapNames.map(name=>all.find(title=>title.title.toLowerCase().includes(name))).filter((title):title is Title=>Boolean(title)).filter((title,index,items)=>items.findIndex(item=>item.id===title.id)===index);
+ return {featured:withoutPublicViewsList(all.filter(t=>t.is_featured).slice(0,12)),trending:withoutPublicViewsList(take(views.filter(t=>t.views>0))),recent:withoutPublicViewsList(recent),popularMovies:withoutPublicViewsList(take(views.filter(t=>t.category==="movie"&&!recentIds.has(t.id)))),dailySoaps:withoutPublicViewsList(dailySoaps),african:withoutPublicViewsList(take(all.filter(t=>t.is_african))),series:withoutPublicViewsList(take(all.filter(t=>t.category==="series"))),drama:withoutPublicViewsList(take(all.filter(t=>t.category==="drama"))),sports:withoutPublicViewsList(take(all.filter(t=>t.category==="sports"))),shorts:withoutPublicViewsList(take(all.filter(t=>t.category==="shorts"))),featuredSoaps:withoutPublicViewsList(take(all.filter(t=>t.category==="series"&&t.is_featured))),channels:mergeChannels(channelRows as unknown as Channel[]).filter(channel=>{
   const builtin=BUILTIN_CHANNELS.find(entry=>entry.channel.slug.toLowerCase()===channel.slug.toLowerCase());
   return !builtin||Boolean(builtin.streamUrl);
  })};
 });
-
 export const getBrowse=createServerFn({method:"GET"}).inputValidator((d:{category:string|null;african:boolean})=>d).handler(async({data}):Promise<Title[]>=>{
  let rows: readonly unknown[] = [];
  try { const db=getDb(); rows=data.category&&data.african?await db`select * from public.plum_titles where is_published=true and category=${data.category} and is_african=true order by created_at desc limit 500`:data.category?await db`select * from public.plum_titles where is_published=true and category=${data.category} order by created_at desc limit 500`:data.african?await db`select * from public.plum_titles where is_published=true and is_african=true order by created_at desc limit 500`:await db`select * from public.plum_titles where is_published=true order by created_at desc limit 500`; } catch(error) { console.error("PLUM browse catalogue database unavailable; using local catalogue fallback:",error); }
