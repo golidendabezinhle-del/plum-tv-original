@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { BulkMediaImport } from "@/components/plum/admin/BulkMediaImport";
+import { DriveSeriesFolderUpload } from "@/components/plum/admin/DriveSeriesFolderUpload";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/admin/upload")({
@@ -20,6 +21,7 @@ function UploadContent() {
           <Button variant="outline" asChild><Link to="/admin">Back to Content</Link></Button>
         </div>
       </div>
+      <div className="mb-6"><DriveSeriesFolderUpload /></div>
       <BulkMediaImport />
     </div>
   );
