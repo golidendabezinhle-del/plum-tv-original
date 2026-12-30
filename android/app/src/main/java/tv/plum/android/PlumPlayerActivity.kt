@@ -16,6 +16,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.MimeTypes
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
@@ -40,7 +41,7 @@ class PlumPlayerActivity : ComponentActivity() {
         CookieManager.getInstance().getCookie(streamUrl)?.takeIf { it.isNotBlank() }?.let {
             requestHeaders["Cookie"] = it
         }
-        val dataSourceFactory = DefaultHttpDataSource.Factory()
+        val httpDataSourceFactory = DefaultHttpDataSource.Factory()
             .setUserAgent(android.webkit.WebSettings.getDefaultUserAgent(this))
             .setAllowCrossProtocolRedirects(true)
             .setDefaultRequestProperties(requestHeaders)
@@ -56,9 +57,11 @@ class PlumPlayerActivity : ComponentActivity() {
         }
         val mediaItem = mediaItemBuilder.build()
 
+        // DefaultDataSource supports content:// and file:// downloads as well as HTTP/HLS.
+        val mediaDataSourceFactory = DefaultDataSource.Factory(this, httpDataSourceFactory)
         player = ExoPlayer.Builder(this)
             .setLoadControl(loadControl)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(mediaDataSourceFactory))
             .build()
             .also {
                 it.addListener(object : Player.Listener {

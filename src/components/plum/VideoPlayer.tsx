@@ -22,7 +22,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type HlsType from "hls.js";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { saveRecordedProgram } from "@/lib/plum/recording.functions";
 import { uploadMedia } from "@/lib/plum/upload";
 import { classifySource, type SourceType } from "@/lib/plum/source";
 import { formatTime } from "@/lib/plum/format";
@@ -138,17 +138,73 @@ export function VideoPlayer(props: Props) {
 
   const [origin, setOrigin] = useState("https://plum.tv");
   useEffect(() => setOrigin(window.location.origin), []);
-  const info = useMemo(() => classifySource(src, origin, storedType), [src, origin, storedType]);
+  const [resolvedVcdnSrc, setResolvedVcdnSrc] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    setResolvedVcdnSrc(null);
+    let parsed: URL | null = null;
+    try { parsed = new URL(src); } catch { /* not an absolute URL */ }
+    if (parsed?.hostname === "embed.vcdn.me") {
+      void fetch(`/api/vcdn-playback?url=${encodeURIComponent(src)}`, { credentials: "same-origin", cache: "no-store" })
+        .then(async (response) => {
+          if (!response.ok) return null;
+          const data = await response.json() as { playbackUrl?: string };
+          return typeof data.playbackUrl === "string" ? data.playbackUrl : null;
+        })
+        .then((url) => { if (active && url) setResolvedVcdnSrc(url); })
+        .catch(() => { /* keep the VCDN embed as a fallback if direct playback is unavailable */ });
+    }
+    return () => { active = false; };
+  }, [src]);
+  const playableSrc = resolvedVcdnSrc ?? src;
+  const nativeBridgeAvailable =
+    typeof window !== "undefined" &&
+    typeof (window as Window & { PlumNative?: { playStream?: (url: string, title: string, startAtSeconds: number) => void } }).PlumNative?.playStream === "function";
+  const info = useMemo(() => {
+    const classified = classifySource(playableSrc, origin, resolvedVcdnSrc ? "hls" : storedType);
+    // In the Android APK, Google Drive must stay inside its own preview player.
+    // Do not pass Drive's download endpoint to the native Media3 player.
+    if (!nativeBridgeAvailable) return classified;
+    try {
+      const parsed = new URL(playableSrc, origin);
+      const host = parsed.hostname.toLowerCase().replace(/^www[.]/, "");
+      if (host !== "drive.google.com" && host !== "docs.google.com") return classified;
+      const pathParts = parsed.pathname.split("/").filter(Boolean);
+      const id = pathParts[0] === "file" && pathParts[1] === "d"
+        ? pathParts[2]
+        : parsed.searchParams.get("id");
+      if (!id || !/^[A-Za-z0-9_-]{10,}$/.test(id)) return classified;
+      const preview = new URL(`https://drive.google.com/file/d/${id}/preview`);
+      const resourceKey = parsed.searchParams.get("resourcekey");
+      if (resourceKey) preview.searchParams.set("resourcekey", resourceKey);
+      return { type: "embed" as const, url: preview.href };
+    } catch {
+      return classified;
+    }
+  }, [playableSrc, origin, storedType, resolvedVcdnSrc, nativeBridgeAvailable]);
   const [forceEmbed, setForceEmbed] = useState(false);
   const mode: SourceType = forceEmbed ? "embed" : info.type;
   const broadcast = !!livePosition;
   // External players can't be seeked from here; ask them to start at the live point instead.
   const embedUrl = useMemo(() => {
-    if (!broadcast || startAt < 2) return info.url;
+    let base = info.url;
+    try {
+      const parsed = new URL(info.url);
+      if (parsed.hostname === "drive.google.com" && parsed.pathname === "/uc") {
+        const id = parsed.searchParams.get("id");
+        if (id) {
+          const preview = new URL(`https://drive.google.com/file/d/\${id}/preview`);
+          const resourceKey = parsed.searchParams.get("resourcekey");
+          if (resourceKey) preview.searchParams.set("resourcekey", resourceKey);
+          base = preview.href;
+        }
+      }
+    } catch { /* keep the original embed URL */ }
+    if (!broadcast || startAt < 2) return base;
     const sec = Math.floor(startAt);
-    if (/youtube(-nocookie)?\.com\/embed\//.test(info.url)) return `${info.url}&start=${sec}`;
-    if (/player\.vimeo\.com\/video\//.test(info.url)) return `${info.url}#t=${sec}s`;
-    return info.url;
+    if (/youtube(-nocookie)?\.com\/embed\//.test(base)) return `\${base}&start=\${sec}`;
+    if (/player\.vimeo\.com\/video\//.test(base)) return `\${base}#t=\${sec}s`;
+    return base;
   }, [broadcast, startAt, info.url]);
 
   const [playerMode, setPlayerMode] = useState<1 | 2>(1);
@@ -278,7 +334,8 @@ export function VideoPlayer(props: Props) {
         }
         const hls = new Hls({
           enableWorker: true,
-          xhrSetup: (xhr) => { xhr.withCredentials = true; },
+          // Public live-TV CDNs use wildcard CORS; do not send cross-origin credentials.
+          xhrSetup: (xhr) => { xhr.withCredentials = false; },
           startPosition: startAt > (broadcast ? 1 : 5) ? startAt : -1,
           capLevelToPlayerSize: true,
           // Mobile-data-friendly defaults: keep a short buffer and cap auto quality at 480p where available.
@@ -436,9 +493,18 @@ export function VideoPlayer(props: Props) {
     };
     const onErr = () => {
       if (hlsRef.current) return;
+      try {
+        const failedUrl = new URL(info.url);
+        if (failedUrl.hostname === "drive.google.com" && failedUrl.pathname === "/uc") {
+          setWaiting(false);
+          setError("Google Drive did not provide a playable video stream. PLUM has kept its own player open instead of switching to Google's preview. This file needs a direct streaming source or to be hosted on PLUM's video storage.");
+          return;
+        }
+      } catch { /* use normal media error handling */ }
       const code = v.error?.code;
       if (mode === "unknown" && code === 4 && !broadcast) {
-        setForceEmbed(true); // External embeds cannot be synchronized to a shared TV schedule.
+        setWaiting(false);
+        setError("This link is a web page rather than a playable video stream. Use a direct MP4 or HLS (.m3u8) source for PLUM's custom controls.");
         return;
       }
       if (mode === "unknown" && code === 4 && broadcast) {
@@ -495,7 +561,7 @@ export function VideoPlayer(props: Props) {
       v.textTracks.removeEventListener("addtrack", onTracks);
       v.textTracks.removeEventListener("removetrack", onTracks);
     };
-  }, [mode, startAt, broadcast, livePosition, onProgress, onPlayStart, onEnded, next, autoNext, nextMode]);
+  }, [mode, info.url, startAt, broadcast, livePosition, onProgress, onPlayStart, onEnded, next, autoNext, nextMode]);
 
   // Save progress on leave
   useEffect(() => {
@@ -587,32 +653,9 @@ export function VideoPlayer(props: Props) {
           const safeBase = episodeName.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 60) || "recorded-program";
           const file = new File([blob], `${safeBase}-${Date.now()}.webm`, { type: blob.type || "video/webm" });
           const videoUrl = await uploadMedia("videos", file, setRecordingProgress);
-          storagePath = videoUrl.replace(/^\/media\/videos\//, "");
-          const { data: newTitle, error: titleError } = await supabase.from("titles").insert({
-            title: episodeName,
-            description: `Recorded from ${channelName}. Pending administrator approval.`,
-            category: "series",
-            poster_url: poster ?? null,
-            is_published: false,
-            is_featured: false,
-          }).select("id").single();
-          if (titleError || !newTitle) throw titleError || new Error("Could not create the pending episode title.");
-          titleId = newTitle.id;
-          const { error: episodeError } = await supabase.from("episodes").insert({
-            title_id: titleId,
-            season: 1,
-            episode_number: 1,
-            name: episodeName,
-            description: `Recorded from ${channelName}. Review and publish this title in PLUM TV Admin.`,
-            video_url: videoUrl,
-            source_type: "video",
-            thumbnail_url: poster ?? null,
-          });
-          if (episodeError) throw episodeError;
+          await saveRecordedProgram({ data: { title: episodeName, channelName, posterUrl: poster ?? null, videoUrl } });
           toast.success("Recording uploaded as a draft episode. Approve it in Admin → Content to publish.");
         } catch (error) {
-          if (titleId) await supabase.from("titles").delete().eq("id", titleId);
-          if (storagePath) await supabase.storage.from("videos").remove([storagePath]);
           toast.error(error instanceof Error ? error.message : "Could not save the recording.");
         } finally {
           setRecordingState("idle");
@@ -849,8 +892,52 @@ export function VideoPlayer(props: Props) {
   const showControls = controls || !playing || !!error;
   const iconBtn = "rounded-full border border-white/15 bg-white/10 p-2 text-white shadow-lg backdrop-blur-xl transition-all hover:bg-white/20 active:scale-95 focus-visible:bg-white/20";
 
+  const isNativeDriveEmbed = nativeBridgeAvailable && mode === "embed" && (() => {
+    try {
+      const parsed = new URL(embedUrl);
+      const pathParts = parsed.pathname.split("/").filter(Boolean);
+      return parsed.hostname === "drive.google.com" &&
+        pathParts[0] === "file" &&
+        pathParts[1] === "d" &&
+        !!pathParts[2] &&
+        pathParts[3] === "preview";
+    } catch {
+      return false;
+    }
+  })();
+
   // ---------- Embedded external player ----------
   if (mode === "embed") {
+    if (isNativeDriveEmbed) {
+      return (
+        <div ref={rootRef} className="fixed inset-0 z-50 overflow-hidden bg-black">
+          <iframe
+            key={embedUrl}
+            src={embedUrl}
+            title={title}
+            className="absolute inset-0 h-full w-full border-0 bg-black"
+            style={{ filter: `brightness(${brightness})` }}
+            allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+            allowFullScreen
+            referrerPolicy="no-referrer-when-downgrade"
+          />
+          {/* Cover Google Drive's external-open shortcut; keep its lower fullscreen control accessible. */}
+          <div
+            aria-hidden="true"
+            className="absolute right-2 top-3 z-20 h-20 w-20 rounded-full bg-black"
+          />
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Back to PLUM TV"
+            className="absolute left-3 top-3 z-20 flex items-center gap-2 rounded-full border border-white/15 bg-black/55 px-3 py-2 text-white shadow-lg backdrop-blur-md"
+          >
+            <ArrowLeft className="h-5 w-5" />
+            <span className="text-xs font-semibold tracking-wide">PLUM TV</span>
+          </button>
+        </div>
+      );
+    }
     return (
       <div ref={rootRef} className="fixed inset-0 z-50 flex flex-col bg-background">
         <div className="flex items-center gap-3 bg-charcoal px-3 py-2" data-player-controls>
@@ -913,7 +1000,7 @@ export function VideoPlayer(props: Props) {
         data-own-arrows
       >
         <video
-          crossOrigin="use-credentials"
+          crossOrigin={info.url.includes("drive.google.com/uc?") ? undefined : "use-credentials"}
           ref={videoRef}
           className="absolute inset-0 h-full w-full bg-black object-contain"
           style={{ filter: `brightness(${brightness})` }}

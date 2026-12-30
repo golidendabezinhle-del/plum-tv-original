@@ -12,6 +12,20 @@ const VIDEO_EXT = /\.(mp4|m4v|webm|mov|ogv|ogg|mkv)$/i;
 const HLS_EXT = /\.m3u8$/i;
 const DASH_EXT = /\.mpd$/i;
 
+function googleDriveDirect(u: URL): string | null {
+  const host = u.hostname.toLowerCase().replace(/^www\./, "");
+  if (host !== "drive.google.com" && host !== "docs.google.com") return null;
+  const filePath = u.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]{10,})(?:\/|$)/);
+  const id = filePath?.[1] ?? u.searchParams.get("id");
+  if (!id || !/^[A-Za-z0-9_-]{10,}$/.test(id)) return null;
+  const direct = new URL("https://drive.google.com/uc");
+  direct.searchParams.set("export", "download");
+  direct.searchParams.set("id", id);
+  const resourceKey = u.searchParams.get("resourcekey");
+  if (resourceKey) direct.searchParams.set("resourcekey", resourceKey);
+  return direct.href;
+}
+
 function youtubeEmbed(u: URL): string | null {
   const host = u.hostname.replace(/^www\.|^m\./, "");
   let id: string | null = null;
@@ -55,6 +69,16 @@ export function classifySource(raw: string | null | undefined, appOrigin: string
     return { type: "invalid", url };
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return { type: "invalid", url };
+
+  // Try Google's direct-download endpoint in PLUM's HTML5 player first.
+  // If Drive blocks direct playback, VideoPlayer falls back to Google's preview.
+  const driveDirect = googleDriveDirect(parsed);
+  if (driveDirect) return { type: "video", url: driveDirect };
+
+  // VCDN's hosted player is an iframe, not a raw video file.
+  if (parsed.hostname === "embed.vcdn.me" && parsed.pathname.split("/").filter(Boolean).length >= 1) {
+    return { type: "embed", url: parsed.href };
+  }
 
   const sameOrigin = parsed.origin === new URL(appOrigin).origin;
   const live = parsed.pathname.match(/^\/live\/([^/]+)\/?$/);
@@ -105,10 +129,6 @@ export function resolvePrumSportPlaybackUrl(dynamicUrl: string, databaseUrl: str
   if (!databaseUrl) return "";
   try {
     const saved = new URL(databaseUrl);
-    // Siya Studios is the active publisher for the PLUM TV exclusive channel.
-    // Preserve its real HLS playback path instead of rewriting it to an idle feed.
-    // Old phone Quick Tunnel URLs expire when Termux restarts. Keep PLUM
-    // Exclusive on the stable Railway HLS endpoint instead of reviving them.
     if (
       /^(?:[a-z0-9-]+\.trycloudflare\.com|[a-z0-9-]+\.app\.lhr\.life)$/i.test(saved.hostname) &&
       saved.pathname === "/plum-screen/live.m3u8"

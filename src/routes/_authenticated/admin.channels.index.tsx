@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Radio, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { listAdminChannels, updateAdminChannel, deleteAdminChannel } from "@/lib/plum/admin-catalog.functions";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Spinner } from "@/components/plum/Media";
@@ -25,23 +25,19 @@ function ChannelsAdmin() {
   const { data, isLoading } = useQuery({
     queryKey: key,
     queryFn: async () => {
-      const { data, error } = await supabase.from("channels").select("*, channel_items(count)").order("sort_order").order("created_at");
-      if (error) throw error;
-      return data;
+      return listAdminChannels();
     },
   });
   const update = useMutation({
     mutationFn: async ({ id, is_published }: { id: string; is_published: boolean }) => {
-      const { error } = await supabase.from("channels").update({ is_published }).eq("id", id);
-      if (error) throw error;
+      await updateAdminChannel({ data: { id, is_published } });
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: key }),
     onError: (e) => toast.error((e as Error).message),
   });
   const remove = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("channels").delete().eq("id", id);
-      if (error) throw error;
+      await deleteAdminChannel({ data: { id } });
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: key }),
     onError: (e) => toast.error((e as Error).message),
@@ -65,7 +61,7 @@ function ChannelsAdmin() {
         {!isLoading && !data?.length && <div className="rounded-lg border border-dashed border-border py-16 text-center text-muted-foreground">No channels yet.</div>}
         <ul className="divide-y divide-border rounded-lg border border-border">
           {data?.map((c) => {
-            const count = (c.channel_items as unknown as { count: number }[])[0]?.count ?? 0;
+            const count = c.item_count ?? 0;
             return (
               <li key={c.id} className="flex flex-wrap items-center gap-3 p-3">
                 <div className="flex h-12 w-20 items-center justify-center overflow-hidden rounded bg-charcoal">

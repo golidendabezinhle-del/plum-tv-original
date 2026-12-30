@@ -9,9 +9,9 @@ export function normalizeViewerPhone(value: string): string {
 
 export const viewerCredentials = z.object({
   phone: z.string().max(40).transform(normalizeViewerPhone).pipe(z.string().regex(/^\+[1-9]\d{7,14}$/, "Enter a complete mobile number, including country code.")),
-  secret: z.string().min(8, "Your secret needs at least 8 characters.").refine(s => new TextEncoder().encode(s).length <= 72, "Your secret is too long.").refine(s => !/^\d+$/.test(s), "Include a letter or symbol in your secret."),
+  pin: z.string().regex(/^\d{6}$/, "Your PIN must be exactly 6 digits."),
   signup: z.boolean(),
 });
 export const viewerIdentity = z.object({ phone: z.string() }).nullable();
 export const VIEWER_SESSION_KEY = ["viewer-session"] as const;
-export const VIEWER_HELP_URL = "https://wa.me/27683177578?text=" + encodeURIComponent("Hi PLUM TV, I need help signing in to my phone account. Please help me recover access.");
+export const VIEWER_HELP_URL = "https://wa.me/27612356789?text=" + encodeURIComponent("Hi PLUM TV, I need help signing in to my phone account. Please help me recover access.");

@@ -1,0 +1,73 @@
+name: PLUM TV web validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - plum-neon-migration-2026-12-22
+    paths:
+      - "src/**"
+      - "termux-upload-centre/**"
+      - "drizzle/**"
+      - "scripts/**"
+      - "NEON_MIGRATION.md"
+      - "package.json"
+      - "bun.lockb"
+      - "vite.config.ts"
+      - "tsconfig.json"
+      - ".github/workflows/web-ci.yml"
+  pull_request:
+    paths:
+      - "src/**"
+      - "termux-upload-centre/**"
+      - "drizzle/**"
+      - "package.json"
+      - "bun.lockb"
+      - "vite.config.ts"
+      - "tsconfig.json"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: plum
+          POSTGRES_PASSWORD: plum
+          POSTGRES_DB: plum
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U plum -d plum"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://plum:plum@localhost:5432/plum
+      DATABASE_SSL: disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: bun install
+      - name: Apply all PLUM Neon migrations to CI PostgreSQL
+        run: bun run db:migrate
+      - name: Check Termux upload server syntax
+        run: node --check termux-upload-centre/server.js
+      - name: Build web application
+        if: always()
+        run: bun run build
+      - name: Run tests
+        run: bun run test
+      - name: Type-check
+        if: always()
+        run: bunx tsc --noEmit

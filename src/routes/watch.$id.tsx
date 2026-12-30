@@ -1,16 +1,25 @@
-import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect, useNavigate } from "@tanstack/react-router";
 import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getTitle } from "@/lib/plum/catalog.functions";
 import { VideoPlayer } from "@/components/plum/VideoPlayer";
 import { getProgress, getProgressEntry, saveProgress } from "@/lib/plum/progress";
 import { useBack } from "@/lib/plum/use-back";
-import { supabase } from "@/integrations/supabase/client";
+import { recordPlumView } from "@/lib/plum/playback.functions";
 import { beginPlaybackTracking } from "@/lib/plum/playback-tracking";
+import { getViewerSession } from "@/lib/plum/viewer-auth.functions";
+import { currentPlumSession } from "@/lib/plum/auth.functions";
 
 const titleQuery = (id: string) => queryOptions({ queryKey: ["title", id], queryFn: () => getTitle({ data: { id } }) });
 
 export const Route = createFileRoute("/watch/$id")({
+  beforeLoad: async ({ location }) => {
+    const [viewer, admin] = await Promise.all([getViewerSession(), currentPlumSession()]);
+    if (!viewer && admin?.["is_admin"] !== true) {
+      const redirectTo = location.pathname + location.searchStr + location.hash;
+      throw redirect({ to: "/join", search: { redirect: redirectTo } });
+    }
+  },
   validateSearch: (s: Record<string, unknown>) => ({ ep: typeof s["ep"] === "string" ? s["ep"] : undefined }),
   loader: async ({ context, params }) => {
     const d = await context.queryClient.ensureQueryData(titleQuery(params.id));
@@ -22,7 +31,7 @@ export const Route = createFileRoute("/watch/$id")({
       { title: loaderData ? `Watch ${loaderData.name} — PLUM TV` : "Watch — PLUM TV" },
       { name: "description", content: loaderData ? `Watch ${loaderData.name} free on PLUM TV.` : "Watch on PLUM TV." },
       { property: "og:title", content: loaderData ? `Watch ${loaderData.name}` : "Watch on PLUM TV" },
-      { property: "og:description", content: "Stream free on PLUM TV. No sign-up." },
+      { property: "og:description", content: "Sign in to your PLUM TV account to watch." },
       { property: "og:type", content: "video.other" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "robots", content: "noindex" },
@@ -76,8 +85,7 @@ function Watch() {
     playbackStop.current?.();
     playbackStop.current = beginPlaybackTracking("title", id);
     if (!id.startsWith("termux-") && !id.startsWith("plum-series-") && !id.startsWith("plum-import-")) {
-      void supabase.rpc("record_view", { _title_id: id }).then(({ error }) => {
-        if (error) { console.warn("PLUM TV play count unavailable:", error.message); return; }
+      void recordPlumView({ data: { titleId: id } }).then(() => {
         for (const key of [["title", id], ["home"], ["browse"], ["search"], ["admin", "titles"], ["admin", "audience-counts"]]) {
           void queryClient.invalidateQueries({ queryKey: key });
         }

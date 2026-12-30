@@ -5,10 +5,12 @@ import android.app.Activity
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.Color as AndroidColor
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.os.Build
 import android.os.Environment
 import android.os.Bundle
@@ -45,7 +47,7 @@ import androidx.activity.ComponentActivity
 class MainActivity : ComponentActivity() {
     companion object {
         private const val WEBSITE_URL = "https://plum.aclclouds.online/"
-        private const val WEBSITE_HOST = "plum.aclclouds.online"
+        private val WEBSITE_HOSTS = setOf("plum.aclclouds.online")
         private const val FILE_CHOOSER_REQUEST = 4107
         @Volatile
         private var activeActivity: MainActivity? = null
@@ -68,8 +70,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private lateinit var loading: ProgressBar
     private var fileCallback: android.webkit.ValueCallback<Array<Uri>>? = null
+    private var selectedUploadUris: List<Uri> = emptyList()
     private var fullscreenView: View? = null
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
+    private var orientationBeforeFullscreen: Int = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -111,8 +115,33 @@ class MainActivity : ComponentActivity() {
         setContentView(root)
 
         configureWebView()
-        val restored = savedInstanceState?.let { webView.restoreState(it) }
-        if (restored == null) webView.loadUrl(WEBSITE_URL)
+        // Always start from the official PLUM domain; do not restore an old hosted URL.
+        webView.loadUrl(websiteDeepLink(intent) ?: WEBSITE_URL)
+    }
+
+    private fun websiteDeepLink(source: Intent?): String? {
+        val uri = source?.data ?: return null
+        val scheme = uri.scheme?.lowercase()
+        val host = uri.host?.lowercase() ?: return null
+        if (scheme != "https" || host !in WEBSITE_HOSTS) return null
+        // When PLUM is already installed, resolve the shared download-page URL
+        // straight to the selected title inside the app.
+        if (uri.path == "/get-app") {
+            val target = uri.getQueryParameter("continue")
+            if (target != null && target.startsWith("/title/") && !target.startsWith("//") &&
+                !target.contains("\\") && !target.contains('\n') && !target.contains('\r')) {
+                return "https://$host$target"
+            }
+        }
+        return uri.toString()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        websiteDeepLink(intent)?.let { url ->
+            if (::webView.isInitialized) webView.loadUrl(url)
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -145,12 +174,20 @@ class MainActivity : ComponentActivity() {
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                // Keep cross-origin iframe navigation inside WebView. Google Drive's
+                // preview player is an iframe and must not be kicked out to a browser.
+                if (!request.isForMainFrame) return false
                 return handleNavigation(request.url)
             }
 
             @Deprecated("Deprecated in Android API")
             override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
-                return handleNavigation(Uri.parse(url))
+                val uri = Uri.parse(url)
+                val host = uri.host?.lowercase().orEmpty()
+                if (host == "drive.google.com" || host == "docs.google.com" || host == "accounts.google.com") {
+                    return false
+                }
+                return handleNavigation(uri)
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
@@ -266,21 +303,27 @@ class MainActivity : ComponentActivity() {
                 fileCallback?.onReceiveValue(null)
                 fileCallback = callback
 
-                val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                val acceptedTypes = chooserMimeTypes(params.acceptTypes)
+                val includesFileExtensions = params.acceptTypes.any { type ->
+                    type.split(",").any { it.trim().startsWith(".") }
+                }
+                val pickerType = if (includesFileExtensions) "*/*" else chooserMimeType(params.acceptTypes)
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
-                    type = chooserMimeType(params.acceptTypes)
+                    type = pickerType
                     putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                        putExtra(Intent.EXTRA_MIME_TYPES, chooserMimeTypes(params.acceptTypes))
-                    }
+                    if (!includesFileExtensions) putExtra(Intent.EXTRA_MIME_TYPES, acceptedTypes)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
                 }
                 return try {
-                    startActivityForResult(Intent.createChooser(intent, "Choose PLUM TV media"), FILE_CHOOSER_REQUEST)
+                    startActivityForResult(Intent.createChooser(intent, "Choose videos from Gallery or Files"), FILE_CHOOSER_REQUEST)
                     true
-                } catch (_: ActivityNotFoundException) {
+                } catch (error: Exception) {
                     fileCallback = null
                     callback.onReceiveValue(null)
-                    Toast.makeText(this@MainActivity, "No file picker is available on this device.", Toast.LENGTH_LONG).show()
+                    android.util.Log.e("PLUM TV", "Could not open Android document picker", error)
+                    Toast.makeText(this@MainActivity, "PLUM could not open your files. Please try Gallery or Files again.", Toast.LENGTH_LONG).show()
                     false
                 }
             }
@@ -290,6 +333,8 @@ class MainActivity : ComponentActivity() {
                     callback.onCustomViewHidden()
                     return
                 }
+                orientationBeforeFullscreen = requestedOrientation
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                 fullscreenView = view
                 fullscreenCallback = callback
                 webView.visibility = View.GONE
@@ -320,6 +365,11 @@ class MainActivity : ComponentActivity() {
                 Toast.makeText(this, "Download could not start: ${error.message}", Toast.LENGTH_LONG).show()
             }
         })
+
+        // Make the APK feel like a dedicated streaming app: prevent WebView's
+        // long-press text selection and the browser-style copy/paste action menu.
+        webView.isLongClickable = false
+        webView.setOnLongClickListener { true }
 
         webView.isFocusable = true
         webView.isFocusableInTouchMode = true
@@ -366,7 +416,164 @@ class MainActivity : ComponentActivity() {
         return id
     }
 
+    private fun uploadBridgeCallback(callbackId: String, payload: String) {
+        val safeId = callbackId.filter { it.isLetterOrDigit() || it == '_' || it == '-' }
+        if (safeId.isBlank()) return
+        val encoded = JSONObject.quote(payload)
+        runOnUiThread {
+            if (::webView.isInitialized) {
+                webView.evaluateJavascript(
+                    "window.__plumUploadCallbacks && window.__plumUploadCallbacks['" + safeId + "'] && window.__plumUploadCallbacks['" + safeId + "'](JSON.parse(" + encoded + "));",
+                    null
+                )
+            }
+        }
+    }
+
+    private fun uploadBridgeError(callbackId: String, message: String) {
+        uploadBridgeCallback(callbackId, JSONObject().put("type", "error").put("message", message).toString())
+    }
+
+    private fun validateUploadBase(raw: String): String {
+        val base = raw.trim().trimEnd('/')
+        val uri = Uri.parse(base)
+        require(uri.scheme == "http" && (uri.host == "127.0.0.1" || uri.host == "localhost")) {
+            "Use the local phone Upload Centre address (http://127.0.0.1:4173)."
+        }
+        return base
+    }
+
+    private fun findChosenVideo(name: String, size: Long): Uri? {
+        return selectedUploadUris.firstOrNull { uri ->
+            try {
+                contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+                    if (!cursor.moveToFirst()) return@use false
+                    val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    val actualName = if (nameIndex >= 0) cursor.getString(nameIndex) else null
+                    val actualSize = if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) cursor.getLong(sizeIndex) else -1L
+                    actualName == name && (actualSize < 0L || actualSize == size)
+                } ?: false
+            } catch (_: Exception) { false }
+        }
+    }
+
+    private fun nativeCheckUploadHealth(baseUrl: String, callbackId: String): Boolean {
+        return try {
+            val base = validateUploadBase(baseUrl)
+            Thread {
+                var connection: java.net.HttpURLConnection? = null
+                try {
+                    connection = java.net.URL(base + "/api/health").openConnection() as java.net.HttpURLConnection
+                    connection.requestMethod = "GET"
+                    connection.connectTimeout = 6000
+                    connection.readTimeout = 10000
+                    val status = connection.responseCode
+                    val body = (if (status in 200..299) connection.inputStream else connection.errorStream)
+                        ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    if (status !in 200..299) {
+                        uploadBridgeError(callbackId, "Phone Upload Centre health check failed (HTTP " + status + ").")
+                    } else {
+                        val payload = JSONObject().put("type", "done").put("data", JSONObject(body)).toString()
+                        uploadBridgeCallback(callbackId, payload)
+                    }
+                } catch (error: Exception) {
+                    uploadBridgeError(callbackId, "Cannot reach phone Upload Centre: " + (error.message ?: "connection failed"))
+                } finally {
+                    connection?.disconnect()
+                }
+            }.start()
+            true
+        } catch (error: Exception) {
+            uploadBridgeError(callbackId, error.message ?: "Invalid Upload Centre address.")
+            true
+        }
+    }
+
+    private fun nativeUploadVideo(
+        baseUrl: String,
+        fileName: String,
+        fileSize: Long,
+        storage: String,
+        title: String,
+        contentKind: String,
+        callbackId: String
+    ): Boolean {
+        return try {
+            val base = validateUploadBase(baseUrl)
+            require(storage == "internal" || storage == "sd") { "Invalid phone storage destination." }
+            require(contentKind == "movie" || contentKind == "episode") { "Invalid video category." }
+            val uri = findChosenVideo(fileName, fileSize)
+                ?: throw IllegalStateException("The selected Android video could not be found. Please choose it again.")
+            Thread {
+                var connection: java.net.HttpURLConnection? = null
+                try {
+                    val mime = contentResolver.getType(uri) ?: "application/octet-stream"
+                    connection = java.net.URL(base + "/api/upload").openConnection() as java.net.HttpURLConnection
+                    connection.requestMethod = "POST"
+                    connection.doOutput = true
+                    connection.connectTimeout = 15000
+                    connection.readTimeout = 0
+                    connection.setFixedLengthStreamingMode(fileSize)
+                    connection.setRequestProperty("Content-Type", mime)
+                    connection.setRequestProperty("x-file-name", Uri.encode(fileName))
+                    connection.setRequestProperty("x-video-title", Uri.encode(title))
+                    connection.setRequestProperty("x-storage-target", storage)
+                    connection.setRequestProperty("x-content-kind", contentKind)
+                    val input = contentResolver.openInputStream(uri)
+                        ?: throw IllegalStateException("Android could not open the selected video.")
+                    connection.outputStream.use { output ->
+                        input.use { stream ->
+                            val buffer = ByteArray(256 * 1024)
+                            var sent = 0L
+                            var lastPercent = -1
+                            while (true) {
+                                val count = stream.read(buffer)
+                                if (count < 0) break
+                                output.write(buffer, 0, count)
+                                sent += count
+                                if (fileSize > 0L) {
+                                    val percent = (sent * 99L / fileSize).toInt().coerceIn(0, 99)
+                                    if (percent != lastPercent) {
+                                        lastPercent = percent
+                                        uploadBridgeCallback(
+                                            callbackId,
+                                            JSONObject().put("type", "progress").put("percent", percent).toString()
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    val status = connection.responseCode
+                    val body = (if (status in 200..299) connection.inputStream else connection.errorStream)
+                        ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    if (status !in 200..299) {
+                        uploadBridgeError(callbackId, "Phone storage upload failed (HTTP " + status + "): " + body.take(300))
+                    } else {
+                        uploadBridgeCallback(callbackId, JSONObject().put("type", "done").put("body", body).toString())
+                    }
+                } catch (error: Exception) {
+                    uploadBridgeError(callbackId, error.message ?: "Phone storage upload failed.")
+                } finally {
+                    connection?.disconnect()
+                }
+            }.start()
+            true
+        } catch (error: Exception) {
+            uploadBridgeError(callbackId, error.message ?: "Could not start phone storage upload.")
+            true
+        }
+    }
+
     private inner class NativeDownloadsBridge {
+        @JavascriptInterface
+        fun checkUploadHealth(baseUrl: String, callbackId: String): Boolean = nativeCheckUploadHealth(baseUrl, callbackId)
+
+        @JavascriptInterface
+        fun uploadVideo(baseUrl: String, fileName: String, fileSize: Long, storage: String, title: String, contentKind: String, callbackId: String): Boolean =
+            nativeUploadVideo(baseUrl, fileName, fileSize, storage, title, contentKind, callbackId)
+
         @JavascriptInterface
         fun downloadVideo(url: String, title: String, subtitle: String): String {
             return try {
@@ -450,7 +657,7 @@ class MainActivity : ComponentActivity() {
         val scheme = uri.scheme?.lowercase().orEmpty()
         if (scheme == "http" || scheme == "https") {
             val host = uri.host?.lowercase().orEmpty()
-            if (host == WEBSITE_HOST) return false
+            if (host in WEBSITE_HOSTS) return false
         }
         return try {
             startActivity(Intent(Intent.ACTION_VIEW, uri))
@@ -487,8 +694,15 @@ class MainActivity : ComponentActivity() {
             }
         } else null
 
-        fileCallback?.onReceiveValue(result)
-        fileCallback = null
+        selectedUploadUris = result?.toList().orEmpty()
+        try {
+            fileCallback?.onReceiveValue(result)
+        } catch (error: Exception) {
+            android.util.Log.e("PLUM TV", "Could not return selected files to the upload form", error)
+            Toast.makeText(this, "The selected file could not be attached. Please choose it again.", Toast.LENGTH_LONG).show()
+        } finally {
+            fileCallback = null
+        }
     }
 
     private fun exitFullscreen() {
@@ -497,6 +711,8 @@ class MainActivity : ComponentActivity() {
         fullscreenCallback?.onCustomViewHidden()
         fullscreenCallback = null
         webView.visibility = View.VISIBLE
+        requestedOrientation = orientationBeforeFullscreen
+        orientationBeforeFullscreen = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
     }
 

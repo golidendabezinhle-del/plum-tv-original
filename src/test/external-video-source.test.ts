@@ -18,6 +18,14 @@ describe('external video source recognition', () => {
     expect(result.url).toContain('facebook.com/plugins/video.php?href=');
   });
 
+  it('routes shared Google Drive videos through the custom player download URL first', () => {
+    const result = classifySource('https://drive.google.com/file/d/abcdefghijk123456789/view?resourcekey=drive-key', 'https://plum.tv');
+    expect(result.type).toBe('video');
+    expect(result.url).toContain('/uc?');
+    expect(result.url).toContain('id=abcdefghijk123456789');
+    expect(result.url).toContain('resourcekey=drive-key');
+  });
+
   it('recognises common MP4 MIME types from link probes', () => {
     expect(typeFromContentType('application/mp4')).toBe('video');
     expect(typeFromContentType('application/x-mp4')).toBe('video');
@@ -28,19 +36,19 @@ describe('prumSport Exclusive live source selection', () => {
   it('prefers the current PLUM screen-broadcast tunnel over an old database URL', async () => {
     const { resolvePrumSportPlaybackUrl } = await import('@/lib/plum/source');
     const current = 'https://ceramic-loop-property-dinner.trycloudflare.com/plum-screen/live.m3u8';
-    expect(resolvePrumSportPlaybackUrl(current, 'https://plum-rtmp-hls-ingest-production.up.railway.app/hls/live/siya-studios/index.m3u8')).toBe(current);
+    expect(resolvePrumSportPlaybackUrl(current, 'https://plum-rtmp-hls-ingest-production.up.railway.app/hls/live/plumtv/index.m3u8')).toBe(current);
   });
 
   it('keeps the active Siya Studios HLS path for PLUM Exclusive playback', async () => {
     const { resolvePrumSportPlaybackUrl } = await import('@/lib/plum/source');
-    const siya = 'https://plum-rtmp-hls-ingest-production.up.railway.app/hls/live/siya-studios/index.m3u8';
+    const siya = 'https://plum-rtmp-hls-ingest-production.up.railway.app/hls/live/plumtv/index.m3u8';
     expect(resolvePrumSportPlaybackUrl('', siya)).toBe(siya);
   });
 
   it('replaces expired phone Quick Tunnel addresses with stable Railway playback', async () => {
     const { resolvePrumSportPlaybackUrl } = await import('@/lib/plum/source');
-    expect(resolvePrumSportPlaybackUrl('', 'https://expired-tunnel.trycloudflare.com/plum-screen/live.m3u8')).toBe('https://plum-rtmp-hls-ingest-production.up.railway.app/hls/live/siya-studios/index.m3u8');
-    expect(resolvePrumSportPlaybackUrl('', 'https://old-tunnel.app.lhr.life/plum-screen/live.m3u8')).toBe('https://plum-rtmp-hls-ingest-production.up.railway.app/hls/live/siya-studios/index.m3u8');
+    expect(resolvePrumSportPlaybackUrl('', 'https://expired-tunnel.trycloudflare.com/plum-screen/live.m3u8')).toBe('https://plum-rtmp-hls-ingest-production.up.railway.app/hls/live/plumtv/index.m3u8');
+    expect(resolvePrumSportPlaybackUrl('', 'https://old-tunnel.app.lhr.life/plum-screen/live.m3u8')).toBe('https://plum-rtmp-hls-ingest-production.up.railway.app/hls/live/plumtv/index.m3u8');
   });
 });
 
@@ -85,7 +93,7 @@ describe('catalogue poster recovery', () => {
     const { METADATA_OVERRIDES } = await import('@/lib/plum/metadata-overrides');
     const override = METADATA_OVERRIDES['833bb771-be6f-40ea-9678-24b467147fa2'];
     expect(override?.title).toBe('Karate Kid: Legends');
-    expect(override?.poster_url).toContain('tt1674782');
+    expect(override?.poster_url).toContain('impawards.com');
     expect(override?.forcePoster).toBe(true);
   });
 });

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Eye, Film, LogIn, Radio, RefreshCw, UserPlus, Users, PlayCircle } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { getPlumAdminAnalytics } from "@/lib/plum/playback.functions";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/plum/Media";
 import { parseAudienceReport, type AudienceReport } from "@/lib/plum/audience-report";
@@ -23,24 +23,22 @@ function AudienceDashboard() {
   const { data, isLoading, error, refetch, isFetching } = useQuery<AudienceReport>({
     queryKey: ["admin", "audience-counts"],
     queryFn: async () => {
-      const result = await supabase.rpc("get_admin_analytics");
-      if (result.error) throw result.error;
-      return parseAudienceReport(result.data);
+      return parseAudienceReport(await getPlumAdminAnalytics());
     },
     refetchInterval: 30_000,
     retry: 1,
   });
 
   const metrics = [
-    { icon: Users, label: "Total visitors", value: data?.visitors, detail: "Unique devices / browsers" },
-    { icon: Eye, label: "Active visitors", value: data?.activeVisitors, detail: "Seen in the last 5 minutes" },
+    { icon: Users, label: "Unique visitors (30 days)", value: data?.visitors, detail: "Distinct browsers/devices that opened PLUM TV" },
+    { icon: Eye, label: "Active visitors", value: data?.activeVisitors, detail: "Browsers active in the last 5 minutes" },
     { icon: PlayCircle, label: "Confirmed viewers now", value: data?.watchingNow, detail: data?.watchingNow === null ? "Waiting for playback database migration" : "Playback actually started; refreshed every 30 seconds" },
     { icon: Radio, label: "Live-channel viewers", value: data?.liveViewers, detail: data?.liveViewers === null ? "Waiting for playback database migration" : "Confirmed live playback in the last 90 seconds" },
     { icon: Eye, label: "Browsing player pages", value: data?.browsingPlayers, detail: "Opened watch/live pages, whether playing or not" },
-    { icon: Film, label: "Total plays", value: data?.plays, detail: "Confirmed plays of stored movies and series; external embeds excluded" },
-    { icon: Eye, label: "Page views", value: data?.pageViews, detail: "All recorded page visits" },
-    { icon: UserPlus, label: "Registrations", value: data?.signups, detail: "Registered accounts, including administrators" },
-    { icon: LogIn, label: "Sign-ins", value: data?.signins, detail: "Saved device sign-in sessions" },
+    { icon: Film, label: "Plays (30 days)", value: data?.plays, detail: "Confirmed movie and series playback starts" },
+    { icon: Eye, label: "Page views (30 days)", value: data?.pageViews, detail: "Every tracked PLUM TV page opening and navigation" },
+    { icon: UserPlus, label: "Registered viewers", value: data?.signups, detail: "All viewer accounts; administrator accounts excluded" },
+    { icon: LogIn, label: "Viewer sign-ins (30 days)", value: data?.signins, detail: "Successful phone/PIN sign-ins" },
     { icon: Radio, label: "Live channels", value: data?.publishedChannels, detail: "Published channels" },
   ];
 

@@ -1,34 +1,35 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { getBrowse } from "@/lib/plum/catalog.functions";
+import { STATIC_IMPORTED_MOVIES } from "@/lib/plum/static-imported-movies";
 import { BROWSE, isBrowseKey, type BrowseKey } from "@/lib/plum/types";
 import { PageShell } from "@/components/plum/PageShell";
 import { EmptyState, TitleGrid } from "@/components/plum/Media";
 import { cn } from "@/lib/utils";
 
-const CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
-const browseQuery = (key: BrowseKey) => queryOptions({
-  queryKey: ["browse", key],
-  queryFn: () => getBrowse({ data: { category: BROWSE[key].category, african: BROWSE[key].african } }),
-  staleTime: 5 * 60_000,
-  gcTime: CACHE_MAX_AGE,
-  retry: 1,
-});
-
+const BROWSE_CACHE_MAX_AGE = 7 * 24 * 60 * 60_000;
 function readBrowseCache(key: BrowseKey) {
   if (typeof window === "undefined") return undefined;
   try {
-    const raw = window.localStorage.getItem(`plum-tv-browse-${key}-v1`);
+    const raw = window.localStorage.getItem(`plum-tv-browse-${key}-v2`);
     if (!raw) return undefined;
     const cached = JSON.parse(raw) as { savedAt?: number; data?: Awaited<ReturnType<typeof getBrowse>> };
-    if (!cached.savedAt || Date.now() - cached.savedAt > CACHE_MAX_AGE || !Array.isArray(cached.data)) {
-      window.localStorage.removeItem(`plum-tv-browse-${key}-v1`);
+    if (!cached.savedAt || Date.now() - cached.savedAt > BROWSE_CACHE_MAX_AGE || !Array.isArray(cached.data)) {
+      window.localStorage.removeItem(`plum-tv-browse-${key}-v2`);
       return undefined;
     }
     return cached.data;
   } catch { return undefined; }
 }
+
+const browseQuery = (key: BrowseKey) => queryOptions({
+  queryKey: ["browse", key],
+  queryFn: () => getBrowse({ data: { category: BROWSE[key].category, african: BROWSE[key].african } }),
+  staleTime: 5 * 60_000,
+  gcTime: BROWSE_CACHE_MAX_AGE,
+  retry: 1,
+});
 
 export const Route = createFileRoute("/browse/$category")({
   beforeLoad: ({ params }) => { if (!isBrowseKey(params.category)) throw notFound(); },
@@ -42,14 +43,23 @@ export const Route = createFileRoute("/browse/$category")({
 function Browse() {
   const { category } = Route.useParams();
   const key = category as BrowseKey;
-  const { data = [] } = useQuery({ ...browseQuery(key), initialData: () => readBrowseCache(key), refetchOnMount: "always" });
-  const [genre, setGenre] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const fallback = useMemo(() => STATIC_IMPORTED_MOVIES.filter((title) => (!BROWSE[key].category || title.category === BROWSE[key].category) && (!BROWSE[key].african || title.is_african)), [key]);
+  const { data = fallback } = useQuery({ ...browseQuery(key), initialData: fallback, refetchOnMount: "always" });
   useEffect(() => {
-    try { window.localStorage.setItem(`plum-tv-browse-${key}-v1`, JSON.stringify({ savedAt: Date.now(), data })); }
-    catch (error) { console.warn("PLUM TV could not save this category for offline display", error); }
-  }, [data, key]);
-  const genres = useMemo(() => [...new Set(data.flatMap((t) => t.genres))].sort(), [data]);
-  const list = genre ? data.filter((t) => t.genres.includes(genre)) : data;
+    const cached = readBrowseCache(key);
+    if (cached) queryClient.setQueryData(["browse", key], cached);
+  }, [key, queryClient]);
+  useEffect(() => {
+    if (!data.length || data === fallback) return;
+    try { window.localStorage.setItem(`plum-tv-browse-${key}-v2`, JSON.stringify({ savedAt: Date.now(), data })); }
+    catch (error) { console.warn("PLUM TV could not save this browse category", error); }
+  }, [data, key, fallback]);
+  const [genre, setGenre] = useState<string | null>(null);
+  const byTitle = new Set(data.map((title) => title.title.trim().toLowerCase()));
+  const visibleData = [...data, ...fallback.filter((title) => !byTitle.has(title.title.trim().toLowerCase()))];
+  const genres = useMemo(() => [...new Set(visibleData.flatMap((title) => title.genres))].sort(), [visibleData]);
+  const list = genre ? visibleData.filter((title) => title.genres.includes(genre)) : visibleData;
   return (
     <PageShell>
       <div className="mx-auto max-w-[1800px] px-4 md:px-8">

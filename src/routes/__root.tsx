@@ -6,6 +6,7 @@ import {
   useRouter,
   HeadContent,
   Scripts,
+  useRouterState,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
@@ -13,10 +14,7 @@ import { Download, X } from "lucide-react";
 
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
-import { installSpatialNav } from "@/lib/plum/spatial-nav";
-import { supabase } from "@/integrations/supabase/client";
-import { SignInTracker } from "@/components/plum/SignInTracker";
-import { ADMIN_VISIBILITY_QUERY_KEY } from "@/hooks/use-admin-visibility";
+import { recordPlumPageView } from "@/lib/plum/playback.functions";
 
 function NotFoundComponent() {
   return (
@@ -42,8 +40,14 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ reset }: ErrorComponentProps) {
+function ErrorComponent({ reset, error }: ErrorComponentProps) {
   const router = useRouter();
+  const isAdminRoute = router.state.location.pathname.startsWith("/admin");
+  const diagnostic = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+
+  useEffect(() => {
+    console.error("PLUM TV route loading error:", error);
+  }, [error]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -54,6 +58,12 @@ function ErrorComponent({ reset }: ErrorComponentProps) {
         <p className="mt-2 text-sm text-muted-foreground">
           Something went wrong on our end. You can try refreshing or head back home.
         </p>
+        {isAdminRoute && (
+          <details className="mt-4 rounded-md border border-border p-3 text-left">
+            <summary className="cursor-pointer text-sm font-medium">Technical error details</summary>
+            <pre className="mt-2 whitespace-pre-wrap break-words text-xs text-muted-foreground">{diagnostic}</pre>
+          </details>
+        )}
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
@@ -92,7 +102,7 @@ export const Route = createRootRouteWithContext<{
         content:
           "Stream continuous movies, African drama, series and live 24/7 channels free on PLUM TV.",
       },
-      { name: "theme-color", content: "#0a050d" },
+      { name: "theme-color", content: "#050505" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "mobile-web-app-capable", content: "yes" },
       {
@@ -122,7 +132,7 @@ function RootShell({ children }: { children: ReactNode }) {
       <head>
         <HeadContent />
       </head>
-      <body className="bg-background text-foreground antialiased selection:bg-purple-900 selection:text-white">
+      <body className="bg-background text-foreground antialiased selection:bg-white/20 selection:text-white">
         {children}
         <Scripts />
       </body>
@@ -134,15 +144,17 @@ function InstallBanner() {
   const [visible, setVisible] = useState(true);
 
   useEffect(() => {
-    if (window.localStorage.getItem("plum-tv-apk-download-started") === "1") {
-      setVisible(false);
+    try {
+      if (window.localStorage.getItem("plum-tv-apk-download-started") === "1") setVisible(false);
+    } catch (error) {
+      console.warn("PLUM TV could not read local storage:", error);
     }
   }, []);
 
   if (!visible) return null;
 
   const startDownload = () => {
-    window.localStorage.setItem("plum-tv-apk-download-started", "1");
+    try { window.localStorage.setItem("plum-tv-apk-download-started", "1"); } catch (error) { console.warn("PLUM TV could not save download preference:", error); }
     setVisible(false);
   };
 
@@ -152,23 +164,34 @@ function InstallBanner() {
         <X className="h-4 w-4" />
       </button>
       <a
-        href="/downloads/plum-tv.apk"
-        download="plum-tv.apk"
+        href="https://plum-download.vercel.app/get-app"
         onClick={startDownload}
-        className="flex items-center justify-between gap-3 rounded-xl border border-purple-500/40 bg-zinc-950/95 p-3.5 shadow-2xl backdrop-blur-md transition hover:border-purple-300/70"
+        className="flex items-center justify-between gap-3 rounded-xl border border-white/20 bg-zinc-950/95 p-3.5 shadow-2xl backdrop-blur-md transition hover:border-white/50"
         aria-label="Download the PLUM TV Android APK"
       >
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-purple-600 to-pink-600 shadow-md">
-            <Download className="h-5 w-5 text-white" />
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white text-black shadow-md">
+            <Download className="h-5 w-5" />
           </div>
           <div>
             <p className="text-sm font-bold text-white leading-tight">Download PLUM TV Android APK</p>
             <p className="text-xs text-zinc-400">Get the Android app — not the web version</p>
           </div>
         </div>
-        <span className="shrink-0 rounded-lg bg-purple-600 px-3.5 py-2 text-xs font-bold text-white shadow">Download APK</span>
+        <span className="shrink-0 rounded-lg bg-white px-3.5 py-2 text-xs font-bold text-black shadow">Download APK</span>
       </a>
+    </div>
+  );
+}
+
+function PlumSplash() {
+  return (
+    <div className="plum-splash" role="status" aria-label="Loading PLUM TV">
+      <div className="plum-splash-mark">P</div>
+      <div className="plum-splash-wordmark">PLUM TV</div>
+      <div className="plum-splash-tagline">MOVIES <span>•</span> SERIES <span>•</span> LIVE TV</div>
+      <div className="plum-splash-loader"><span /></div>
+      <p className="plum-splash-credit">BROUGHT TO YOU BY SIYA STUDIOS</p>
     </div>
   );
 }
@@ -176,8 +199,31 @@ function InstallBanner() {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  const pageLocation = useRouterState({ select: (state) => state.location.pathname + state.location.searchStr });
+  const [showSplash, setShowSplash] = useState(true);
 
-  useEffect(() => installSpatialNav(), []);
+  useEffect(() => {
+    try {
+      let visitorId = window.localStorage.getItem("plumtv.analytics.visitor");
+      if (!visitorId || !/^[0-9a-f-]{36}$/i.test(visitorId)) {
+        visitorId = crypto.randomUUID();
+        window.localStorage.setItem("plumtv.analytics.visitor", visitorId);
+      }
+      void recordPlumPageView({ data: { visitorId, path: pageLocation.slice(0, 500) } })
+        .catch((error) => console.warn("PLUM page-view analytics unavailable:", error));
+    } catch (error) {
+      console.warn("PLUM visitor analytics unavailable:", error);
+    }
+  }, [pageLocation]);
+
+  useEffect(() => {
+    const onAuthChanged = () => {
+      router.invalidate();
+      void queryClient.invalidateQueries();
+    };
+    window.addEventListener("plum-auth-changed", onAuthChanged);
+    return () => window.removeEventListener("plum-auth-changed", onAuthChanged);
+  }, [router, queryClient]);
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
@@ -186,33 +232,26 @@ function RootComponent() {
   }, []);
 
   useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (
-        event !== "SIGNED_IN" &&
-        event !== "SIGNED_OUT" &&
-        event !== "USER_UPDATED"
-      ) {
+    try {
+      if (window.sessionStorage.getItem("plum-splash-shown") === "1") {
+        setShowSplash(false);
         return;
       }
-
-      if (event === "SIGNED_OUT") {
-        queryClient.setQueryData(ADMIN_VISIBILITY_QUERY_KEY, false);
-      }
-
-      router.invalidate();
-
-      if (event !== "SIGNED_OUT") {
-        queryClient.invalidateQueries();
-      }
-    });
-
-    return () => data.subscription.unsubscribe();
-  }, [router, queryClient]);
+    } catch (error) {
+      console.warn("PLUM TV could not read session storage:", error);
+    }
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer = window.setTimeout(() => {
+      try { window.sessionStorage.setItem("plum-splash-shown", "1"); } catch (error) { console.warn("PLUM TV could not save splash preference:", error); }
+      setShowSplash(false);
+    }, reducedMotion ? 150 : 400);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>
+      {showSplash && <PlumSplash />}
       <InstallBanner />
-      <SignInTracker />
       <Outlet />
       <Toaster theme="dark" position="top-center" />
     </QueryClientProvider>

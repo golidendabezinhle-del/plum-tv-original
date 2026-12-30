@@ -102,19 +102,19 @@ function TitlePage() {
   const isSeries =
     title.category === "series" || episodes.length > 0;
 
+  // Older bulk Drive imports saved series links on the title row instead of creating episode rows.
+  // Keep those existing records playable while new imports use proper episode records.
   const playable = isSeries
-    ? episodes.length > 0
+    ? episodes.length > 0 || !!title.video_url
     : !!title.video_url;
 
   const background =
     title.backdrop_url ?? title.poster_url;
 
-  const shareUrl =
-    typeof window !== "undefined"
-      ? `https://plum.aclclouds.online${window.location.pathname}${window.location.search}${window.location.hash}`
-      : "";
+  // Social shares should always send new viewers to the official Android download page.
+  const shareUrl = `https://plum-download.vercel.app/get-app?continue=${encodeURIComponent(`/title/${id}`)}`;
 
-  const shareText = `Watch "${title.title}" on PLUM TV!`;
+  const shareText = `Discover "${title.title}" on PLUM TV PLUS. Download the app here:`;
 
   const share = async () => {
     try {

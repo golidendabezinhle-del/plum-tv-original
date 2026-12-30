@@ -1,62 +1,101 @@
-import { createServerFn } from '@tanstack/react-start';
-import { getRequestHeader } from '@tanstack/react-start/server';
-import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-import { IMPORT_CHUNK_BYTES, importUrlSchema, transferSchema, videoFormat } from './import-policy';
-import { sourcePart, storageConfig, storageRequest, transferOffset, uploadAddress } from './import.server';
+import {createServerFn} from "@tanstack/react-start";
+import {z} from "zod";
+import {getDb} from "@/lib/db.server";
+import {requirePlumAdmin} from "@/integrations/plum/auth-middleware";
+const posterImage=z.string().max(650000).nullable().optional().refine((value)=>value==null||/^https?:\/\/\S+$/i.test(value)||/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+=*$/i.test(value),"Poster must be a web image URL or an uploaded JPG, PNG or WebP image.");
+const publicVideoUrl=z.string().url().max(8000).refine((value)=>{const url=new URL(value);return ["http:","https:"].includes(url.protocol)&&!url.username&&!url.password;},"Use a public HTTP or HTTPS video URL.");
 
-export const startVideoImport = createServerFn({ method: 'POST' })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => importUrlSchema.parse(data))
-  .handler(async ({ data, context }) => {
-    const role = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' });
-    if (role.error || !role.data) throw new Error('Only the administrator can import videos.');
-    const sample = await sourcePart(data.url, 0, 65535);
-    const format = videoFormat(sample.bytes);
-    const path = `imports/${crypto.randomUUID()}.${format.extension}`;
-    const config = storageConfig(getRequestHeader('authorization') ?? null);
-    const metadata = { bucketName: 'videos', objectName: path, contentType: format.contentType, cacheControl: '3600' };
-    const response = await storageRequest(`${config.base}/storage/v1/upload/resumable`, {
-      method: 'POST', headers: { ...config.headers, 'Upload-Length': String(sample.size),
-        'Upload-Metadata': Object.entries(metadata).map(([key, value]) => `${key} ${btoa(value)}`).join(','), 'x-upsert': 'false' },
-    });
-    const location = response.headers.get('location');
-    if (!location) throw new Error('Storage did not start the transfer.');
-    return transferSchema.parse({ url: data.url, uploadUrl: uploadAddress(new URL(location, config.base).href, config.base),
-      path, size: sample.size, contentType: format.contentType, validator: sample.validator });
-  });
+export const addExternalVideoToCatalog=createServerFn({method:"POST"}).middleware([requirePlumAdmin]).inputValidator((v:unknown)=>z.object({
+ title:z.string().trim().min(1).max(240),description:z.string().max(5000).optional(),
+ category:z.enum(["movie","series","drama","sports","shorts"]),
+ releaseYear:z.number().int().min(1880).max(2200).nullable().optional(),
+ posterUrl:posterImage,backdropUrl:posterImage,
+ videoUrl:publicVideoUrl,sourceType:z.enum(["external","vcdn","backblaze","termux","cloudzet"]).optional(),genres:z.array(z.string().trim().min(1).max(60)).max(30).optional(),
+ subtitleUrl:z.string().url().nullable().optional(),isAfrican:z.boolean().optional()
+}).parse(v)).handler(async({data})=>{
+ const db=getDb();
+ const duplicate=await db`select id from public.plum_titles where video_url=${data.videoUrl} limit 1`;
+ if(duplicate[0])return{id:String(duplicate[0]["id"]),duplicate:true};
+ const rows=await db`insert into public.plum_titles(title,description,category,genres,release_year,poster_url,backdrop_url,video_url,subtitle_url,source_type,is_african,is_published) values(${data.title},${data.description??""},${data.category},${data.genres??[]},${data.releaseYear??null},${data.posterUrl??null},${data.backdropUrl??data.posterUrl??null},${data.videoUrl},${data.subtitleUrl??null},${data.sourceType??"external"},${data.isAfrican??false},true) returning id`;
+ if(!rows[0])throw new Error("Could not add this video to PLUM.");return{id:rows[0]["id"] as string,duplicate:false};
+});
 
-export const copyVideoImportPart = createServerFn({ method: 'POST' })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => transferSchema.parse(data))
-  .handler(async ({ data, context }) => {
-    const role = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' });
-    if (role.error || !role.data) throw new Error('Only the administrator can import videos.');
-    const config = storageConfig(getRequestHeader('authorization') ?? null);
-    const offset = await transferOffset(data, config);
-    if (offset === data.size) return { offset, complete: true, mediaUrl: `/media/videos/${data.path}` };
-    const part = await sourcePart(data.url, offset, Math.min(offset + IMPORT_CHUNK_BYTES, data.size) - 1, data.validator);
-    if (part.size !== data.size || (data.validator && part.validator !== data.validator)) throw new Error('The source video changed. Import it again using a fresh link.');
-    const response = await storageRequest(uploadAddress(data.uploadUrl, config.base), {
-      method: 'PATCH', headers: { ...config.headers, 'Upload-Offset': String(offset), 'Content-Type': 'application/offset+octet-stream' },
-      body: new Blob([part.bytes as Uint8Array<ArrayBuffer>]),
-    });
-    const next = Number(response.headers.get('upload-offset'));
-    if (next !== offset + part.bytes.length) throw new Error('Storage did not confirm the video part. Retry the import.');
-    return { offset: next, complete: next === data.size, mediaUrl: next === data.size ? `/media/videos/${data.path}` : null };
-  });
+export const listExternalSeriesForUpload=createServerFn({method:"GET"}).middleware([requirePlumAdmin]).inputValidator((v:unknown)=>z.object({}).parse(v)).handler(async()=>{
+ const rows=await getDb()`select id,title from public.plum_titles where category='series' order by title asc`;
+ return rows.map((row)=>({id:String(row["id"]),title:String(row["title"])}));
+});
+export const addExternalSeriesToCatalog=createServerFn({method:"POST"}).middleware([requirePlumAdmin]).inputValidator((v:unknown)=>z.object({
+ title:z.string().trim().min(1).max(240),existingSeriesId:z.string().uuid().optional(),description:z.string().max(5000).optional(),
+ releaseYear:z.number().int().min(1880).max(2200).nullable().optional(),
+ posterUrl:posterImage,backdropUrl:posterImage,
+ genres:z.array(z.string().trim().min(1).max(60)).max(30).optional(),
+ episodes:z.array(z.object({name:z.string().trim().min(1).max(240),videoUrl:publicVideoUrl})).min(1).max(100)
+}).parse(v)).handler(async({data})=>{
+ const db=getDb();
+ const existing=data.existingSeriesId
+  ? await db`select id from public.plum_titles where id=${data.existingSeriesId}::uuid and category='series' limit 1`
+  : await db`select id from public.plum_titles where title=${data.title} and category='series' order by created_at desc limit 1`;
+ if(data.existingSeriesId && !existing[0]) throw new Error("The selected series no longer exists. Refresh the series list and try again.");
+ let titleId:string;
+ if(existing[0]){
+  titleId=String(existing[0]["id"]);
+  await db`update public.plum_titles set description=${data.description??""},release_year=${data.releaseYear??null},poster_url=${data.posterUrl??null},backdrop_url=${data.backdropUrl??data.posterUrl??null},genres=${data.genres??[]},is_published=true,updated_at=now() where id=${titleId}::uuid`;
+ }else{
+  const parent=await db`insert into public.plum_titles(title,description,category,genres,release_year,poster_url,backdrop_url,video_url,source_type,is_african,is_published) values(${data.title},${data.description??""},'series',${data.genres??[]},${data.releaseYear??null},${data.posterUrl??null},${data.backdropUrl??data.posterUrl??null},null,'external',false,true) returning id`;
+  if(!parent[0])throw new Error("Could not create the series in PLUM.");
+  titleId=String(parent[0]["id"]);
+ }
+ let added=0;let skipped=0;const addedUrls:string[]=[];const skippedUrls:string[]=[];
+ const numberRows=await db`select coalesce(max(episode_number),0) as max_number from public.plum_episodes where title_id=${titleId}::uuid and season=1`;
+ let nextEpisodeNumber=Number(numberRows[0]?.["max_number"]??0)+1;
+ for(let index=0;index<data.episodes.length;index++){
+  const episode=data.episodes[index];
+  const found=await db`select id from public.plum_episodes where title_id=${titleId}::uuid and video_url=${episode.videoUrl} limit 1`;
+  if(found[0]){skipped++;skippedUrls.push(episode.videoUrl);continue;}
+  let inserted:Record<string,unknown>[]=[];
+  while(!inserted[0]){
+   inserted=await db`insert into public.plum_episodes(title_id,season,episode_number,name,description,video_url,source_type,thumbnail_url) values(${titleId}::uuid,1,${nextEpisodeNumber},${episode.name},${data.description??""},${episode.videoUrl},'external',${data.posterUrl??data.backdropUrl??null}) on conflict (title_id,season,episode_number) do nothing returning id`;
+   if(!inserted[0])nextEpisodeNumber++;
+  }
+  nextEpisodeNumber++;
+  added++;addedUrls.push(episode.videoUrl);
+ }
+ return{id:titleId,episodesAdded:added,episodesSkipped:skipped,addedUrls,skippedUrls};
+});
 
-export const cancelVideoImport = createServerFn({ method: 'POST' })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => transferSchema.parse(data))
-  .handler(async ({ data, context }) => {
-    const role = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' });
-    if (role.error || !role.data) throw new Error('Only the administrator can cancel video imports.');
-    const config = storageConfig(getRequestHeader('authorization') ?? null);
-    await transferOffset(data, config);
-    // TUS termination removes incomplete uploads; remove a completed object if cancellation raced the last part.
-    await fetch(uploadAddress(data.uploadUrl, config.base), { method: 'DELETE', headers: config.headers,
-      redirect: 'manual', signal: AbortSignal.timeout(15000) }).then((r) => r.body?.cancel()).catch(() => {});
-    const { error } = await context.supabase.storage.from('videos').remove([data.path]);
-    if (error) throw new Error('The import stopped, but its partial file could not be removed.');
-    return { cancelled: true };
-  });
+const unavailable=()=>{throw new Error("Direct video-file import is paused because PLUM has not connected a media-storage provider. Add a public video URL instead; the movie record is saved in Neon.")};
+export const startVideoImport=createServerFn({method:"POST"}).middleware([requirePlumAdmin]).inputValidator((v:unknown)=>z.object({url:z.string().url()}).parse(v)).handler(async()=>unavailable());
+export const copyVideoImportPart=createServerFn({method:"POST"}).middleware([requirePlumAdmin]).inputValidator((v:unknown)=>z.unknown().parse(v)).handler(async()=>unavailable());
+export const cancelVideoImport=createServerFn({method:"POST"}).middleware([requirePlumAdmin]).inputValidator((v:unknown)=>z.unknown().parse(v)).handler(async()=>({cancelled:true}));
+
+
+// Lists playable video files in a publicly shared Google Drive folder.
+// Configure GOOGLE_DRIVE_API_KEY in Vercel with the Google Drive API enabled.
+export const scanGoogleDriveSeriesFolder=createServerFn({method:"POST"}).middleware([requirePlumAdmin]).inputValidator((v:unknown)=>z.object({folderUrl:z.string().url()}).parse(v)).handler(async({data})=>{
+ const folderUrl=new URL(data.folderUrl);
+ if(!["drive.google.com","www.drive.google.com"].includes(folderUrl.hostname)) throw new Error("Paste a Google Drive folder link.");
+ const folderId=folderUrl.pathname.match(/\/folders\/([a-zA-Z0-9_-]+)/)?.[1];
+ if(!folderId) throw new Error("That link does not look like a Google Drive folder link.");
+ const apiKey=process.env.GOOGLE_DRIVE_API_KEY;
+ if(!apiKey) throw new Error("Google Drive folder scanning is not configured yet. Add GOOGLE_DRIVE_API_KEY to the PLUM TV Vercel project and redeploy.");
+ const files: Array<{id:string,name:string,mimeType:string}>=[];
+ let pageToken="";
+ do {
+  const params=new URLSearchParams({q:`'${folderId}' in parents and trashed=false`,fields:"nextPageToken,files(id,name,mimeType,webViewLink)",pageSize:"100",orderBy:"name"});
+  params.set("key",apiKey); if(pageToken) params.set("pageToken",pageToken);
+  const response=await fetch(`https://www.googleapis.com/drive/v3/files?${params.toString()}`);
+  if(!response.ok){const detail=await response.text();throw new Error(response.status===403?"Google Drive cannot read this folder. Enable the Drive API and make sure the folder is shared as Anyone with the link · Viewer.":`Google Drive folder scan failed (${response.status}): ${detail.slice(0,240)}`);}
+  const payload=await response.json() as {files?:Array<{id?:string,name?:string,mimeType?:string}>,nextPageToken?:string};
+  for(const file of payload.files??[]){
+   const mime=file.mimeType??"";
+   const name=file.name??"";
+   if(file.id && mime.startsWith("video/")) files.push({id:file.id,name,mimeType:mime});
+  }
+  pageToken=payload.nextPageToken??"";
+  if(files.length>1000) throw new Error("This folder contains more than 1,000 video files. Split it into smaller season folders.");
+ } while(pageToken);
+ const natural=(a:{name:string},b:{name:string})=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:"base"});
+ files.sort(natural);
+ if(!files.length) throw new Error("No video files were found. Put the episodes directly inside the shared folder and try again.");
+ return files.map((file,index)=>({id:file.id,name:file.name,episodeNumber:index+1,videoUrl:`https://drive.google.com/file/d/${file.id}/preview`}));
+});

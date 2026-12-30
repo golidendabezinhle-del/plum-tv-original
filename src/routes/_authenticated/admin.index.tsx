@@ -1,10 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Search, Star, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { BarChart3, Pencil, Plus, Search, Star, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { listAdminTitles, updateAdminTitle, deleteAdminTitle } from "@/lib/plum/admin-catalog.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -24,9 +24,6 @@ import { Img, Spinner } from "@/components/plum/Media";
 import { CATEGORIES, CATEGORY_LABEL, type Category, type Title } from "@/lib/plum/types";
 import { cn } from "@/lib/utils";
 import { BulkMediaImport } from "@/components/plum/admin/BulkMediaImport";
-import { BulkEpisodeImport } from "@/components/plum/admin/BulkEpisodeImport";
-import { UnimportedMovies } from "@/components/plum/admin/UnimportedMovies";
-import { ExternalSourceImport } from "@/components/plum/admin/ExternalSourceImport";
 import { METADATA_OVERRIDES } from "@/lib/plum/metadata-overrides";
 import { lookupTitleMetadata } from "@/lib/plum/metadata-lookup.functions";
 
@@ -43,6 +40,11 @@ export const Route = createFileRoute("/_authenticated/admin/")({
 });
 
 const adminTitlesKey = ["admin", "titles"] as const;
+
+function dateValue(value: unknown): number {
+  const timestamp = value instanceof Date ? value.getTime() : Date.parse(String(value ?? ""));
+  return Number.isFinite(timestamp) ? timestamp : 0;
+}
 
 
 type PublicMetadata = {
@@ -62,15 +64,13 @@ function ContentList() {
   const { data, isLoading, error } = useQuery({
     queryKey: adminTitlesKey,
     queryFn: async () => {
-      const { data, error } = await supabase.from("titles").select("*").order("created_at", { ascending: false });
-      if (error) throw error;
-      return data;
+      return listAdminTitles();
     },
   });
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<string>("all");
   const [status, setStatus] = useState<string>("all");
-  const repairStarted = useRef(false);
+
 
   const list = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -89,13 +89,12 @@ function ContentList() {
           (status === "published" && t.is_published) ||
           (status === "draft" && !t.is_published) ||
           (status === "featured" && t.is_featured)),
-    ).sort((a, b) => priority(a.title) - priority(b.title) || b.created_at.localeCompare(a.created_at));
+    ).sort((a, b) => priority(a.title) - priority(b.title) || (dateValue(b.created_at) - dateValue(a.created_at)));
   }, [data, q, cat, status]);
 
   const update = useMutation({
     mutationFn: async ({ id, patch }: { id: string; patch: Partial<Title> }) => {
-      const { error } = await supabase.from("titles").update(patch).eq("id", id);
-      if (error) throw error;
+      await updateAdminTitle({ data: { id, patch } });
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: adminTitlesKey });
@@ -105,10 +104,7 @@ function ContentList() {
   });
   const repairMetadata = useMutation({
     mutationFn: async () => {
-      const { data: rows, error } = await supabase
-        .from("titles")
-        .select("id,title,category,description,release_year,genres,poster_url,backdrop_url");
-      if (error) throw error;
+      const rows = await listAdminTitles();
       let updated = 0;
       let lookedUp = 0;
       let unmatched = 0;
@@ -120,8 +116,8 @@ function ContentList() {
           if (override) {
             if (override.title && row.title !== override.title) patch.title = override.title;
             if ((override.forceDescription || !row.description?.trim() || /^watch .+ on plum tv\.?$/i.test(row.description.trim())) && override.description) patch.description = override.description;
-            if (row.release_year === null && override.release_year !== null) patch.release_year = override.release_year;
-            const mergedGenres = [...new Set([...(row.genres ?? []), ...override.genres])];
+            if (row.release_year === null && override.release_year !== undefined && override.release_year !== null) patch.release_year = override.release_year;
+            const mergedGenres = [...new Set([...(row.genres ?? []), ...(override.genres ?? [])])];
             if (mergedGenres.length !== (row.genres ?? []).length) patch.genres = mergedGenres;
             if ((!row.poster_url?.trim() || override.forcePoster) && override.poster_url) patch.poster_url = override.poster_url;
             if ((!row.backdrop_url?.trim() || override.forcePoster) && override.backdrop_url) patch.backdrop_url = override.backdrop_url;
@@ -148,8 +144,7 @@ function ContentList() {
           if (outcome.needsLookup) lookedUp += 1;
           if (outcome.needsLookup && !outcome.matched && Object.keys(outcome.patch).length === 0) unmatched += 1;
           if (Object.keys(outcome.patch).length === 0) continue;
-          const { error: updateError } = await supabase.from("titles").update(outcome.patch).eq("id", outcome.id);
-          if (updateError) throw updateError;
+          await updateAdminTitle({ data: { id: outcome.id, patch: outcome.patch } });
           updated += 1;
         }
       }
@@ -164,16 +159,9 @@ function ContentList() {
     onError: (e) => toast.error((e as Error).message),
   });
 
-  useEffect(() => {
-    if (!data || repairStarted.current) return;
-    repairStarted.current = true;
-    repairMetadata.mutate();
-  }, [data, repairMetadata.mutate]);
-
   const remove = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("titles").delete().eq("id", id);
-      if (error) throw error;
+      await deleteAdminTitle({ data: { id } });
     },
     onSuccess: () => {
       toast.success("Deleted");
@@ -190,6 +178,9 @@ function ContentList() {
           <p className="text-sm text-muted-foreground">{data?.length ?? 0} titles in the library</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button variant="outline" asChild>
+            <Link to="/admin/analytics"><BarChart3 className="h-4 w-4" /> Audience dashboard</Link>
+          </Button>
           <Button
             variant="secondary"
             onClick={() => repairMetadata.mutate()}
@@ -198,18 +189,10 @@ function ContentList() {
             {repairMetadata.isPending ? "Repairing metadata…" : "Repair missing metadata"}
           </Button>
           <Button asChild>
-            <Link to="/admin/titles/$id" params={{ id: "new" }}>
-              <Plus className="h-4 w-4" /> Add title
-            </Link>
+            <a href="/admin/upload" className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"><Plus className="h-4 w-4" /> Upload content</a>
           </Button>
         </div>
       </div>
-
-      <UnimportedMovies />
-
-      <ExternalSourceImport />
-
-      <BulkEpisodeImport />
 
       <BulkMediaImport />
 
