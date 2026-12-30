@@ -74,6 +74,7 @@ class MainActivity : ComponentActivity() {
     private var fullscreenView: View? = null
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     private var orientationBeforeFullscreen: Int = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    private var offlineView: View? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -115,8 +116,12 @@ class MainActivity : ComponentActivity() {
         setContentView(root)
 
         configureWebView()
-        // Always start from the official PLUM domain; do not restore an old hosted URL.
-        webView.loadUrl(websiteDeepLink(intent) ?: WEBSITE_URL)
+        // Offline-first startup: downloaded videos remain accessible without the website.
+        if (hasInternetConnection()) {
+            webView.loadUrl(websiteDeepLink(intent) ?: WEBSITE_URL)
+        } else {
+            showOfflineDownloads()
+        }
     }
 
     private fun websiteDeepLink(source: Intent?): String? {
@@ -191,6 +196,9 @@ class MainActivity : ComponentActivity() {
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                offlineView?.let { root.removeView(it) }
+                offlineView = null
+                webView.visibility = View.VISIBLE
                 loading.visibility = View.VISIBLE
                 loading.progress = 5
             }
@@ -271,8 +279,7 @@ class MainActivity : ComponentActivity() {
                 error: WebResourceError
             ) {
                 if (request.isForMainFrame) {
-                    loading.visibility = View.GONE
-                    Toast.makeText(this@MainActivity, "PLUM TV could not load. Check your internet and try again.", Toast.LENGTH_LONG).show()
+                    showOfflineDownloads()
                 }
             }
 
@@ -374,6 +381,127 @@ class MainActivity : ComponentActivity() {
         webView.isFocusable = true
         webView.isFocusableInTouchMode = true
         webView.requestFocus(View.FOCUS_DOWN)
+    }
+
+    private fun hasInternetConnection(): Boolean {
+        val manager = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val network = manager.activeNetwork ?: return false
+        val capabilities = manager.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+
+    private fun showOfflineDownloads() {
+        loading.visibility = View.GONE
+        webView.visibility = View.GONE
+        offlineView?.let { root.removeView(it) }
+
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(22), dp(34), dp(22), dp(24))
+            setBackgroundColor(AndroidColor.rgb(7, 3, 10))
+        }
+        panel.addView(TextView(this).apply {
+            text = "PLUM TV"
+            textSize = 28f
+            setTextColor(AndroidColor.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        panel.addView(TextView(this).apply {
+            text = "OFFLINE DOWNLOADS"
+            textSize = 13f
+            setTextColor(AndroidColor.rgb(70, 160, 255))
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(8))
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        panel.addView(TextView(this).apply {
+            text = "No internet connection. Videos saved on this phone are ready to play."
+            textSize = 14f
+            setTextColor(AndroidColor.LTGRAY)
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(18))
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+        var playableCount = 0
+        getSharedPreferences("plum_downloads", MODE_PRIVATE).all.forEach { (key, value) ->
+            val id = key.toLongOrNull() ?: return@forEach
+            val metadata = try { JSONObject(value as? String ?: return@forEach) } catch (_: Exception) { return@forEach }
+            val cursor = manager.query(DownloadManager.Query().setFilterById(id))
+            val ready = cursor.use {
+                it.moveToFirst() && it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) == DownloadManager.STATUS_SUCCESSFUL &&
+                    manager.getUriForDownloadedFile(id) != null
+            }
+            if (!ready) return@forEach
+            playableCount++
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(10), dp(8), dp(10))
+                setBackgroundColor(AndroidColor.rgb(24, 25, 31))
+            }
+            row.addView(TextView(this).apply {
+                text = metadata.optString("title", "Downloaded video")
+                textSize = 14f
+                setTextColor(AndroidColor.WHITE)
+                maxLines = 2
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(android.widget.Button(this).apply {
+                text = "PLAY"
+                setTextColor(AndroidColor.WHITE)
+                setOnClickListener { playDownloadedFile(id) }
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            list.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(8)
+            })
+        }
+        if (playableCount == 0) {
+            list.addView(TextView(this).apply {
+                text = "No completed downloads found. Download a video while online and it will appear here."
+                textSize = 14f
+                setTextColor(AndroidColor.LTGRAY)
+                gravity = Gravity.CENTER
+                setPadding(dp(12), dp(24), dp(12), dp(24))
+            })
+        }
+        val scroll = android.widget.ScrollView(this).apply { addView(list) }
+        panel.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        panel.addView(android.widget.Button(this).apply {
+            text = "TRY AGAIN"
+            setTextColor(AndroidColor.WHITE)
+            setOnClickListener {
+                if (hasInternetConnection()) {
+                    offlineView?.let { root.removeView(it) }
+                    offlineView = null
+                    webView.visibility = View.VISIBLE
+                    webView.loadUrl(websiteDeepLink(intent) ?: WEBSITE_URL)
+                } else {
+                    Toast.makeText(this@MainActivity, "Still offline. Your downloads remain available.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(12)
+        })
+        offlineView = panel
+        root.addView(panel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    }
+
+    private fun playDownloadedFile(id: Long) {
+        val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+        val uri = manager.getUriForDownloadedFile(id)
+        if (uri == null) {
+            Toast.makeText(this, "This download is not ready yet.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val metadata = getSharedPreferences("plum_downloads", MODE_PRIVATE).getString(id.toString(), null)
+        val title = try { JSONObject(metadata ?: "{}").optString("title", "PLUM TV") } catch (_: Exception) { "PLUM TV" }
+        startActivity(Intent(this, PlumPlayerActivity::class.java)
+            .putExtra("stream_url", uri.toString())
+            .putExtra("title", title))
     }
 
     private fun enqueueNativeDownload(
@@ -717,7 +845,9 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onBackPressed() {
-        if (fullscreenView != null) {
+        if (offlineView != null) {
+            super.onBackPressed()
+        } else if (fullscreenView != null) {
             exitFullscreen()
         } else if (::webView.isInitialized && webView.canGoBack()) {
             webView.goBack()
