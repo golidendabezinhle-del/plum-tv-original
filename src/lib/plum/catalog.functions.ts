@@ -174,7 +174,7 @@ function mergeChannels(dbChannels: Channel[]): Channel[] {
   const existingSlugs = new Set(uniqueDatabase.map((channel) => channel.slug.toLowerCase()));
   // Never advertise a built-in channel as live when its feed is not configured.
   const filtered = BUILTIN_CHANNELS
-    .filter((builtin) => Boolean(builtin.streamUrl) && !existingSlugs.has(builtin.channel.slug.toLowerCase()))
+    .filter((builtin) => (Boolean(builtin.streamUrl) || builtin.channel.slug === "prumsport-exclusive") && !existingSlugs.has(builtin.channel.slug.toLowerCase()))
     .map((builtin) => builtin.channel);
   const featuredOrder = ["amc-thrillers", "sportsgrid-live", "red-bull-tv", "bein-sports-xtra"];
   const featuredRank = new Map(featuredOrder.map((slug, index) => [slug, index]));
@@ -245,7 +245,7 @@ export const getHome=createServerFn({method:"GET"}).handler(async():Promise<Home
  const dailySoaps=soapNames.map(name=>all.find(title=>title.title.toLowerCase().includes(name))).filter((title):title is Title=>Boolean(title)).filter((title,index,items)=>items.findIndex(item=>item.id===title.id)===index);
  return {featured:withoutPublicViewsList(all.filter(t=>t.is_featured).slice(0,12)),trending:withoutPublicViewsList(take(views.filter(t=>t.views>0))),recent:withoutPublicViewsList(recent),popularMovies:withoutPublicViewsList(take(views.filter(t=>t.category==="movie"&&!recentIds.has(t.id)))),dailySoaps:withoutPublicViewsList(dailySoaps),african:withoutPublicViewsList(take(all.filter(t=>t.is_african))),series:withoutPublicViewsList(take(all.filter(t=>t.category==="series"))),drama:withoutPublicViewsList(take(all.filter(t=>t.category==="drama"))),sports:withoutPublicViewsList(take(all.filter(t=>t.category==="sports"))),shorts:withoutPublicViewsList(take(all.filter(t=>t.category==="shorts"))),featuredSoaps:withoutPublicViewsList(take(all.filter(t=>t.category==="series"&&t.is_featured))),channels:mergeChannels(channelRows as unknown as Channel[]).filter(channel=>{
   const builtin=BUILTIN_CHANNELS.find(entry=>entry.channel.slug.toLowerCase()===channel.slug.toLowerCase());
-  return !builtin||Boolean(builtin.streamUrl);
+  return !builtin||Boolean(builtin.streamUrl)||builtin.channel.slug==="prumsport-exclusive";
  })};
 });
 export const getBrowse=createServerFn({method:"GET"}).inputValidator((d:{category:string|null;african:boolean})=>d).handler(async({data}):Promise<Title[]>=>{
