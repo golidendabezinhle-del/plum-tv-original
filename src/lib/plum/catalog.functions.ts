@@ -225,7 +225,7 @@ export const getHome=createServerFn({method:"GET"}).handler(async():Promise<Home
  try {
   const db=getDb();
   const [titleResult,channelResult]=await Promise.all([
-   db`select id,title,description,category,genres,release_year,poster_url,backdrop_url,video_url,source_type,subtitle_url,is_african,is_featured,is_published,views,created_at,updated_at from public.plum_titles where is_published=true order by created_at desc limit 240`,
+   db`select id,title,description,category,genres,release_year,poster_url,backdrop_url,video_url,source_type,subtitle_url,is_african,is_featured,is_published,views,created_at,updated_at from public.plum_titles where is_published=true order by created_at desc limit 120`,
    db`select * from public.plum_channels where is_published=true order by sort_order,created_at`
   ]);
   titles=[...titleResult];
@@ -236,8 +236,7 @@ export const getHome=createServerFn({method:"GET"}).handler(async():Promise<Home
   // their own database errors; this fallback does not grant access.
   console.error("PLUM home catalogue database unavailable; using local fallback catalogue:",error);
  }
- const termuxRows=await getAllTermuxMovies();
- const all=applyMetadataOverrides(mergeExternalMovies([...titles] as unknown as Title[],termuxRows));
+ const all=applyMetadataOverrides([...titles] as unknown as Title[]);
  const views=[...all].sort((a,b)=>b.views-a.views);
  const take=(items:Title[])=>items.slice(0,16);
  return {featured:withoutPublicViewsList(all.filter(t=>t.is_featured).slice(0,8)),trending:withoutPublicViewsList(take(views.filter(t=>t.views>0))),recent:withoutPublicViewsList(take(all)),popularMovies:withoutPublicViewsList(take(views.filter(t=>t.category==="movie"))),african:withoutPublicViewsList(take(all.filter(t=>t.is_african))),series:withoutPublicViewsList(take(all.filter(t=>t.category==="series"))),drama:withoutPublicViewsList(take(all.filter(t=>t.category==="drama"))),sports:withoutPublicViewsList(take(all.filter(t=>t.category==="sports"))),shorts:withoutPublicViewsList(take(all.filter(t=>t.category==="shorts"))),featuredSoaps:withoutPublicViewsList(take(all.filter(t=>t.category==="series"&&t.is_featured))),channels:mergeChannels(channelRows as unknown as Channel[]).filter(channel=>{
