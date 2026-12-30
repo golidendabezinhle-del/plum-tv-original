@@ -471,17 +471,14 @@ export type HomeData = {
 
 export const getHome = createServerFn({ method: "GET" }).handler(async (): Promise<HomeData> => {
   const sb = publicClient();
-  const [{ data: titles, error }, { data: channels }, externalMovies, cloudItems] = await Promise.all([
-    sb.from("titles").select("*").eq("is_published", true).order("created_at", { ascending: false }).limit(600),
+  // Keep the first homepage response on the primary catalogue database only.
+  // External integrations can be slow or offline and must not block the home screen.
+  const [{ data: titles, error }, { data: channels }] = await Promise.all([
+    sb.from("titles").select("*").eq("is_published", true).order("created_at", { ascending: false }).limit(300),
     sb.from("channels").select("*").eq("is_published", true).order("sort_order").order("created_at"),
-    getAllTermuxMovies(),
-    getPlumCloudItems(),
   ]);
-  if (error) {
-    console.error("getHome catalogue query failed; showing Termux movies and live-channel fallback", error);
-  }
-  const cloudTitles = cloudItems.filter((item) => item.item_type !== "episode").map(plumCloudTitle);
-  const all = applyMetadataOverrides(mergeExternalMovies(error ? cloudTitles : (titles ?? []), [...externalMovies, ...cloudTitles]));
+  if (error) console.error("getHome catalogue query failed; showing locally bundled imports and live-channel fallback", error);
+  const all = applyMetadataOverrides(mergeExternalMovies(error ? [] : (titles ?? []), STATIC_IMPORTED_MOVIES));
   const byViews = [...all].sort((a, b) => b.views - a.views);
   const take = (list: Title[]) => list.slice(0, 24);
   return {
