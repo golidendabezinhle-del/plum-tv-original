@@ -563,3 +563,58 @@ main > section.relative.mt-8 { border-color: rgb(255 255 255 / 18%); background:
   body { background-attachment: scroll !important; }
   .plum-live-poster, .plum-live-feature { transition: none !important; }
 }
+
+
+/* PLUM TV premium button system — black, silver and electric blue with white labels. */
+:root, .dark {
+  --primary: #087cff;
+  --primary-foreground: #ffffff;
+  --secondary: #394656;
+  --secondary-foreground: #ffffff;
+  --accent: #1c2b3e;
+  --accent-foreground: #ffffff;
+  --ring: #168bff;
+  --sidebar-primary: #087cff;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-ring: #168bff;
+}
+:focus-visible { outline-color: #168bff !important; }
+button.bg-primary, a.bg-primary, [role="button"].bg-primary,
+button[class*="bg-primary"], a[class*="bg-primary"] {
+  color: #fff !important;
+  background: linear-gradient(135deg, #28a0ff 0%, #087cff 55%, #0752c7 100%) !important;
+  border: 1px solid #56b5ff !important;
+  box-shadow: 0 5px 18px rgb(8 124 255 / 24%), inset 0 1px 0 rgb(255 255 255 / 28%);
+}
+button[class*="bg-secondary"], a[class*="bg-secondary"],
+button[class*="bg-zinc-"], button[class*="bg-slate-"] {
+  color: #fff !important;
+}
+button[class*="border-input"], a[class*="border-input"],
+button[class*="border-border"] {
+  color: #fff !important;
+  border-color: rgb(190 207 228 / 58%) !important;
+}
+button, [role="button"] { -webkit-tap-highlight-color: transparent; }
+button:not(:disabled), [role="button"]:not([aria-disabled="true"]) {
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+button:active:not(:disabled), [role="button"]:active:not([aria-disabled="true"]) { transform: scale(.975); }
+.plum-home-featured { border-bottom: 1px solid rgb(70 160 255 / 45%); }
+.plum-home-featured .plum-home-cta {
+  color: #fff !important;
+  background: linear-gradient(135deg, #28a0ff, #087cff 58%, #0752c7) !important;
+  border: 1px solid #56b5ff !important;
+  border-radius: 12px;
+  box-shadow: 0 6px 22px rgb(8 124 255 / 28%), inset 0 1px 0 rgb(255 255 255 / 28%);
+}
+.plum-site-nav a[data-status="active"], .plum-site-nav button[aria-current="page"] {
+  color: #fff !important;
+  background: rgb(8 124 255 / 22%) !important;
+  box-shadow: inset 0 0 0 1px rgb(52 157 255 / 42%);
+}
+.plum-site-nav .plum-nav-action {
+  color: #fff !important;
+  background: linear-gradient(135deg, #28a0ff, #0752c7) !important;
+  border: 1px solid #56b5ff !important;
+}
