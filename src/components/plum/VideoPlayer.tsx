@@ -1005,8 +1005,6 @@ export function VideoPlayer(props: Props) {
           <button className={iconBtn} onClick={onBack} aria-label="Back">
             <ArrowLeft className="h-6 w-6" />
           </button>
-
-          {badge}
           <button type="button" className={iconBtn} onClick={shareContent} aria-label="Share this content"><Share2 className="h-5 w-5" /></button>
           <BrightnessControl value={brightness} onChange={setBrightness} open={showBright} setOpen={setShowBright} btn={iconBtn} down />
           {next && (
@@ -1208,7 +1206,6 @@ export function VideoPlayer(props: Props) {
           </button>
 
           {playerMode === 2 && <button type="button" onClick={() => setPlayerMode(1)} className="rounded-full border border-white/20 bg-black/50 px-3 py-1.5 text-xs font-semibold text-white">Use PLUM player</button>}
-          {badge}
         </div>
 
         {/* Bottom controls */}
