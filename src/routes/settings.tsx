@@ -8,10 +8,10 @@ const KEY = "plumtv.data-saver.v1";
 export const Route = createFileRoute("/settings")({ component: SettingsPage });
 
 function SettingsPage() {
-  const [dataSaver, setDataSaver] = useState(false);
+  const [dataSaver, setDataSaver] = useState(true);
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    setDataSaver(localStorage.getItem(KEY) === "1");
+    const saved = localStorage.getItem(KEY);\n    if (saved === null) localStorage.setItem(KEY, "1");\n    setDataSaver(saved !== "0");
     setReady(true);
   }, []);
   const update = (enabled: boolean) => {
