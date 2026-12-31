@@ -11,7 +11,9 @@ function SettingsPage() {
   const [dataSaver, setDataSaver] = useState(true);
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    const saved = localStorage.getItem(KEY);\n    if (saved === null) localStorage.setItem(KEY, "1");\n    setDataSaver(saved !== "0");
+    const saved = localStorage.getItem(KEY);
+    if (saved === null) localStorage.setItem(KEY, "1");
+    setDataSaver(saved !== "0");
     setReady(true);
   }, []);
   const update = (enabled: boolean) => {
