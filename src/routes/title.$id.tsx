@@ -112,7 +112,8 @@ function TitlePage() {
     title.backdrop_url ?? title.poster_url;
 
   // Social shares should always send new viewers to the official Android download page.
-  const shareUrl = `https://plum-download.vercel.app/get-app?continue=${encodeURIComponent(`/title/${id}`)}`;
+  const sharePath = isSeries ? `/title/${id}` : `/watch/${id}`;
+  const shareUrl = `https://plum.aclclouds.online/get-app?continue=${encodeURIComponent(sharePath)}`;
 
   const shareText = `Discover "${title.title}" on PLUM TV PLUS. Download the app here:`;
 
@@ -130,6 +131,23 @@ function TitlePage() {
       }
     } catch {
       // Sharing was cancelled or unavailable.
+    }
+  };
+
+  const shareEpisode = async (episodeId: string, episodeLabel: string) => {
+    const path = `/watch/${id}?ep=${encodeURIComponent(episodeId)}`;
+    const url = `https://plum.aclclouds.online/get-app?continue=${encodeURIComponent(path)}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `${title.title} · ${episodeLabel} — PLUM TV`, text: `Watch ${episodeLabel} of ${title.title} on PLUM TV PLUS.`, url });
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        toast.success("Episode link copied!");
+      } else {
+        toast.error("Sharing is not available on this device.");
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name !== "AbortError") toast.error("Could not share this episode.");
     }
   };
 
@@ -338,6 +356,14 @@ function TitlePage() {
                       subtitle={`Season ${episode.season} · Episode ${episode.episode_number}`}
                       url={episode.video_url}
                     />
+                    <button
+                      type="button"
+                      onClick={() => void shareEpisode(episode.id, `Season ${episode.season} · Episode ${episode.episode_number}`)}
+                      className="ml-2 inline-flex items-center gap-2 rounded border border-border bg-background px-3 py-2 text-sm font-semibold hover:bg-accent"
+                      aria-label={`Share episode ${episode.episode_number}`}
+                    >
+                      <Share2 className="h-4 w-4" /> Share episode
+                    </button>
                   </div>
                 </li>
               ))}
