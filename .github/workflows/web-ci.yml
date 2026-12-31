@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - main
       - plum-neon-migration-2026-12-22
     paths:
       - "src/**"
