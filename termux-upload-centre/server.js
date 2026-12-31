@@ -236,7 +236,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname === "/api/health") {
     const [internal, sd, drive] = await Promise.all([
       canWrite(INTERNAL), canWriteSD(),
-      execFileAsync("rclone", ["listremotes"], { maxBuffer: 256 * 1024 }).then(result => String(result.stdout || "").split(/\\r?\\n/).includes("gdrive:")).catch(() => false),
+      execFileAsync("rclone", ["listremotes"], { maxBuffer: 256 * 1024 }).then(result => String(result.stdout || "").split(/\r?\n/).includes("gdrive:")).catch(() => false),
     ]);
     return json(res, 200, { app: "PLUM TV Upload Centre", status: "running", storage: { internal, sd }, integrations: { googleDrive: drive, vcdn: "link-import-only", neon: false, metadata: false } });
   }
