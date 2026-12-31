@@ -137,12 +137,12 @@ async function readJson(req, maxBytes = 256 * 1024) {
   catch { throw new Error("Invalid JSON request."); }
 }
 function safeDriveName(value) {
-  return String(value || "PLUM video").normalize("NFKC").replace(/[<>:"/\\|?*\\u0000-\\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 150) || "PLUM video";
+  return String(value || "PLUM video").normalize("NFKC").replace(/[<>:"/\\|?*]/g, " ").replace(/\s+/g, " ").trim().slice(0, 150) || "PLUM video";
 }
 function googleDriveFileId(value) {
   try {
     const url = new URL(value);
-    return url.pathname.match(/\/file\/d\//([a-zA-Z0-9_-]+)/)?.[1] || url.searchParams.get("id") || "";
+    return url.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/)?.[1] || url.searchParams.get("id") || "";
   } catch { return ""; }
 }
 async function importGoogleVideo(req, res) {
@@ -168,7 +168,7 @@ async function importGoogleVideo(req, res) {
     await execFileAsync("curl", ["--fail", "--location", "--silent", "--show-error", "--retry", "1", "--connect-timeout", "30", "--max-time", "14400", "--max-filesize", String(MAX_UPLOAD_BYTES), "--output", tempFile, rawUrl], { maxBuffer: 1024 * 1024 });
     const stat = await fs.promises.stat(tempFile);
     if (!stat.isFile() || stat.size < 1024) throw new Error("The source did not return a complete video file.");
-    remotePath = DRIVE_REMOTE.replace(/\\/$/, "") + "/" + fileName;
+    remotePath = DRIVE_REMOTE.replace(/\/$/, "") + "/" + fileName;
     await execFileAsync("rclone", ["copyto", tempFile, remotePath, "--retries", "2", "--low-level-retries", "3"], { maxBuffer: 1024 * 1024, timeout: 4 * 60 * 60 * 1000 });
     const linked = await execFileAsync("rclone", ["link", remotePath], { maxBuffer: 1024 * 1024, timeout: 120000 });
     const shareUrl = String(linked.stdout || "").trim().split(/\r?\n/)[0];
