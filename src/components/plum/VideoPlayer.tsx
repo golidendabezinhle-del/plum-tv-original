@@ -350,7 +350,7 @@ export function VideoPlayer(props: Props) {
         hls.on(Hls.Events.MANIFEST_PARSED, (_e, d) => {
           if (d.levels.length > 1) {
             const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-            const appDataSaver = localStorage.getItem("plumtv.data-saver.v1") === "1";
+            const appDataSaver = localStorage.getItem("plumtv.data-saver.v1") !== "0";
             const maxHeight = appDataSaver || connection?.saveData || /(^|-)2g|3g/i.test(connection?.effectiveType ?? "") ? 360 : 480;
             const lowDataIndex = d.levels.reduce((best, candidate, index) => {
               const current = d.levels[best]!;
