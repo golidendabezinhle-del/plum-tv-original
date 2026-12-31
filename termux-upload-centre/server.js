@@ -137,12 +137,12 @@ async function readJson(req, maxBytes = 256 * 1024) {
   catch { throw new Error("Invalid JSON request."); }
 }
 function safeDriveName(value) {
-  return String(value || "PLUM video").normalize("NFKC").replace(/[<>:"/\\|?*\\u0000-\\u001f]/g, " ").replace(/\\s+/g, " ").trim().slice(0, 150) || "PLUM video";
+  return String(value || "PLUM video").normalize("NFKC").replace(/[<>:"/\\|?*\\u0000-\\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 150) || "PLUM video";
 }
 function googleDriveFileId(value) {
   try {
     const url = new URL(value);
-    return url.pathname.match(/\\/file\\/d\\/([a-zA-Z0-9_-]+)/)?.[1] || url.searchParams.get("id") || "";
+    return url.pathname.match(/\/file\/d\//([a-zA-Z0-9_-]+)/)?.[1] || url.searchParams.get("id") || "";
   } catch { return ""; }
 }
 async function importGoogleVideo(req, res) {
@@ -171,12 +171,12 @@ async function importGoogleVideo(req, res) {
     remotePath = DRIVE_REMOTE.replace(/\\/$/, "") + "/" + fileName;
     await execFileAsync("rclone", ["copyto", tempFile, remotePath, "--retries", "2", "--low-level-retries", "3"], { maxBuffer: 1024 * 1024, timeout: 4 * 60 * 60 * 1000 });
     const linked = await execFileAsync("rclone", ["link", remotePath], { maxBuffer: 1024 * 1024, timeout: 120000 });
-    const shareUrl = String(linked.stdout || "").trim().split(/\\r?\\n/)[0];
+    const shareUrl = String(linked.stdout || "").trim().split(/\r?\n/)[0];
     const fileId = googleDriveFileId(shareUrl);
     if (!fileId) throw new Error("The video reached Google Drive, but rclone did not return a usable public share link. Check Drive sharing permissions.");
     return json(res, 201, { success: true, title, fileName, size: stat.size, driveFileId: fileId, driveUrl: "https://drive.google.com/file/d/" + fileId + "/preview" });
   } catch (error) {
-    return json(res, 400, { success: false, message: error instanceof Error ? error.message.replace(/https?:\\/\\/\\S+/g, "[source link]") : "Google Video import failed." });
+    return json(res, 400, { success: false, message: error instanceof Error ? error.message.replace(/https?:\/\/\S+/g, "[source link]") : "Google Video import failed." });
   } finally {
     if (tempFile) {
       const dir = path.dirname(tempFile);
