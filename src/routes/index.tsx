@@ -4,7 +4,6 @@ import {useEffect,useState} from "react";
 import {useQueryClient} from "@tanstack/react-query";
 import {Play} from "lucide-react";
 import {getHome} from "@/lib/plum/catalog.functions";
-import {STATIC_IMPORTED_MOVIES} from "@/lib/plum/static-imported-movies";
 import {getPlumWatchHistory} from "@/lib/plum/watch-history.functions";
 import {PageShell} from "@/components/plum/PageShell";
 import {ChannelCard,PosterCard} from "@/components/plum/Media";
