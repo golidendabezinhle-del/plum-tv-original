@@ -49,7 +49,7 @@ export const addExternalSeriesToCatalog=createServerFn({method:"POST"}).middlewa
  const numberRows=await db`select coalesce(max(episode_number),0) as max_number from public.plum_episodes where title_id=${titleId}::uuid and season=1`;
  let nextEpisodeNumber=Number(numberRows[0]?.["max_number"]??0)+1;
  for(let index=0;index<data.episodes.length;index++){
-  const episode=data.episodes[index];
+  const episode=data.episodes[index]!;
   const found=await db`select id from public.plum_episodes where title_id=${titleId}::uuid and video_url=${episode.videoUrl} limit 1`;
   if(found[0]){skipped++;skippedUrls.push(episode.videoUrl);continue;}
   let inserted:Record<string,unknown>[]=[];
@@ -76,7 +76,7 @@ export const scanGoogleDriveSeriesFolder=createServerFn({method:"POST"}).middlew
  if(!["drive.google.com","www.drive.google.com"].includes(folderUrl.hostname)) throw new Error("Paste a Google Drive folder link.");
  const folderId=folderUrl.pathname.match(/\/folders\/([a-zA-Z0-9_-]+)/)?.[1];
  if(!folderId) throw new Error("That link does not look like a Google Drive folder link.");
- const apiKey=process.env.GOOGLE_DRIVE_API_KEY;
+ const apiKey=process.env["GOOGLE_DRIVE_API_KEY"];
  if(!apiKey) throw new Error("Google Drive folder scanning is not configured yet. Add GOOGLE_DRIVE_API_KEY to the PLUM TV Vercel project and redeploy.");
  const files: Array<{id:string,name:string,mimeType:string}>=[];
  let pageToken="";
