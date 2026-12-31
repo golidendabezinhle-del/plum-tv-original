@@ -10,6 +10,7 @@ import { useBack } from "@/lib/plum/use-back";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { beginPlaybackTracking } from "@/lib/plum/playback-tracking";
+import { GuestPlaybackGate } from "@/components/plum/GuestPlaybackGate";
 
 const channelQuery = (slug: string) =>
   queryOptions({ queryKey: ["channel", slug.toLowerCase()], queryFn: () => getChannel({ data: { slug } }) });
@@ -82,7 +83,12 @@ const GLOWSTREAM_CONFIG_READ_TOKEN = import.meta.env["VITE_GLOWSTREAM_CONFIG_REA
 
 function ChannelPage() {
   const loaderData = Route.useLoaderData();
-  return loaderData.glowstream ? <GlowstreamLivePage /> : <ScheduledChannelPage />;
+  const { slug } = Route.useParams();
+  return (
+    <GuestPlaybackGate redirectTo={`/live/${slug}`}>
+      {loaderData.glowstream ? <GlowstreamLivePage /> : <ScheduledChannelPage />}
+    </GuestPlaybackGate>
+  );
 }
 
 function GlowstreamLivePage() {
