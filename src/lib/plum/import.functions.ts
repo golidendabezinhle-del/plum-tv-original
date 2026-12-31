@@ -21,8 +21,8 @@ export const addExternalVideoToCatalog=createServerFn({method:"POST"}).middlewar
 });
 
 export const listExternalSeriesForUpload=createServerFn({method:"GET"}).middleware([requirePlumAdmin]).inputValidator((v:unknown)=>z.object({}).parse(v)).handler(async()=>{
- const rows=await getDb()`select id,title from public.plum_titles where category in ('series','drama') order by title asc`;
- return rows.map((row)=>({id:String(row["id"]),title:String(row["title"])}));
+ const rows=await getDb()`select t.id,t.title,coalesce((select max(e.episode_number) from public.plum_episodes e where e.title_id=t.id and e.season=1),0)+1 as next_episode_number from public.plum_titles t where t.category in ('series','drama') order by t.title asc`;
+ return rows.map((row)=>({id:String(row["id"]),title:String(row["title"]),nextEpisodeNumber:Number(row["next_episode_number"]??1)}));
 });
 export const addExternalSeriesToCatalog=createServerFn({method:"POST"}).middleware([requirePlumAdmin]).inputValidator((v:unknown)=>z.object({
  title:z.string().trim().min(1).max(240),existingSeriesId:z.string().uuid().optional(),description:z.string().max(5000).optional(),
@@ -45,7 +45,7 @@ export const addExternalSeriesToCatalog=createServerFn({method:"POST"}).middlewa
   if(!parent[0])throw new Error("Could not create the series in PLUM.");
   titleId=String(parent[0]["id"]);
  }
- let added=0;let skipped=0;const addedUrls:string[]=[];const skippedUrls:string[]=[];
+ let added=0;let skipped=0;const addedUrls:string[]=[];const skippedUrls:string[]=[];const addedEpisodeNumbers:number[]=[];
  const numberRows=await db`select coalesce(max(episode_number),0) as max_number from public.plum_episodes where title_id=${titleId}::uuid and season=1`;
  let nextEpisodeNumber=Number(numberRows[0]?.["max_number"]??0)+1;
  for(let index=0;index<data.episodes.length;index++){
@@ -57,10 +57,11 @@ export const addExternalSeriesToCatalog=createServerFn({method:"POST"}).middlewa
    inserted=await db`insert into public.plum_episodes(title_id,season,episode_number,name,description,video_url,source_type,thumbnail_url) values(${titleId}::uuid,1,${nextEpisodeNumber},${episode.name?.trim() || `Episode ${nextEpisodeNumber}`},${data.description??""},${episode.videoUrl},'external',${data.posterUrl??data.backdropUrl??null}) on conflict (title_id,season,episode_number) do nothing returning id`;
    if(!inserted[0])nextEpisodeNumber++;
   }
+  addedEpisodeNumbers.push(nextEpisodeNumber);
   nextEpisodeNumber++;
   added++;addedUrls.push(episode.videoUrl);
  }
- return{id:titleId,episodesAdded:added,episodesSkipped:skipped,addedUrls,skippedUrls};
+ return{id:titleId,episodesAdded:added,episodesSkipped:skipped,addedUrls,skippedUrls,addedEpisodeNumbers};
 });
 
 const unavailable=()=>{throw new Error("Direct video-file import is paused because PLUM has not connected a media-storage provider. Add a public video URL instead; the movie record is saved in Neon.")};
