@@ -61,8 +61,9 @@ export function GoogleVideoPermanentUpload() {
     let saved = 0; let failed = 0;
     for (const row of pending) {
       updateRow(row.key, { status: "uploading", error: undefined });
+      let uploadedDriveUrl = row.driveUrl;
       try {
-        let driveUrl = row.driveUrl;
+        let driveUrl = uploadedDriveUrl;
         if (!driveUrl) {
           const response = await fetch("http://127.0.0.1:4173/api/import-googlevideo", {
             method: "POST",
@@ -72,6 +73,7 @@ export function GoogleVideoPermanentUpload() {
           const result = await response.json();
           if (!response.ok || !result.success || !result.driveUrl) throw new Error(result.message || "Could not transfer this video to Google Drive.");
           driveUrl = result.driveUrl;
+          uploadedDriveUrl = driveUrl;
           updateRow(row.key, { status: "uploaded", driveUrl });
         }
         const result = await addExternalSeriesToCatalog({ data: {
@@ -92,7 +94,7 @@ export function GoogleVideoPermanentUpload() {
           saved++;
         }
       } catch (error) {
-        updateRow(row.key, { status: row.driveUrl ? "uploaded" : "failed", error: error instanceof Error ? error.message : "Import failed." });
+        updateRow(row.key, { status: uploadedDriveUrl ? "uploaded" : "failed", driveUrl: uploadedDriveUrl, error: error instanceof Error ? error.message : "Import failed." });
         failed++;
       }
     }
