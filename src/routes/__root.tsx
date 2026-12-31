@@ -187,7 +187,12 @@ function InstallBanner() {
 
 function PlumSplash() {
   return (
-    <div className="plum-splash" role="status" aria-label="Loading PLUM TV">
+    <div
+      className="plum-splash"
+      role="status"
+      aria-label="Loading PLUM TV"
+      style={{ position: "fixed", inset: 0, zIndex: 10000, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", background: "#030303", color: "#fff" }}
+    >
       <div className="plum-splash-mark">P</div>
       <div className="plum-splash-wordmark">PLUM TV</div>
       <div className="plum-splash-tagline">MOVIES <span>•</span> SERIES <span>•</span> LIVE TV</div>
@@ -233,22 +238,13 @@ function RootComponent() {
     }
   }, []);
 
+  const routerStatus = useRouterState({ select: (state) => state.status });
   useEffect(() => {
-    try {
-      if (window.sessionStorage.getItem("plum-splash-shown") === "1") {
-        setShowSplash(false);
-        return;
-      }
-    } catch (error) {
-      console.warn("PLUM TV could not read session storage:", error);
-    }
+    if (routerStatus === "pending") return;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const timer = window.setTimeout(() => {
-      try { window.sessionStorage.setItem("plum-splash-shown", "1"); } catch (error) { console.warn("PLUM TV could not save splash preference:", error); }
-      setShowSplash(false);
-    }, reducedMotion ? 150 : 400);
+    const timer = window.setTimeout(() => setShowSplash(false), reducedMotion ? 100 : 350);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [routerStatus]);
 
   return (
     <QueryClientProvider client={queryClient}>
