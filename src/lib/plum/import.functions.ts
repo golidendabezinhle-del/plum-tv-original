@@ -29,7 +29,7 @@ export const addExternalSeriesToCatalog=createServerFn({method:"POST"}).middlewa
  releaseYear:z.number().int().min(1880).max(2200).nullable().optional(),
  posterUrl:posterImage,backdropUrl:posterImage,
  genres:z.array(z.string().trim().min(1).max(60)).max(30).optional(),
- episodes:z.array(z.object({name:z.string().trim().min(1).max(240),videoUrl:publicVideoUrl})).min(1).max(100)
+ episodes:z.array(z.object({name:z.string().trim().max(240).optional(),videoUrl:publicVideoUrl})).min(1).max(100)
 }).parse(v)).handler(async({data})=>{
  const db=getDb();
  const existing=data.existingSeriesId
@@ -54,7 +54,7 @@ export const addExternalSeriesToCatalog=createServerFn({method:"POST"}).middlewa
   if(found[0]){skipped++;skippedUrls.push(episode.videoUrl);continue;}
   let inserted:Record<string,unknown>[]=[];
   while(!inserted[0]){
-   inserted=await db`insert into public.plum_episodes(title_id,season,episode_number,name,description,video_url,source_type,thumbnail_url) values(${titleId}::uuid,1,${nextEpisodeNumber},${episode.name},${data.description??""},${episode.videoUrl},'external',${data.posterUrl??data.backdropUrl??null}) on conflict (title_id,season,episode_number) do nothing returning id`;
+   inserted=await db`insert into public.plum_episodes(title_id,season,episode_number,name,description,video_url,source_type,thumbnail_url) values(${titleId}::uuid,1,${nextEpisodeNumber},${episode.name?.trim() || `Episode ${nextEpisodeNumber}`},${data.description??""},${episode.videoUrl},'external',${data.posterUrl??data.backdropUrl??null}) on conflict (title_id,season,episode_number) do nothing returning id`;
    if(!inserted[0])nextEpisodeNumber++;
   }
   nextEpisodeNumber++;
