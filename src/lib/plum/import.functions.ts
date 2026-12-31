@@ -39,7 +39,7 @@ export const addExternalSeriesToCatalog=createServerFn({method:"POST"}).middlewa
  let titleId:string;
  if(existing[0]){
   titleId=String(existing[0]["id"]);
-  await db`update public.plum_titles set description=${data.description??""},release_year=${data.releaseYear??null},poster_url=${data.posterUrl??null},backdrop_url=${data.backdropUrl??data.posterUrl??null},genres=${data.genres??[]},is_published=true,updated_at=now() where id=${titleId}::uuid`;
+  await db`update public.plum_titles set description=case when ${data.description??""}='' then description else ${data.description??""} end,release_year=coalesce(${data.releaseYear??null},release_year),poster_url=coalesce(${data.posterUrl??null},poster_url),backdrop_url=coalesce(${data.backdropUrl??data.posterUrl??null},backdrop_url),genres=case when ${data.genres?.length??0}>0 then ${data.genres??[]} else genres end,is_published=true,updated_at=now() where id=${titleId}::uuid`;
  }else{
   const parent=await db`insert into public.plum_titles(title,description,category,genres,release_year,poster_url,backdrop_url,video_url,source_type,is_african,is_published) values(${data.title},${data.description??""},'series',${data.genres??[]},${data.releaseYear??null},${data.posterUrl??null},${data.backdropUrl??data.posterUrl??null},null,'external',false,true) returning id`;
   if(!parent[0])throw new Error("Could not create the series in PLUM.");
