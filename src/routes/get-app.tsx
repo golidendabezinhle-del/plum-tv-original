@@ -7,7 +7,7 @@ const PAGE_URL = "https://plum-download.vercel.app/get-app";
 
 export const Route = createFileRoute("/get-app")({
   validateSearch: (s: Record<string, unknown>) => ({
-    continue: typeof s["continue"] === "string" && s["continue"].startsWith("/title/") && !s["continue"].startsWith("//") ? s["continue"].slice(0, 300) : undefined,
+    continue: typeof s["continue"] === "string" && /^\/(?:title|watch)\/[A-Za-z0-9_-]{1,200}(?:\?ep=[A-Za-z0-9_-]{1,200})?$/.test(s["continue"]) ? s["continue"].slice(0, 300) : undefined,
   }),
   head: () => ({
     meta: [
@@ -25,7 +25,7 @@ function GetAppPage() {
   const pageUrl = PAGE_URL + (continuePath ? `?continue=${encodeURIComponent(continuePath)}` : "");
   // Explicit Android package intent: Facebook/in-app browsers can hand this tap to the installed PLUM APK.
   const appIntentUrl = continuePath
-    ? `intent://plum.cloud-plus.aclclouds.online${continuePath}#Intent;scheme=https;action=android.intent.action.VIEW;package=tv.plum.android;component=tv.plum.android/.MainActivity;S.browser_fallback_url=${encodeURIComponent(pageUrl)};end`
+    ? `intent://plum.aclclouds.online/get-app?continue=${encodeURIComponent(continuePath)}#Intent;scheme=https;action=android.intent.action.VIEW;package=tv.plum.android;component=tv.plum.android/.MainActivity;S.browser_fallback_url=${encodeURIComponent(pageUrl)};end`
     : undefined;
 
   const sharePage = async () => {
