@@ -7,14 +7,15 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { addExternalSeriesToCatalog, listExternalSeriesForUpload } from "@/lib/plum/import.functions";
 
-type ImportRow = { key: string; sourceUrl: string; title: string; status: "ready" | "uploading" | "uploaded" | "saved" | "failed"; driveUrl?: string | undefined; error?: string | undefined };
+type ImportRow = { key: string; sourceUrl: string; title: string; status: "ready" | "uploading" | "uploaded" | "saved" | "failed"; driveUrl?: string | undefined; episodeNumber?: number | undefined; error?: string | undefined };
 
 export function GoogleVideoPermanentUpload() {
   const queryClient = useQueryClient();
   const [links, setLinks] = useState("");
   const [seriesTitle, setSeriesTitle] = useState("");
   const [seriesId, setSeriesId] = useState("");
-  const [seriesOptions, setSeriesOptions] = useState<Array<{ id: string; title: string }>>([]);
+  const [seriesOptions, setSeriesOptions] = useState<Array<{ id: string; title: string; nextEpisodeNumber: number }>>([]);
+  const [nextEpisodeNumber, setNextEpisodeNumber] = useState(1);
   const [description, setDescription] = useState("");
   const [year, setYear] = useState("");
   const [rows, setRows] = useState<ImportRow[]>([]);
@@ -87,7 +88,7 @@ export function GoogleVideoPermanentUpload() {
           episodes: [{ name: row.title.trim() || undefined, videoUrl: driveUrl }],
         } });
         if (result.episodesAdded > 0) {
-          updateRow(row.key, { status: "saved", driveUrl });
+          updateRow(row.key, { status: "saved", driveUrl, episodeNumber: result.addedEpisodeNumbers?.[0] });
           saved++;
         } else {
           updateRow(row.key, { status: "saved", driveUrl });
@@ -122,8 +123,8 @@ export function GoogleVideoPermanentUpload() {
           <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={seriesId} onChange={event => {
             const id = event.target.value; setSeriesId(id);
             const selected = seriesOptions.find(item => item.id === id);
-            if (selected) setSeriesTitle(selected.title);
-            else setSeriesTitle("");
+            if (selected) { setSeriesTitle(selected.title); setNextEpisodeNumber(selected.nextEpisodeNumber); }
+            else { setSeriesTitle(""); setNextEpisodeNumber(1); }
           }}>
             <option value="">Create a new series</option>
             {seriesOptions.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
@@ -138,7 +139,7 @@ export function GoogleVideoPermanentUpload() {
       {rows.length > 0 && <div className="space-y-3 border-t border-border pt-4">
         <div className="flex items-center justify-between gap-2"><h3 className="font-semibold">Episodes to upload ({rows.length})</h3><Button type="button" onClick={() => void importBatch()} disabled={running || !rows.some(row => row.status !== "saved")}>{running ? "Transferring and saving…" : "Upload and save episodes"}</Button></div>
         {rows.map((row, index) => <div key={row.key} className="space-y-2 rounded-lg border border-border p-3">
-          <div className="flex items-center justify-between gap-2 text-sm"><span className="font-medium">Episode {index + 1}</span><span className="text-xs text-muted-foreground">{row.status === "saved" ? "Saved to PLUM" : row.status === "uploaded" ? "In Drive · catalogue save pending" : row.status === "uploading" ? "Transferring…" : row.status === "failed" ? "Failed" : "Ready"}</span></div>
+          <div className="flex items-center justify-between gap-2 text-sm"><span className="font-medium">Episode {row.episodeNumber ?? (nextEpisodeNumber + index)}</span><span className="text-xs text-muted-foreground">{row.status === "saved" ? "Saved to PLUM" : row.status === "uploaded" ? "In Drive · catalogue save pending" : row.status === "uploading" ? "Transferring…" : row.status === "failed" ? "Failed" : "Ready"}</span></div>
           <Label>Episode name (optional)</Label><Input value={row.title} disabled={row.status === "saved" || row.status === "uploading"} onChange={event => updateRow(row.key, { title: event.target.value })} placeholder="Leave blank — PLUM will name it Episode 6, Episode 7, etc." />
           <p className="break-all text-xs text-muted-foreground">{row.sourceUrl}</p>
           {row.driveUrl && <p className="break-all text-xs text-green-700">Permanent Drive file: {row.driveUrl}</p>}
