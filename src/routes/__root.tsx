@@ -15,6 +15,7 @@ import { Download, X } from "lucide-react";
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
 import { recordPlumPageView } from "@/lib/plum/playback.functions";
+import { startGuestTrialIfNeeded } from "@/components/plum/GuestPlaybackGate";
 
 function NotFoundComponent() {
   return (
@@ -203,6 +204,7 @@ function RootComponent() {
   const [showSplash, setShowSplash] = useState(true);
 
   useEffect(() => {
+    startGuestTrialIfNeeded();
     try {
       let visitorId = window.localStorage.getItem("plumtv.analytics.visitor");
       if (!visitorId || !/^[0-9a-f-]{36}$/i.test(visitorId)) {
