@@ -118,7 +118,7 @@ export function GoogleVideoPermanentUpload() {
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1 sm:col-span-2">
-          <Label>Choose an existing series</Label>
+          <Label>Choose an existing series or drama</Label>
           <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={seriesId} onChange={event => {
             const id = event.target.value; setSeriesId(id);
             const selected = seriesOptions.find(item => item.id === id);
@@ -129,7 +129,7 @@ export function GoogleVideoPermanentUpload() {
             {seriesOptions.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
           </select>
         </div>
-        <div className="space-y-1 sm:col-span-2"><Label>Series title</Label><Input value={seriesTitle} onChange={event => setSeriesTitle(event.target.value)} placeholder="Enter the new series title" /></div>
+        <div className="space-y-1 sm:col-span-2"><Label>Series title</Label><Input value={seriesTitle} onChange={event => setSeriesTitle(event.target.value)} placeholder="Enter the new series or drama title" /></div>
         <div className="space-y-1"><Label>Release year (optional)</Label><Input type="number" min="1880" max="2200" value={year} onChange={event => setYear(event.target.value)} placeholder="2026" /></div>
         <div className="space-y-1"><Label>Series description (optional)</Label><Input value={description} onChange={event => setDescription(event.target.value)} placeholder="Series description" /></div>
         <div className="space-y-1 sm:col-span-2"><Label>Temporary Google Video links · one per line · maximum 100</Label><Textarea rows={6} value={links} onChange={event => setLinks(event.target.value)} placeholder={"https://rr5---sn-....googlevideo.com/videoplayback?...\nhttps://rr5---sn-....googlevideo.com/videoplayback?..."} /></div>
