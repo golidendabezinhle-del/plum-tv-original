@@ -75,6 +75,7 @@ class MainActivity : ComponentActivity() {
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     private var orientationBeforeFullscreen: Int = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     private var offlineView: View? = null
+    private var startupSplash: View? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -114,6 +115,7 @@ class MainActivity : ComponentActivity() {
             )
         )
         setContentView(root)
+        showStartupSplash()
 
         configureWebView()
         // Offline-first startup: downloaded videos remain accessible without the website.
@@ -271,6 +273,7 @@ class MainActivity : ComponentActivity() {
                 )
                 loading.progress = 100
                 loading.visibility = View.GONE
+                hideStartupSplash()
             }
 
             override fun onReceivedError(
@@ -383,6 +386,48 @@ class MainActivity : ComponentActivity() {
         webView.requestFocus(View.FOCUS_DOWN)
     }
 
+    private fun showStartupSplash() {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(AndroidColor.rgb(3, 3, 3))
+            elevation = dp(24).toFloat()
+        }
+        panel.addView(TextView(this).apply {
+            text = "P"
+            textSize = 76f
+            setTextColor(AndroidColor.rgb(70, 160, 255))
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        panel.addView(TextView(this).apply {
+            text = "PLUM TV"
+            textSize = 27f
+            setTextColor(AndroidColor.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            letterSpacing = 0.12f
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        panel.addView(TextView(this).apply {
+            text = "MOVIES  •  SERIES  •  LIVE TV"
+            textSize = 10f
+            setTextColor(AndroidColor.LTGRAY)
+            letterSpacing = 0.16f
+            gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, dp(24))
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        panel.addView(ProgressBar(this).apply {
+            isIndeterminate = true
+            indeterminateTintList = ColorStateList.valueOf(AndroidColor.rgb(70, 160, 255))
+        }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { gravity = Gravity.CENTER })
+        startupSplash = panel
+        root.addView(panel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    }
+
+    private fun hideStartupSplash() {
+        startupSplash?.let { root.removeView(it) }
+        startupSplash = null
+    }
     private fun hasInternetConnection(): Boolean {
         val manager = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
         val network = manager.activeNetwork ?: return false
@@ -392,6 +437,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showOfflineDownloads() {
+        hideStartupSplash()
         loading.visibility = View.GONE
         webView.visibility = View.GONE
         offlineView?.let { root.removeView(it) }
