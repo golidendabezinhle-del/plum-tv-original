@@ -45,8 +45,8 @@ export function GoogleVideoPermanentUpload() {
     });
     if (invalid) { toast.error("Every link must be a Google Video /videoplayback URL."); return; }
     if (!seriesTitle.trim()) { toast.error("Choose an existing series or enter a new series title."); return; }
-    setRows(urls.map((sourceUrl, index) => ({ key: String(index) + "-" + sourceUrl.slice(0, 32), sourceUrl, title: "Episode " + String(index + 1).padStart(2, "0"), status: "ready" })));
-    toast.success(urls.length + " link(s) ready. Edit the episode names before importing.");
+    setRows(urls.map((sourceUrl, index) => ({ key: String(index) + "-" + sourceUrl.slice(0, 32), sourceUrl, title: "", status: "ready" })));
+    toast.success(urls.length + " link(s) ready. PLUM will assign the next episode numbers automatically.");
   };
 
   const updateRow = (key: string, patch: Partial<ImportRow>) => setRows(current => current.map(row => row.key === key ? { ...row, ...patch } : row));
@@ -84,7 +84,7 @@ export function GoogleVideoPermanentUpload() {
           posterUrl: null,
           backdropUrl: null,
           genres: [],
-          episodes: [{ name: row.title.trim(), videoUrl: driveUrl }],
+          episodes: [{ name: row.title.trim() || undefined, videoUrl: driveUrl }],
         } });
         if (result.episodesAdded > 0) {
           updateRow(row.key, { status: "saved", driveUrl });
@@ -107,7 +107,7 @@ export function GoogleVideoPermanentUpload() {
     <section className="space-y-4 rounded-xl border border-primary/30 p-4 sm:p-6">
       <div>
         <h2 className="text-xl font-semibold">Google Video link → permanent Google Drive upload</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Paste temporary googlevideo.com/videoplayback links. PLUM downloads each video while the link is still valid, uploads the actual file to your permanent Google Drive Videos folder, then saves a stable Drive playback link as a series episode.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Select an existing series, paste episode links, and PLUM automatically continues its episode numbering (for example, after Episode 5 it creates Episode 6). PLUM transfers each video to Google Drive and saves a permanent playback link.</p>
       </div>
       <div className="rounded-lg border border-border bg-muted/30 p-3 text-sm">
         <div className="flex items-center justify-between gap-2">
@@ -139,7 +139,7 @@ export function GoogleVideoPermanentUpload() {
         <div className="flex items-center justify-between gap-2"><h3 className="font-semibold">Episodes to upload ({rows.length})</h3><Button type="button" onClick={() => void importBatch()} disabled={running || !rows.some(row => row.status !== "saved")}>{running ? "Transferring and saving…" : "Upload and save episodes"}</Button></div>
         {rows.map((row, index) => <div key={row.key} className="space-y-2 rounded-lg border border-border p-3">
           <div className="flex items-center justify-between gap-2 text-sm"><span className="font-medium">Episode {index + 1}</span><span className="text-xs text-muted-foreground">{row.status === "saved" ? "Saved to PLUM" : row.status === "uploaded" ? "In Drive · catalogue save pending" : row.status === "uploading" ? "Transferring…" : row.status === "failed" ? "Failed" : "Ready"}</span></div>
-          <Label>Episode title</Label><Input value={row.title} disabled={row.status === "saved" || row.status === "uploading"} onChange={event => updateRow(row.key, { title: event.target.value })} />
+          <Label>Episode name (optional)</Label><Input value={row.title} disabled={row.status === "saved" || row.status === "uploading"} onChange={event => updateRow(row.key, { title: event.target.value })} placeholder="Leave blank — PLUM will name it Episode 6, Episode 7, etc." />
           <p className="break-all text-xs text-muted-foreground">{row.sourceUrl}</p>
           {row.driveUrl && <p className="break-all text-xs text-green-700">Permanent Drive file: {row.driveUrl}</p>}
           {row.error && <p className="text-xs text-destructive">{row.error}</p>}
