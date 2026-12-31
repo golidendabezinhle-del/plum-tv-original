@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { addExternalSeriesToCatalog, listExternalSeriesForUpload } from "@/lib/plum/import.functions";
 
-type ImportRow = { key: string; sourceUrl: string; title: string; status: "ready" | "uploading" | "uploaded" | "saved" | "failed"; driveUrl?: string; error?: string };
+type ImportRow = { key: string; sourceUrl: string; title: string; status: "ready" | "uploading" | "uploaded" | "saved" | "failed"; driveUrl?: string | undefined; error?: string | undefined };
 
 export function GoogleVideoPermanentUpload() {
   const queryClient = useQueryClient();
