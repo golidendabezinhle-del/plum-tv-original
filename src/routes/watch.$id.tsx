@@ -46,8 +46,8 @@ function Watch() {
   const playbackStop = useRef<(() => void) | null>(null);
   useEffect(() => () => playbackStop.current?.(), []);
 
-  const [autoNext, setAutoNext] = useState(true);
-  useEffect(() => setAutoNext(localStorage.getItem(AUTO_KEY) !== "0"), []);
+  const [autoNext, setAutoNext] = useState(false);
+  useEffect(() => setAutoNext(localStorage.getItem(AUTO_KEY) === "1"), []);
   const changeAuto = (v: boolean) => {
     setAutoNext(v);
     localStorage.setItem(AUTO_KEY, v ? "1" : "0");

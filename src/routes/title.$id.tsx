@@ -256,6 +256,7 @@ function TitlePage() {
                   title={title.title}
                   subtitle="Movie"
                   url={title.video_url}
+                  requiresAccount
                 />
               )}
 

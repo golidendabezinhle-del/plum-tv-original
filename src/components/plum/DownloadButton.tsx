@@ -25,12 +25,14 @@ export function DownloadButton({
   title,
   subtitle,
   url,
+  requiresAccount = false,
 }: {
   titleId: string;
   episodeId?: string;
   title: string;
   subtitle: string;
   url?: string | null;
+  requiresAccount?: boolean;
 }) {
   const start = async () => {
     if (!url) {
@@ -43,10 +45,12 @@ export function DownloadButton({
       return;
     }
     try {
-      const allowed = await canAccessPlumTitle({ data: { titleId } });
-      if (!allowed) {
-        toast.error("Create a free PLUM TV account or sign in before downloading.");
-        return;
+      if (requiresAccount) {
+        const allowed = await canAccessPlumTitle({ data: { titleId } });
+        if (!allowed) {
+          toast.error("Create a free PLUM TV account or sign in before downloading this movie.");
+          return;
+        }
       }
       if (window.PlumNative?.downloadVideo) {
         window.PlumNative.downloadVideo(target, title, subtitle);
