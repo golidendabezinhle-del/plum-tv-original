@@ -2,6 +2,7 @@ import {createServerFn} from "@tanstack/react-start";
 import {z} from "zod";
 import {getDb} from "@/lib/db.server";
 import {getPlumSession} from "./auth.server";
+import {readViewer} from "./viewer-auth.server";
 import {requirePlumAuth} from "@/integrations/plum/auth-middleware";import {getAllTermuxMovies} from "./catalog.functions";
 
 const plans={R10_14D:{amount:1000,days:14,label:"14 days"},R20_30D:{amount:2000,days:30,label:"30 days"}} as const;
@@ -24,6 +25,8 @@ export const verifyPlumPayment=createServerFn({method:"POST"}).middleware([requi
  const sql=getDb();await sql.begin(async tx=>{await tx`update public.plum_subscriptions set status='expired' where user_id=${userId}::uuid and status='active'`;await tx`update public.plum_payments set status='verified',verified_at=now(),provider_response=${JSON.stringify(payload)}::jsonb where id=${payment["id"]}::uuid`;await tx`update public.plum_subscriptions set status='active',starts_at=now(),ends_at=now()+${plan.days}*interval '1 day',payment_reference=${data.reference} where id=${payment["subscription_id"]}::uuid`;});return {verified:true,endsInDays:plan.days};
 });
 export const canAccessPlumTitle=createServerFn({method:"GET"}).inputValidator((v:unknown)=>z.object({titleId:z.string().min(1).max(200)}).parse(v)).handler(async({data})=>{
+  const viewer=await readViewer();
+  if(!viewer)return false;
   if(/^[0-9a-f-]{36}$/i.test(data.titleId)){
     const rows=await getDb()`select id from public.plum_titles where id=${data.titleId}::uuid and is_published=true limit 1`;
     return Boolean(rows[0]);
