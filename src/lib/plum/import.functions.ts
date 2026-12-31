@@ -21,7 +21,7 @@ export const addExternalVideoToCatalog=createServerFn({method:"POST"}).middlewar
 });
 
 export const listExternalSeriesForUpload=createServerFn({method:"GET"}).middleware([requirePlumAdmin]).inputValidator((v:unknown)=>z.object({}).parse(v)).handler(async()=>{
- const rows=await getDb()`select id,title from public.plum_titles where category='series' order by title asc`;
+ const rows=await getDb()`select id,title from public.plum_titles where category in ('series','drama') order by title asc`;
  return rows.map((row)=>({id:String(row["id"]),title:String(row["title"])}));
 });
 export const addExternalSeriesToCatalog=createServerFn({method:"POST"}).middleware([requirePlumAdmin]).inputValidator((v:unknown)=>z.object({
@@ -33,8 +33,8 @@ export const addExternalSeriesToCatalog=createServerFn({method:"POST"}).middlewa
 }).parse(v)).handler(async({data})=>{
  const db=getDb();
  const existing=data.existingSeriesId
-  ? await db`select id from public.plum_titles where id=${data.existingSeriesId}::uuid and category='series' limit 1`
-  : await db`select id from public.plum_titles where title=${data.title} and category='series' order by created_at desc limit 1`;
+  ? await db`select id from public.plum_titles where id=${data.existingSeriesId}::uuid and category in ('series','drama') limit 1`
+  : await db`select id from public.plum_titles where title=${data.title} and category in ('series','drama') order by created_at desc limit 1`;
  if(data.existingSeriesId && !existing[0]) throw new Error("The selected series no longer exists. Refresh the series list and try again.");
  let titleId:string;
  if(existing[0]){
