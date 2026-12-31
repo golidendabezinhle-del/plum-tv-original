@@ -133,8 +133,8 @@ class MainActivity : ComponentActivity() {
         // straight to the selected title inside the app.
         if (uri.path == "/get-app") {
             val target = uri.getQueryParameter("continue")
-            if (target != null && target.startsWith("/title/") && !target.startsWith("//") &&
-                !target.contains("\\") && !target.contains('\n') && !target.contains('\r')) {
+            if (target != null &&
+                Regex("^/(title|watch)/[A-Za-z0-9_-]{1,200}(\\?ep=[A-Za-z0-9_-]{1,200})?$").matches(target)) {
                 return "https://$host$target"
             }
         }
