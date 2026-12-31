@@ -5,6 +5,9 @@ const os = require("node:os");
 const crypto = require("node:crypto");
 const { Transform } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
+const { execFile } = require("node:child_process");
+const { promisify } = require("node:util");
+const execFileAsync = promisify(execFile);
 
 const HOME = process.env.HOME || os.homedir();
 const PORT = Number(process.env.PORT || 4173);
@@ -15,6 +18,7 @@ const SD = process.env.PLUM_SD_DIR || path.join(HOME, "storage/external-1/PLUM-T
 const PUBLIC = path.join(__dirname, "public");
 const ALLOWED_ORIGINS = new Set([
   "https://plum.aclclouds.online",
+  "https://plum-tv-auth-rebuild.vercel.app",
   "http://127.0.0.1:4173",
   "http://localhost:4173",
   ...(process.env.PLUM_ALLOWED_ORIGINS || "").split(",").map((value) => value.trim()).filter(Boolean),
@@ -120,6 +124,67 @@ async function upload(req, res, baseUrl) {
     res.destroy();
   }
 }
+
+const DRIVE_REMOTE = process.env.PLUM_DRIVE_REMOTE || "gdrive:PLUM TV/Videos";
+async function readJson(req, maxBytes = 256 * 1024) {
+  const chunks = []; let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > maxBytes) throw new Error("Request is too large.");
+    chunks.push(chunk);
+  }
+  try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); }
+  catch { throw new Error("Invalid JSON request."); }
+}
+function safeDriveName(value) {
+  return String(value || "PLUM video").normalize("NFKC").replace(/[<>:"/\\|?*\\u0000-\\u001f]/g, " ").replace(/\\s+/g, " ").trim().slice(0, 150) || "PLUM video";
+}
+function googleDriveFileId(value) {
+  try {
+    const url = new URL(value);
+    return url.pathname.match(/\\/file\\/d\\/([a-zA-Z0-9_-]+)/)?.[1] || url.searchParams.get("id") || "";
+  } catch { return ""; }
+}
+async function importGoogleVideo(req, res) {
+  let tempFile = "";
+  let remotePath = "";
+  try {
+    const body = await readJson(req);
+    const rawUrl = String(body.url || "");
+    const title = String(body.title || "").trim().slice(0, 240);
+    let source;
+    try { source = new URL(rawUrl); } catch { throw new Error("Paste a valid Google Video playback URL."); }
+    if (source.protocol !== "https:" || !source.hostname.toLowerCase().endsWith(".googlevideo.com") || source.pathname !== "/videoplayback") {
+      throw new Error("Only temporary googlevideo.com/videoplayback links are accepted here.");
+    }
+    if (!title) throw new Error("Enter an episode title before uploading.");
+    const expiry = Number(source.searchParams.get("expire") || 0);
+    if (expiry && expiry <= Math.floor(Date.now() / 1000)) throw new Error("This playback link has already expired. Paste a fresh link.");
+    const mime = source.searchParams.get("mime") || "";
+    const ext = mime.includes("webm") ? ".webm" : mime.includes("matroska") ? ".mkv" : ".mp4";
+    const fileName = safeDriveName(title) + "-" + crypto.randomUUID().slice(0, 10) + ext;
+    const tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "plum-googlevideo-"));
+    tempFile = path.join(tempDir, fileName);
+    await execFileAsync("curl", ["--fail", "--location", "--silent", "--show-error", "--retry", "1", "--connect-timeout", "30", "--max-time", "14400", "--max-filesize", String(MAX_UPLOAD_BYTES), "--output", tempFile, rawUrl], { maxBuffer: 1024 * 1024 });
+    const stat = await fs.promises.stat(tempFile);
+    if (!stat.isFile() || stat.size < 1024) throw new Error("The source did not return a complete video file.");
+    remotePath = DRIVE_REMOTE.replace(/\\/$/, "") + "/" + fileName;
+    await execFileAsync("rclone", ["copyto", tempFile, remotePath, "--retries", "2", "--low-level-retries", "3"], { maxBuffer: 1024 * 1024, timeout: 4 * 60 * 60 * 1000 });
+    const linked = await execFileAsync("rclone", ["link", remotePath], { maxBuffer: 1024 * 1024, timeout: 120000 });
+    const shareUrl = String(linked.stdout || "").trim().split(/\\r?\\n/)[0];
+    const fileId = googleDriveFileId(shareUrl);
+    if (!fileId) throw new Error("The video reached Google Drive, but rclone did not return a usable public share link. Check Drive sharing permissions.");
+    return json(res, 201, { success: true, title, fileName, size: stat.size, driveFileId: fileId, driveUrl: "https://drive.google.com/file/d/" + fileId + "/preview" });
+  } catch (error) {
+    return json(res, 400, { success: false, message: error instanceof Error ? error.message.replace(/https?:\\/\\/\\S+/g, "[source link]") : "Google Video import failed." });
+  } finally {
+    if (tempFile) {
+      const dir = path.dirname(tempFile);
+      await fs.promises.rm(dir, { recursive: true, force: true }).catch(() => {});
+    }
+  }
+}
+
 async function streamVideo(req, res, target, encodedName) {
   let fileName;
   try { fileName = decodeURIComponent(encodedName); } catch { return json(res, 400, { error: "Invalid video path." }); }
@@ -169,9 +234,13 @@ const server = http.createServer(async (req, res) => {
   try { url = new URL(req.url || "/", "http://" + HOST + ":" + PORT); }
   catch { return json(res, 400, { error: "Invalid request URL." }); }
   if (req.method === "GET" && url.pathname === "/api/health") {
-    const [internal, sd] = await Promise.all([canWrite(INTERNAL), canWriteSD()]);
-    return json(res, 200, { app: "PLUM TV Upload Centre", status: "running", storage: { internal, sd }, integrations: { vcdn: "link-import-only", neon: false, metadata: false } });
+    const [internal, sd, drive] = await Promise.all([
+      canWrite(INTERNAL), canWriteSD(),
+      execFileAsync("rclone", ["listremotes"], { maxBuffer: 256 * 1024 }).then(result => String(result.stdout || "").split(/\\r?\\n/).includes("gdrive:")).catch(() => false),
+    ]);
+    return json(res, 200, { app: "PLUM TV Upload Centre", status: "running", storage: { internal, sd }, integrations: { googleDrive: drive, vcdn: "link-import-only", neon: false, metadata: false } });
   }
+  if (req.method === "POST" && url.pathname === "/api/import-googlevideo") return importGoogleVideo(req, res);
   if (req.method === "POST" && url.pathname === "/api/upload") {
     const baseUrl = "http://" + HOST + ":" + PORT;
     return upload(req, res, baseUrl);
