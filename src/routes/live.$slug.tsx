@@ -184,7 +184,7 @@ function ScheduledChannelPage() {
   // PRISM LIVE publishes to the dedicated MediaMTX path for prumSport Exclusive.
   // The current phone-hosted HLS endpoint is exposed through the active Cloudflare tunnel.
   const isPrumSport = slug.toLowerCase() === "prumsport-exclusive";
-  const prumSportStreamUrl = "https://cup-aqua-missile-referral.trycloudflare.com/live/prumsport-exclusive/index.m3u8";
+  const prumSportStreamUrl = "https://playback-develops-techno-everywhere.trycloudflare.com/live/prumsport-exclusive/index.m3u8";
 
   const anchorMs = useMemo(() => {
     const t = Date.parse((channel as any).schedule_started_at || channel.created_at || "2026-01-01T00:00:00Z");
