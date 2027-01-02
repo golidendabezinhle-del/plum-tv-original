@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { BulkMediaImport } from "@/components/plum/admin/BulkMediaImport";
+import { BulkEpisodeImport } from "@/components/plum/admin/BulkEpisodeImport";
 import { DriveSeriesFolderUpload } from "@/components/plum/admin/DriveSeriesFolderUpload";
 import { GoogleVideoPermanentUpload } from "@/components/plum/admin/GoogleVideoPermanentUpload";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ function UploadContent() {
       </div>
       <div className="mb-6"><GoogleVideoPermanentUpload /></div>
       <div className="mb-6"><DriveSeriesFolderUpload /></div>
+      <div className="mb-6"><BulkEpisodeImport /></div>
       <BulkMediaImport />
     </div>
   );
