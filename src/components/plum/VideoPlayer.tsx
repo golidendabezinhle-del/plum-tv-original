@@ -308,9 +308,19 @@ export function VideoPlayer(props: Props) {
     const nativePlayer = (window as unknown as {
       PlumNative?: { playStream: (url: string, title: string, startAtSeconds: number) => void };
     }).PlumNative;
-    // Keep HLS in the WebView so hls.js/native HTML video can retain MediaMTX's hlsSession cookie.
-    // The current Media3 bridge accepts only a URL and cannot share the browser's HLS session cookie.
-    if (typeof nativePlayer?.playStream === "function" && mode === "video") {
+    // Use Media3 for the same-phone Prism/MediaMTX HLS stream. WebView HLS can fail
+    // on Android because the page origin differs from the loopback stream origin.
+    // Keep other HLS streams in the WebView so their browser session cookies remain available.
+    let isLocalPrumSportHls = false;
+    try {
+      const localUrl = new URL(info.url, window.location.origin);
+      isLocalPrumSportHls =
+        localUrl.protocol === "http:" &&
+        (localUrl.hostname === "127.0.0.1" || localUrl.hostname === "localhost") &&
+        localUrl.port === "8888" &&
+        localUrl.pathname.endsWith(".m3u8");
+    } catch { /* not a valid local stream URL */ }
+    if (typeof nativePlayer?.playStream === "function" && (mode === "video" || isLocalPrumSportHls)) {
       setWaiting(false);
       nativePlayer.playStream(new URL(info.url, window.location.origin).toString(), title, broadcast ? 0 : startAt);
       return () => { cancelled = true; };
