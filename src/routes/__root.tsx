@@ -43,8 +43,8 @@ function NotFoundComponent() {
 
 function ErrorComponent({ reset, error }: ErrorComponentProps) {
   const router = useRouter();
-  const isAdminRoute = router.state.location.pathname.startsWith("/admin");
-  const diagnostic = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+  const failedPath = router.state.location.pathname;
+  const diagnostic = error instanceof Error ? `${error.name}: ${error.message}${error.stack ? `\n\n${error.stack}` : ""}` : String(error);
 
   useEffect(() => {
     console.error("PLUM TV route loading error:", error);
@@ -59,9 +59,10 @@ function ErrorComponent({ reset, error }: ErrorComponentProps) {
         <p className="mt-2 text-sm text-muted-foreground">
           Something went wrong on our end. You can try refreshing or head back home.
         </p>
-        {isAdminRoute && (
+        {true && (
           <details className="mt-4 rounded-md border border-border p-3 text-left">
             <summary className="cursor-pointer text-sm font-medium">Technical error details</summary>
+            <p className="mt-2 text-xs text-muted-foreground">Page: {failedPath}</p>
             <pre className="mt-2 whitespace-pre-wrap break-words text-xs text-muted-foreground">{diagnostic}</pre>
           </details>
         )}
