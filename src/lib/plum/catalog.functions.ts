@@ -287,24 +287,32 @@ export const listChannels=createServerFn({method:"GET"}).handler(async():Promise
 
 export type ChannelDetail={channel:Channel;items:ChannelItem[];others:Channel[]}|null;
 export const getChannel=createServerFn({method:"GET"}).inputValidator((d:{slug:string})=>({slug:String(d.slug??"").toLowerCase()})).handler(async({data}):Promise<ChannelDetail>=>{
- const slug=data.slug;const builtin=BUILTIN_CHANNELS.find(entry=>entry.channel.slug.toLowerCase()===slug);
+ const slug=data.slug;
+ const builtin=BUILTIN_CHANNELS.find(entry=>entry.channel.slug.toLowerCase()===slug);
  if(builtin&&!builtin.streamUrl&&slug!=="prumsport-exclusive")return null;
- const db=getDb();const rows=await db`select * from public.plum_channels where lower(slug)=${slug} and is_published=true order by created_at limit 1`;
- const channel=(rows[0] as unknown as Channel|undefined)??builtin?.channel;if(!channel)return null;
- let items:ChannelItem[]=[];
- if(slug==="prumsport-exclusive"){
-  const saved=rows[0]?await db`select * from public.plum_channel_items where channel_id=${channel.id}::uuid order by position`:[];
-  items=(saved as unknown as ChannelItem[]).filter(item=>item.video_url&&!/\.trycloudflare\.com\//i.test(item.video_url));
- } 
- else if(builtin?.streamUrl){
-  // Built-in public channels use the maintained, known HLS endpoint. Old
-  // database imports may contain expired or obsolete stream URLs; never let
-  // those stale playlist rows override the current built-in feed.
-  items=[{id:`item-${channel.id}`,channel_id:channel.id,title:channel.name,video_url:builtin.streamUrl,duration_seconds:null,position:0,source_type:"hls",created_at:channel.created_at}];
- } else if(rows[0]){
-  const found=await db`select * from public.plum_channel_items where channel_id=${channel.id}::uuid order by position`;
-  items=found as unknown as ChannelItem[];
+ try {
+  const db=getDb();
+  const rows=await db`select * from public.plum_channels where lower(slug)=${slug} and is_published=true order by created_at limit 1`;
+  const channel=(rows[0] as unknown as Channel|undefined)??builtin?.channel;
+  if(!channel)return null;
+  let items:ChannelItem[]=[];
+  if(slug==="prumsport-exclusive"){
+   const saved=rows[0]?await db`select * from public.plum_channel_items where channel_id=${channel.id}::uuid order by position`:[];
+   items=(saved as unknown as ChannelItem[]).filter(item=>item.video_url&&!/\\.trycloudflare\\.com\\//i.test(item.video_url));
+  } else if(builtin?.streamUrl){
+   items=[{id:`item-${channel.id}`,channel_id:channel.id,title:channel.name,video_url:builtin.streamUrl,duration_seconds:null,position:0,source_type:"hls",created_at:channel.created_at}];
+  } else if(rows[0]){
+   const found=await db`select * from public.plum_channel_items where channel_id=${channel.id}::uuid order by position`;
+   items=found as unknown as ChannelItem[];
+  }
+  const others=mergeChannels((await db`select * from public.plum_channels where is_published=true and lower(slug)<>${slug} order by sort_order,created_at`) as unknown as Channel[]).filter(c=>c.slug.toLowerCase()!==slug);
+  return {channel,items,others};
+ } catch(error) {
+  // Keep the same-phone Termux live channel route available even if Neon is temporarily unreachable.
+  if(slug==="prumsport-exclusive"&&builtin) {
+   console.warn("PLUM TV Exclusive using its built-in channel fallback because the catalogue database is unavailable:",error);
+   return {channel:builtin.channel,items:[],others:[]};
+  }
+  throw error;
  }
- const others=mergeChannels((await db`select * from public.plum_channels where is_published=true and lower(slug)<>${slug} order by sort_order,created_at`) as unknown as Channel[]).filter(c=>c.slug.toLowerCase()!==slug);
- return {channel,items,others};
 });
