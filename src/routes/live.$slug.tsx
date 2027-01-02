@@ -181,10 +181,10 @@ function ScheduledChannelPage() {
   const { data } = useSuspenseQuery(channelQuery(slug));
   const { channel, items, others } = data!;
 
-  // PRISM LIVE publishes to the Termux-hosted MediaMTX path for prumSport Exclusive.
-  // Use the saved localhost.run (lhr.life) public HLS address from the channel record.
+  // PLUM TV APK and Termux run on the same Android phone: play directly from MediaMTX localhost.
+  // No Cloudflare, public tunnel, or remote relay is used for this channel.
   const isPrumSport = slug.toLowerCase() === "prumsport-exclusive";
-  const prumSportStreamUrl = "";
+  const prumSportStreamUrl = "http://127.0.0.1:8888/live/prumsport-exclusive/index.m3u8";
 
   const anchorMs = useMemo(() => {
     const t = Date.parse((channel as any).schedule_started_at || channel.created_at || "2026-01-01T00:00:00Z");
