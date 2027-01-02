@@ -243,6 +243,7 @@ function ScheduledChannelPage() {
         src={prumSportPlaybackUrl}
         storedType="hls"
         title="prumSport Exclusive"
+        shareUrl={`https://plum.aclclouds.online/live/${slug}`}
         subtitle="PLUM TV exclusive live sports broadcast"
         poster={channel.logo_url}
         realtime
