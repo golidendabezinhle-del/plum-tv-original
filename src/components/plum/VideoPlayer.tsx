@@ -308,7 +308,9 @@ export function VideoPlayer(props: Props) {
     const nativePlayer = (window as unknown as {
       PlumNative?: { playStream: (url: string, title: string, startAtSeconds: number) => void };
     }).PlumNative;
-    if (typeof nativePlayer?.playStream === "function" && (mode === "video" || mode === "hls")) {
+    // Keep HLS in the WebView so hls.js/native HTML video can retain MediaMTX's hlsSession cookie.
+    // The current Media3 bridge accepts only a URL and cannot share the browser's HLS session cookie.
+    if (typeof nativePlayer?.playStream === "function" && mode === "video") {
       setWaiting(false);
       nativePlayer.playStream(new URL(info.url, window.location.origin).toString(), title, broadcast ? 0 : startAt);
       return () => { cancelled = true; };
