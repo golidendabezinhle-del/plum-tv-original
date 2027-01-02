@@ -123,18 +123,12 @@ export const SOURCE_LABEL: Record<SourceType, string> = {
   invalid: "Invalid link",
 };
 
-/** Prefer the current PLUM screen-broadcast URL over an older saved stream address. */
-export function resolvePrumSportPlaybackUrl(dynamicUrl: string, databaseUrl: string): string {
-  if (dynamicUrl && /^https:\/\//i.test(dynamicUrl)) return dynamicUrl;
+/** Use the saved Termux public HLS address; never fall back to Cloudflare or a hosted relay. */
+export function resolvePrumSportPlaybackUrl(_dynamicUrl: string, databaseUrl: string): string {
   if (!databaseUrl) return "";
   try {
     const saved = new URL(databaseUrl);
-    if (
-      /^(?:[a-z0-9-]+\.trycloudflare\.com|[a-z0-9-]+\.app\.lhr\.life)$/i.test(saved.hostname) &&
-      saved.pathname === "/plum-screen/live.m3u8"
-    ) {
-      return "https://plum-rtmp-hls-ingest-production.up.railway.app/hls/live/plumtv/index.m3u8";
-    }
+    if (/(?:^|\\.)trycloudflare\\.com$/i.test(saved.hostname)) return "";
     return saved.href;
   } catch {
     return databaseUrl;
