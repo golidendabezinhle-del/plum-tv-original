@@ -123,16 +123,15 @@ export const SOURCE_LABEL: Record<SourceType, string> = {
   invalid: "Invalid link",
 };
 
-/** Use the saved Termux public HLS address; never fall back to Cloudflare or a hosted relay. */
-export function resolvePrumSportPlaybackUrl(_dynamicUrl: string, databaseUrl: string): string {
-  if (!databaseUrl) return "";
+/** Use the same-phone Termux MediaMTX HLS endpoint; ignore stale remote tunnel URLs. */
+export function resolvePrumSportPlaybackUrl(dynamicUrl: string, _databaseUrl: string): string {
   try {
-    const saved = new URL(databaseUrl);
-    if (/(?:^|\\.)trycloudflare\\.com$/i.test(saved.hostname)) return "";
-    return saved.href;
+    const local = new URL(dynamicUrl);
+    if (local.protocol === "http:" && (local.hostname === "127.0.0.1" || local.hostname === "localhost") && local.port === "8888") return local.href;
   } catch {
-    return databaseUrl;
+    return "";
   }
+  return "";
 }
 
 /** Identify a media file from a small byte-range response when servers mislabel MIME types. */
