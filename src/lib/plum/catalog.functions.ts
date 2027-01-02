@@ -289,7 +289,12 @@ export type ChannelDetail={channel:Channel;items:ChannelItem[];others:Channel[]}
 export const getChannel=createServerFn({method:"GET"}).inputValidator((d:{slug:string})=>({slug:String(d.slug??"").toLowerCase()})).handler(async({data}):Promise<ChannelDetail>=>{
  const slug=data.slug;
  const builtin=BUILTIN_CHANNELS.find(entry=>entry.channel.slug.toLowerCase()===slug);
- if(builtin&&!builtin.streamUrl&&slug!=="prumsport-exclusive")return null;
+ if(slug==="prumsport-exclusive"&&builtin){
+  // This channel is served directly by the same-phone Termux MediaMTX instance.
+  // Do not make opening the live page depend on Neon or saved channel rows.
+  return {channel:builtin.channel,items:[],others:[]};
+ }
+ if(builtin&&!builtin.streamUrl)return null;
  try {
   const db=getDb();
   const rows=await db`select * from public.plum_channels where lower(slug)=${slug} and is_published=true order by created_at limit 1`;
