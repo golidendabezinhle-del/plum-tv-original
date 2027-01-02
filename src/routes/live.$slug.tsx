@@ -1,6 +1,6 @@
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { Calendar, ChevronRight, ListVideo, Radio, Tv, X } from "lucide-react";
+import { Calendar, ChevronRight, ListVideo, Radio, Share2, Tv, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getChannel } from "@/lib/plum/catalog.functions";
 import { resolvePrumSportPlaybackUrl } from "@/lib/plum/source";
@@ -238,22 +238,47 @@ function ScheduledChannelPage() {
   const prumSportPlaybackUrl = resolvePrumSportPlaybackUrl(prumSportStreamUrl, prumSportDatabaseUrl);
 
   if (isPrumSport && prumSportPlaybackUrl) {
+    const channelShareUrl = `https://plum.aclclouds.online/live/${slug}`;
+    const shareChannel = async () => {
+      const shareText = "Watch prumSport Exclusive on PLUM TV";
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: "prumSport Exclusive — PLUM TV", text: shareText, url: channelShareUrl });
+        } else {
+          await navigator.clipboard.writeText(channelShareUrl);
+          // Clipboard fallback for browsers without the native share sheet.
+        }
+      } catch (error) {
+        if (error instanceof Error && error.name !== "AbortError") console.error("Could not share PLUM TV channel", error);
+      }
+    };
     return (
-      <VideoPlayer
-        src={prumSportPlaybackUrl}
-        storedType="hls"
-        title="prumSport Exclusive"
-        shareUrl={`https://plum.aclclouds.online/live/${slug}`}
-        subtitle="PLUM TV exclusive live sports broadcast"
-        poster={channel.logo_url}
-        realtime
-        onPlayStart={onPlayStart}
-        recordingAdmin={recordingAdmin}
-        recordingChannel={channel.name}
-        recordingProgram="Live programme"
-        onBack={back}
-        onInternal={onInternal}
-      />
+      <>
+        <VideoPlayer
+          src={prumSportPlaybackUrl}
+          storedType="hls"
+          title="prumSport Exclusive"
+          shareUrl={channelShareUrl}
+          subtitle="PLUM TV exclusive live sports broadcast"
+          poster={channel.logo_url}
+          realtime
+          onPlayStart={onPlayStart}
+          recordingAdmin={recordingAdmin}
+          recordingChannel={channel.name}
+          recordingProgram="Live programme"
+          onBack={back}
+          onInternal={onInternal}
+        />
+        <button
+          type="button"
+          onClick={shareChannel}
+          aria-label="Share PLUM TV Exclusive channel"
+          className="fixed right-4 top-4 z-[100] flex items-center gap-2 rounded-full border border-white/20 bg-black/85 px-4 py-3 text-sm font-semibold text-white shadow-xl backdrop-blur hover:bg-black"
+        >
+          <Share2 className="h-5 w-5" />
+          <span>Share channel</span>
+        </button>
+      </>
     );
   }
 
