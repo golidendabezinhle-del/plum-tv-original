@@ -170,20 +170,21 @@ class PlumPlayerActivity : ComponentActivity() {
         val httpError = generateSequence(error as Throwable?) { it.cause }
             .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
             .firstOrNull()
+        val code = httpError?.responseCode
 
-        return when (httpError?.responseCode) {
-            401, 403 -> "This video link has expired or access was denied. Please refresh the source link."
-            404 -> "The video file could not be found at its source."
-            416 -> "The video host rejected the playback range request. This source may not support streaming correctly."
-            429 -> "The video host is temporarily limiting requests. Please try again later."
-            in 500..599 -> "The video host is temporarily unavailable. Please try again later."
-            else -> when (error.errorCode) {
-                PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
-                PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED -> "This video format or stream is not supported."
-                PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
-                PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES -> "This video uses an encoding this device cannot play."
-                else -> "The stream could not be loaded. Check the link and your internet connection, then try again."
-            }
+        return when {
+            code == 401 || code == 403 -> "This video link has expired or access was denied. Please refresh the source link."
+            code == 404 -> "The video file could not be found at its source."
+            code == 416 -> "The video host rejected the playback range request. This source may not support streaming correctly."
+            code == 429 -> "The video host is temporarily limiting requests. Please try again later."
+            code != null && code in 500..599 -> "The video host is temporarily unavailable. Please try again later."
+            error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
+                error.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED ->
+                "This video format or stream is not supported."
+            error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ||
+                error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES ->
+                "This video uses an encoding this device cannot play."
+            else -> "The stream could not be loaded. Check the link and your internet connection, then try again."
         }
     }
 
