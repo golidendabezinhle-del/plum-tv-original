@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,9 +22,6 @@ export function BulkEpisodeImport() {
     queryFn: () => getNextAdminEpisodeNumber({ data: { titleId, season: Number(season) } }),
     enabled: Boolean(titleId) && Number(season) >= 1,
   });
-  useEffect(() => {
-    if (titleId) void nextEpisode.refetch();
-  }, [titleId, season]);
   const save = useMutation({
     mutationFn: () => addAdminEpisode({ data: { titleId, season: Number(season), episodeNumber: nextEpisode.data ?? 1, name, description, videoUrl: video } }),
     onSuccess: (result) => {
