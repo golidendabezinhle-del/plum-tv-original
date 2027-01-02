@@ -206,6 +206,7 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   const pageLocation = useRouterState({ select: (state) => state.location.pathname + state.location.searchStr });
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const [showSplash, setShowSplash] = useState(true);
 
   useEffect(() => {
@@ -241,10 +242,19 @@ function RootComponent() {
   const routerStatus = useRouterState({ select: (state) => state.status });
   useEffect(() => {
     if (routerStatus === "pending") return;
+    if (pathname === "/") {
+      if (document.documentElement.dataset.plumHomeReady === "true") {
+        setShowSplash(false);
+        return;
+      }
+      const onHomeReady = () => setShowSplash(false);
+      window.addEventListener("plum-home-ready", onHomeReady, { once: true });
+      return () => window.removeEventListener("plum-home-ready", onHomeReady);
+    }
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const timer = window.setTimeout(() => setShowSplash(false), reducedMotion ? 100 : 350);
     return () => window.clearTimeout(timer);
-  }, [routerStatus]);
+  }, [routerStatus, pathname]);
 
   return (
     <QueryClientProvider client={queryClient}>
