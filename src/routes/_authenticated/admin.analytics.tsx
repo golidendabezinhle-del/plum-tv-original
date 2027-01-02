@@ -36,6 +36,8 @@ function AudienceDashboard() {
     { icon: Radio, label: "Live-channel viewers", value: data?.liveViewers, detail: data?.liveViewers === null ? "Waiting for playback database migration" : "Confirmed live playback in the last 90 seconds" },
     { icon: Eye, label: "Browsing player pages", value: data?.browsingPlayers, detail: "Opened watch/live pages, whether playing or not" },
     { icon: Film, label: "Plays (30 days)", value: data?.plays, detail: "Confirmed movie and series playback starts" },
+    { icon: Users, label: "Guest plays (30 days)", value: data?.guestPlays, detail: "Playback starts without a signed-in viewer account" },
+    { icon: UserPlus, label: "Registered-user plays (30 days)", value: data?.registeredPlays, detail: "Playback starts by signed-in viewers; admin excluded" },
     { icon: Eye, label: "Page views (30 days)", value: data?.pageViews, detail: "Every tracked PLUM TV page opening and navigation" },
     { icon: UserPlus, label: "Registered viewers", value: data?.signups, detail: "All viewer accounts; administrator accounts excluded" },
     { icon: LogIn, label: "Viewer sign-ins (30 days)", value: data?.signins, detail: "Successful phone/PIN sign-ins" },
@@ -84,6 +86,23 @@ function AudienceDashboard() {
           </ol>
         ) : (
           <p className="mt-4 text-sm text-muted-foreground">No published movies or series are available yet.</p>
+        )}
+      </section>
+      <section className="rounded-xl border border-border bg-card p-5">
+        <h2 className="text-lg font-bold">Most-watched series</h2>
+        <p className="mt-1 text-xs text-muted-foreground">Ranked by confirmed playback starts across all episodes in each series.</p>
+        {data?.topSeries.length ? (
+          <ol className="mt-4 divide-y divide-border">
+            {data.topSeries.map((item, index) => (
+              <li key={item.id} className="flex items-center gap-3 py-3">
+                <span className="w-7 text-sm font-semibold tabular-nums text-muted-foreground">{index + 1}.</span>
+                <p className="min-w-0 flex-1 truncate text-sm font-semibold">{item.title}</p>
+                <span className="shrink-0 text-sm font-semibold tabular-nums">{item.views.toLocaleString("en-US")} plays</span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="mt-4 text-sm text-muted-foreground">No series playback has been recorded yet.</p>
         )}
       </section>
       <p className="text-xs text-muted-foreground">Visitor counts use a random browser identifier and temporary tab session. No email addresses or passwords are shown in this dashboard.</p>
