@@ -292,7 +292,10 @@ export const getChannel=createServerFn({method:"GET"}).inputValidator((d:{slug:s
  const db=getDb();const rows=await db`select * from public.plum_channels where lower(slug)=${slug} and is_published=true order by created_at limit 1`;
  const channel=(rows[0] as unknown as Channel|undefined)??builtin?.channel;if(!channel)return null;
  let items:ChannelItem[]=[];
- if(slug==="prumsport-exclusive"){items=[{id:"item-prumsport-exclusive",channel_id:channel.id,title:"Siya Studios LIVE",video_url:"https://cup-aqua-missile-referral.trycloudflare.com/live/prumsport-exclusive/index.m3u8",duration_seconds:null,position:0,source_type:"hls",created_at:channel.created_at}];}
+ if(slug==="prumsport-exclusive"){
+  const saved=rows[0]?await db`select * from public.plum_channel_items where channel_id=${channel.id}::uuid order by position`:[];
+  items=(saved as unknown as ChannelItem[]).filter(item=>item.video_url&&!/\.trycloudflare\.com\//i.test(item.video_url));
+ } 
  else if(builtin?.streamUrl){
   // Built-in public channels use the maintained, known HLS endpoint. Old
   // database imports may contain expired or obsolete stream URLs; never let
